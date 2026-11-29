@@ -8,6 +8,7 @@ parameters that differ from INIT (params.c TP defaults and the engine's EDIT def
 matrix slots; extension slots as "<group> <label>"), bseed / bamt: End B (the roll's seed and the AMOUNT %). Do not edit by hand: import again.
 End B as exact values (2026-10-29, tools/convert_endb.py; the format is tools/endb.py's = the patch record's End B block): bend {label: End B value} (where it differs from the Original),
 bpin [labels] (marks of values set by hand), bfm [65 FM6 bytes of End B]. The seeds stay until the firmware reads the blocks.
+DUELL 1.4 (owner 2026-11-24, "add the new features to the existing patches"): VOICE ANALOG DRIFT added by hand to 50 sounds (the analog kinds; End B the same value).
 """
 
 # CONVERT_TWIN: the engine filters of the earlier sound lists are the twin filter's already (tools/convert_twin.py, a second run is refused).
@@ -16,11 +17,12 @@ CONVERT_TWIN = 1
 SOUNDS = [
     dict(engine='ANALOG', idx=2, name='BEHIVE', cat='BASS', bseed=18967,  # #1
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'SUS': 127, 'REL': 44, 'LRATE': 51, 'LPHASE': 32, 'LD_FLT': 9, 'LD_AMP': 39, 'RES2': 33, 'DRV2': 61, 'KTRK': 13, 'TRANS': -12,
             'DIST': 19, 'VOICE': 2, 'GLIDE': 32, 'GLMODE': 1, 'TWTYPE': 2, 'FREEA': 46, 'FREEB': 53, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 69, 'E2SUS': 0,
             'E2REL': 44, 'L2RATE': 23, 'CHRD': 9, 'VOIC': 1, 'LTRIG': 0, 'BLEND': -7, 'CUT2': 38, 'TRIM': 104, 'E2FLT': 6, 'L2FLT': 29, 'E2': 30,
             'E4': 4, 'E7': 48, 'MOD1': ('AT', 'FRES', 13), 'MOD2': ('CYCLE', 'RAT1', 55), 'L2TRIG': 1, 'TWIN ROUTE': 1, 'TWIN LINK': 0,
-            'TWIN LFO1': -17, 'TWIN LFO2': 15, 'SUB LEVEL': 95, 'SUB WAVE': 1, 'SUB HARM': 40, 'CYCLE CURVE': -33, 'CYCLE SYNC': 1,
+            'TWIN LFO1': -17, 'TWIN LFO2': 15, 'SUB LEVEL': 95, 'SUB WAVE': 1, 'CYCLE CURVE': -33, 'CYCLE SYNC': 1,
          },
          bend={
             'ATK': 1, 'DEC': 72, 'SUS': 126, 'REL': 36, 'ED_SHP': 8, 'LRATE': 56, 'LPHASE': 30, 'LFADE': 8, 'LD_FLT': 2, 'LD_SHP': -4, 'LD_AMP': 44,
@@ -32,6 +34,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=16, name='FOLD BASS', cat='BASS', bseed=17953,  # #2
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'ATK': 0, 'DEC': 77, 'SUS': 114, 'REL': 51, 'RES2': 17, 'DRV2': 31, 'KTRK': 13, 'TRANS': -12, 'VOICE': 2, 'GLIDE': 16, 'GLMODE': 1,
             'TWTYPE': 1, 'FREEA': 44, 'FREEB': 21, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 77, 'E2SUS': 44, 'E2REL': 56, 'L2RATE': 27, 'L2WAVE': 1,
@@ -50,6 +53,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=0, name='LADDER BASS', cat='BASS', bseed=26217,  # #3
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'DEC': 73, 'SUS': 108, 'REL': 54, 'KTRK': 13, 'TRANS': -12, 'VOICE': 2, 'FREEA': 24, 'FREEB': 17, 'FREED': 2, 'E2ATK': 32, 'E2DEC': 76,
             'E2SUS': 38, 'E2REL': 54, 'L2RATE': 27, 'L2WAVE': 1, 'TRIM': 96, 'E2FLT': 27, 'L2FLT': 4, 'E1': 6, 'E2': 6, 'E7': 24,
             'MOD1': ('AT', 'FRES', 17), 'MOD2': ('VEL', 'CUT', 6), 'MOD3': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1, 'SUB LEVEL': 31,
@@ -64,6 +68,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=3, name='RUBBER BAND', cat='BASS', bseed=49167,  # #4
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'ATK': 0, 'DEC': 82, 'SUS': 41, 'REL': 64, 'KTRK': 13, 'TRANS': -12, 'DIST': 22, 'REV': 6, 'VOICE': 2, 'FREEA': 27, 'FREEB': 47,
             'E2ATK': 0, 'E2DEC': 65, 'E2SUS': 0, 'E2REL': 65, 'L2RATE': 21, 'EQHF': -8, 'TRIM': 112, 'E2FLT': 37, 'L2FLT': 4, 'E1': 6,
@@ -79,6 +84,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=4, name='SQUELCH', cat='BASS', bseed=17703,  # #5
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 86, 'SUS': 110, 'REL': 32, 'KTRK': 13, 'TRANS': -12, 'DIST': 25, 'DLY': 32, 'VOICE': 2, 'GLIDE': 26, 'GLMODE': 1,
             'FREEA': 26, 'FREEB': 97, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 61, 'E2SUS': 0, 'E2REL': 0, 'L2RATE': 21, 'TRIM': 93, 'E2FLT': 27, 'L2FLT': 4,
             'E2': 0, 'E3': 0, 'E7': 30, 'MOD1': ('AT', 'CUT', 7), 'MOD2': ('VEL', 'FRES', 8), 'MOD3': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1,
@@ -93,6 +99,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=1, name='TIDAL SUB', cat='BASS', bseed=1207,  # #6
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 22, 'SUS': 127, 'KTRK': 13, 'TRANS': -12, 'DIST': 7, 'VOICE': 2, 'FREEA': 41, 'E2ATK': 0, 'E2DEC': 69, 'E2SUS': 0, 'L2RATE': 17,
             'L2WAVE': 1, 'TRIM': 88, 'E2FLT': 4, 'L2FLT': 4, 'E1': 3, 'E2': 0, 'E3': 0, 'E7': 16, 'MOD1': ('AT', 'SUBLV', 17),
             'MOD2': ('CYCLE', 'E7', 7), 'LTRIG': 1, 'L2TRIG': 1, 'SUB LEVEL': 17, 'CYCLE RISE': 105, 'CYCLE FALL': 105,
@@ -127,6 +134,7 @@ SOUNDS = [
          ]),
     dict(engine='FM6', idx=11, name='FRETLESS', cat='BASS', bseed=1048,  # #8
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'KTRK': 0, 'TRANS': -12, 'DIST': 7, 'CHOR': 14, 'VOICE': 2, 'GLIDE': 31, 'GLMODE': 1, 'FREEA': 47, 'FREEB': 21, 'E2ATK': 71, 'E2DEC': 87,
             'E2SUS': 41, 'E2REL': 51, 'L2RATE': 21, 'L2WAVE': 1, 'EQHF': -8, 'DKDEP': 14, 'TRIM': 120, 'DKSRC': 0, 'E2FLT': 27, 'L2FLT': 4,
@@ -165,6 +173,7 @@ SOUNDS = [
          ]),
     dict(engine='PHASE', idx=0, name='ELASTIC BASS', cat='BASS', bseed=60775, bamt=11,  # #10
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'DEC': 76, 'SUS': 70, 'REL': 55, 'KTRK': 0, 'TRANS': -12, 'DIST': 13, 'VOICE': 2, 'GLIDE': 21, 'GLMODE': 1, 'FREEA': 37, 'FREEB': 31,
             'FREED': 2, 'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 13, 'E2REL': 54, 'L2RATE': 27, 'L2WAVE': 1, 'EQHF': -8, 'DKDEP': 14, 'TRIM': 110,
@@ -180,6 +189,7 @@ SOUNDS = [
          }),
     dict(engine='PHASE', idx=9, name='FUZZ BASS', cat='BASS', bseed=57016,  # #11
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'DEC': 77, 'SUS': 112, 'REL': 52, 'KTRK': 0, 'TRANS': -12, 'VOICE': 2, 'GLIDE': 18, 'GLMODE': 1, 'FREEA': 41, 'FREEB': 17, 'FREED': 2,
             'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 25, 'E2REL': 54, 'L2RATE': 21, 'ITYPE': 4, 'IA': 82, 'IB': 90, 'IC': 90, 'IMIX': 110, 
@@ -225,6 +235,7 @@ SOUNDS = [
          }),
     dict(engine='VOICE', idx=0, name='BULLFROG', cat='BASS', bseed=36283,  # #14
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'ATK': 15, 'DEC': 79, 'SUS': 102, 'REL': 59, 'KTRK': 0, 'TRANS': -12, 'DIST': 24, 'VOICE': 2, 'GLIDE': 23, 'GLMODE': 1, 'FREEA': 52,
             'FREEB': 17, 'E2ATK': 0, 'E2DEC': 76, 'E2SUS': 0, 'L2RATE': 21, 'L2WAVE': 1, 'EQHF': -8, 'DKDEP': 15, 'TRIM': 94, 'DKSRC': 0,
@@ -304,6 +315,7 @@ SOUNDS = [
          }),
     dict(engine='PHYS', idx=11, name='PLUCK BASS', cat='BASS', bseed=13381,  # #19
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'EQLG': 2, 'EQLF': -5, 'EQHG': -4,
             'ATK': 0, 'SUS': 127, 'REL': 65, 'KTRK': 0, 'TRANS': -12, 'REV': 9, 'FREEA': 36, 'FREEB': 17, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 67,
             'E2SUS': 0, 'E2REL': 56, 'L2RATE': 27, 'L2WAVE': 1, 'ITYPE': 1, 'IA': 100, 'IB': 127, 'IC': 112, 'EQHF': -8, 'TRIM': 106,
@@ -335,6 +347,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=11, name='GROWL BASS', cat='BASS', bseed=20849,  # #21
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'DEC': 79, 'SUS': 127, 'REL': 56, 'LRATE': 32, 'LWAVE': 1, 'LD_FLT': 8, 'RES2': 31, 'DRV2': 21, 'KTRK': 0, 'TRANS': -12, 'DIST': 25,
             'VOICE': 2, 'GLIDE': 21, 'GLMODE': 1, 'TWTYPE': 5, 'FREEA': 40, 'FREEB': 31, 'E2ATK': 0, 'E2DEC': 73, 'E2SUS': 0, 'E2REL': 56, 'L2SYNC': 4,
             'LPOL': 1, 'CUT2': -7, 'DKDEP': 71, 'TRIM': 124, 'DKSRC': 0, 'E2FLT': 11, 'L2SHP': 19, 'E1': 20, 'E2': 40, 'MOD1': ('AT', 'SUBLV', 11),
@@ -379,6 +392,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=12, name='REESE BASS', cat='BASS', bseed=5220,  # #24
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 79, 'SUS': 127, 'REL': 44, 'LRATE': 26, 'LWAVE': 1, 'LD_FLT': 8, 'LD_SHP': 13, 'RES2': 21, 'DRV2': 31, 'KTRK': 0,
             'TRANS': -12, 'DIST': 10, 'VOICE': 2, 'GLIDE': 26, 'GLMODE': 1, 'TWTYPE': 1, 'FREEA': 46, 'FREEB': 21, 'E2ATK': 0, 'E2DEC': 69, 'E2SUS': 0,
             'E2REL': 56, 'L2RATE': 15, 'L2WAVE': 1, 'CUT2': -8, 'DKDEP': 41, 'TRIM': 110, 'DKSRC': 0, 'E2FLT': 11, 'E1': 18, 'E2': 20, 'E6': 25,
@@ -396,6 +410,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=19, name='DRIVEN SAW', cat='LEAD', bseed=64169,  # #25
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 71, 'SUS': 127, 'REL': 51, 'RES2': 17, 'DRV2': 71, 'DLY': 17, 'REV': 21, 'VOICE': 2, 'GLIDE': 17, 'GLMODE': 1,
             'TWTYPE': 3, 'FREEA': 71, 'FREEB': 37, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 31, 'E2REL': 51, 'CUT2': 11, 'TRIM': 94, 'E2FLT': 47,
             'E2': 37, 'E3': 107, 'E7': 17, 'MOD1': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1, 'TWIN LINK': 0, 'SUB LEVEL': 47, 'SUB WAVE': 2,
@@ -411,6 +426,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=7, name='FUNFARE', cat='LEAD', bseed=63704,  # #26
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 72, 'DEC': 79, 'SUS': 127, 'REL': 64, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 4, 'REV': 25, 'FREEA': 31, 'FREEB': 11, 'E2ATK': 87,
             'E2DEC': 91, 'E2SUS': 71, 'E2REL': 69, 'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 83, 'ITYPE': 8, 'IA': 40, 'IB': 80, 'IC': 20, 'IMIX': 70,
             'TRIM': 99, 'E2FLT': 37, 'L2PIT': 1, 'E2': 14, 'MOD1': ('AT', 'CUT', 17), 'MOD2': ('VEL', 'CUT', 10), 'MOD3': ('CYCLE', 'CUT', 7),
@@ -425,6 +441,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=6, name='RAZORWIRE', cat='LEAD', bseed=61032,  # #27
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'SUS': 127, 'REL': 69, 'LRATE': 40, 'LWAVE': 1, 'LD_FLT': 5, 'DRV2': 41, 'DLY': 18, 'VOICE': 2, 'GLIDE': 30, 'GLMODE': 1,
             'TWTYPE': 1, 'FREEA': 47, 'FREEB': 57, 'E2ATK': 0, 'E2DEC': 77, 'E2SUS': 0, 'E2REL': 69, 'L2RATE': 44, 'L2WAVE': 1, 'ITYPE': 6, 'IA': 44,
             'IMIX': 51, 'CUT2': 66, 'TRIM': 91, 'E2FLT': 17, 'E2SHP': 63, 'L2SHP': 16, 'E1': 5, 'E2': 37, 'E3': 102, 'E7': 36,
@@ -442,6 +459,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=17, name='SQUARE LEAD', cat='LEAD', bseed=21704,  # #28
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 22, 'SUS': 127, 'REL': 73, 'LRATE': 40, 'LWAVE': 1, 'LD_FLT': 4, 'RES2': 107, 'DLY': 23, 'REV': 19, 'VOICE': 2, 'GLIDE': 28,
             'GLMODE': 1, 'TWTYPE': 1, 'FREEA': 44, 'FREEB': 77, 'E2ATK': 29, 'E2DEC': 86, 'E2SUS': 76, 'E2REL': 73, 'L2RATE': 30, 'L2WAVE': 1,
             'CUT2': 56, 'TRIM': 93, 'E1': 1, 'E2': 7, 'E3': 51, 'MOD1': ('AT', 'CUT2', 17), 'MOD2': ('VEL', 'CUT', 6), 'MOD3': ('CYCLE', 'CUT', 5),
@@ -458,6 +476,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=5, name='TORCH SONG', cat='LEAD', bseed=58621,  # #29
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 44, 'SUS': 127, 'REL': 81, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 4, 'DIST': 7, 'CHOR': 38, 'REV': 51, 'VOICE': 2, 'GLIDE': 36,
             'GLMODE': 1, 'FREEA': 49, 'FREEB': 11, 'FREED': 2, 'E2ATK': 56, 'E2DEC': 88, 'E2SUS': 89, 'E2REL': 79, 'L2RATE': 87, 'L2WAVE': 1,
             'L2FADE': 86, 'TRIM': 93, 'E2FLT': 17, 'L2PIT': 1, 'E1': 2, 'E2': 7, 'E3': 32, 'MOD1': ('AT', 'DEP2', 11), 'MOD2': ('VEL', 'CUT', 6),
@@ -472,6 +491,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=8, name='WALL OF SAW', cat='LEAD', bseed=21203, bamt=15,  # #30
          p={
+            'VOICE ANALOG DRIFT': 47,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 22, 'SUS': 127, 'REL': 76, 'LRATE': 17, 'LWAVE': 1, 'LD_FLT': 4, 'CHOR': 64, 'DLY': 32, 'REV': 44, 'TWTYPE': 3, 'FREEA': 47,
             'FREEB': 11, 'E2ATK': 0, 'E2DEC': 79, 'E2SUS': 0, 'E2REL': 76, 'L2RATE': 18, 'SPRD': 51, 'ITYPE': 1, 'IA': 80, 'IB': 127, 'IC': 112,
             'BLEND': -16, 'CUT2': 56, 'TRIM': 85, 'E2FLT': 11, 'E2': 25, 'MOD1': ('AT', 'FBLND', 17), 'MOD2': ('CYCLE', 'CUT', 7),
@@ -506,6 +526,7 @@ SOUNDS = [
          ]),
     dict(engine='PHASE', idx=1, name='BRAZEN', cat='LEAD', bseed=1618,  # #32
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 43, 'DEC': 79, 'SUS': 108, 'REL': 66, 'LRATE': 17, 'LWAVE': 1, 'LD_FLT': 4, 'RES2': 21, 'CHOR': 28, 'DLY': 23, 'REV': 23,
             'VOICE': 2, 'GLIDE': 26, 'GLMODE': 1, 'TWTYPE': 1, 'FREEA': 52, 'FREEB': 17, 'E2ATK': 66, 'E2DEC': 81, 'E2SUS': 64, 'E2REL': 64,
             'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 83, 'CUT2': -8, 'TRIM': 93, 'E2FLT': 21, 'L2PIT': 1, 'E3': 28, 'E4': 88, 'E5': 7,
@@ -553,6 +574,7 @@ SOUNDS = [
          }),
     dict(engine='TRIO', idx=8, name='OBOE-ISH', cat='LEAD', bseed=1212,  # #35
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 53, 'SUS': 127, 'REL': 66, 'LRATE': 21, 'LWAVE': 1, 'KTRK': 31, 'DLY': 22, 'REV': 34, 'VOICE': 2, 'GLIDE': 20, 'GLMODE': 1,
             'TWTYPE': 4, 'FREEA': 57, 'FREEB': 27, 'E2ATK': 47, 'E2DEC': 79, 'E2SUS': 89, 'E2REL': 64, 'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 85,
             'CUT2': 51, 'TRIM': 95, 'E2FLT': 11, 'L2PIT': 1, 'E1': 1, 'E3': 0, 'E4': 3, 'E8': 17, 'MOD1': ('AT', 'FRES', 17),
@@ -582,6 +604,7 @@ SOUNDS = [
          }),
     dict(engine='PHYS', idx=0, name='PAN WHISTLE', cat='LEAD', bseed=58847,  # #37
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 56, 'SUS': 127, 'REL': 70, 'LRATE': 32, 'LD_FLT': 4, 'KTRK': 31, 'CHOR': 19, 'DLY': 25, 'REV': 38, 'VOICE': 2, 'GLIDE': 21,
             'GLMODE': 1, 'FREEA': 61, 'FREEB': 21, 'E2ATK': 51, 'E2DEC': 81, 'E2SUS': 89, 'E2REL': 69, 'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 86,
             'ITYPE': 1, 'IA': 80, 'IB': 127, 'IC': 112, 'TRIM': 101, 'E2FLT': 7, 'L2PIT': 1, 'E2': 34, 'E3': 62, 'E4': 100, 'E5': 14, 'E6': 110,
@@ -611,6 +634,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=13, name='HOOVER', cat='LEAD', bseed=14898,  # #39
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 22, 'DEC': 86, 'SUS': 127, 'REL': 73, 'LRATE': 32, 'LWAVE': 1, 'LD_FLT': 4, 'DIST': 13, 'CHOR': 89, 'REV': 25, 'TWTYPE': 3,
             'FREEA': 62, 'FREEB': 61, 'E2ATK': 0, 'E2DEC': 69, 'E2SUS': 0, 'E2REL': 56, 'L2RATE': 87, 'L2WAVE': 1, 'LPOL': 1, 'BLEND': -17, 'CUT2': 57,
             'TRIM': 112, 'E2FLT': 7, 'L2SHP': 16, 'E1': 19, 'E2': 50, 'MOD1': ('AT', 'CUT', 12), 'MOD2': ('ENV2', 'PITCH', 5),
@@ -628,6 +652,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=19, name='LICORICE', cat='LEAD', bseed=46772,  # #40
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 50, 'SUS': 127, 'REL': 65, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 4, 'DLY': 14, 'REV': 34, 'VOICE': 2, 'GLIDE': 20, 'GLMODE': 1,
             'FREEA': 61, 'FREEB': 27, 'E2ATK': 0, 'E2DEC': 65, 'E2SUS': 0, 'E2REL': 59, 'TRIM': 101, 'E2FLT': 11, 'E1': 3, 'E2': 37,
             'MOD1': ('AT', 'SHP', 13), 'MOD2': ('CYCLE', 'SHP', 11), 'MOD3': ('ENV2', 'E2', 13), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE RISE': 103,
@@ -642,6 +667,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=18, name='PURPLE FLUTE', cat='LEAD', bseed=63290,  # #41
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 59, 'SUS': 127, 'REL': 71, 'LRATE': 17, 'LWAVE': 1, 'LD_SHP': 7, 'DLY': 27, 'REV': 39, 'VOICE': 2, 'GLIDE': 21, 'GLMODE': 1,
             'FREEA': 56, 'FREEB': 31, 'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 0, 'E2REL': 59, 'L2RATE': 88, 'L2FADE': 86, 'TRIM': 101, 'E2FLT': 7,
             'L2FLT': 5, 'E1': 25, 'E2': 10, 'MOD1': ('AT', 'CUT', 11), 'MOD2': ('CYCLE', 'CUT', 7), 'MOD3': ('ENV2', 'E2', 17), 'LTRIG': 1,
@@ -656,6 +682,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=22, name='SCREAMER', cat='LEAD', bseed=53917,  # #42
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 15, 'SUS': 127, 'REL': 68, 'LRATE': 40, 'LWAVE': 1, 'LD_FLT': 7, 'RES2': 21, 'DRV2': 77, 'DIST': 33, 'DLY': 20, 'REV': 18,
             'VOICE': 2, 'GLIDE': 30, 'GLMODE': 1, 'TWTYPE': 1, 'FREEA': 58, 'FREEB': 51, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 83, 'E2SUS': 51, 'E2REL': 69,
             'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 83, 'CUT2': 68, 'TRIM': 111, 'E2FLT': 17, 'L2PIT': 1, 'E1': 22, 'E2': 42, 'E6': 10,
@@ -671,6 +698,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=7, name='SYNC LEAD', cat='LEAD', bseed=15854,  # #43
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 79, 'SUS': 127, 'REL': 69, 'LRATE': 50, 'LWAVE': 1, 'LD_FLT': 7, 'DIST': 13, 'DLY': 32, 'REV': 19, 'VOICE': 2,
             'GLIDE': 26, 'GLMODE': 1, 'FREEA': 61, 'FREEB': 31, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 86, 'E2SUS': 0, 'E2REL': 73, 'L2RATE': 87,
             'L2WAVE': 1, 'L2FADE': 86, 'L2PIT': 1, 'E4': 30, 'MOD1': ('AT', 'E4', 17), 'MOD2': ('ENV2', 'E4', 26), 'MOD3': ('ENV2', 'E6', 11),
@@ -685,6 +713,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=10, name='EMBER GLOW', cat='PAD', bseed=44167,  # #44
          p={
+            'VOICE ANALOG DRIFT': 57,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 86, 'SUS': 127, 'REL': 105, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 7, 'RES2': 61, 'KTRK': 27, 'CHOR': 32, 'REV': 44, 'TWTYPE': 1,
             'FREEA': 47, 'FREEB': 17, 'FREED': 2, 'E2ATK': 92, 'E2DEC': 105, 'E2SUS': 70, 'E2REL': 101, 'L2RATE': 15, 'ITYPE': 1, 'IA': 80, 'IB': 127,
             'IC': 112, 'CUT2': 51, 'TRIM': 80, 'E2FLT': 17, 'E2': 9, 'MOD1': ('AT', 'CUT2', 11), 'MOD2': ('CYCLE', 'CUT2', 9),
@@ -702,6 +731,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=9, name='SILK CHORUS', cat='PAD', bseed=33289,  # #45
          p={
+            'VOICE ANALOG DRIFT': 57,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 127, 'SUS': 102, 'REL': 101, 'LRATE': 27, 'LWAVE': 1, 'LD_FLT': 5, 'KTRK': 17, 'CHOR': 102, 'REV': 25, 'FREEA': 51,
             'FREEB': 11, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 127, 'E2SUS': 89, 'E2REL': 101, 'L2RATE': 57, 'L2WAVE': 1, 'TRIM': 88, 'E2FLT': 7,
             'L2SHP': 38, 'E1': 4, 'E2': 0, 'E3': 0, 'MOD1': ('AT', 'CHO', 31), 'MOD2': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE RISE': 110,
@@ -716,6 +746,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=11, name='VELVET BOW', cat='PAD', bseed=34517,  # #46
          p={
+            'VOICE ANALOG DRIFT': 57,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 76, 'SUS': 127, 'REL': 88, 'LRATE': 27, 'KTRK': 17, 'CHOR': 108, 'REV': 38, 'FREEA': 43, 'FREEB': 11, 'E2ATK': 90, 'E2DEC': 101,
             'E2SUS': 108, 'E2REL': 88, 'L2RATE': 65, 'L2WAVE': 1, 'TRIM': 89, 'E2FLT': 17, 'L2SHP': 26, 'E1': 4, 'E2': 8, 'MOD1': ('AT', 'FRES', 17),
             'MOD2': ('CYCLE', 'CUT', 7), 'MOD3': ('LFO1', 'CUT', 4), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE RISE': 110, 'CYCLE FALL': 110,
@@ -747,6 +778,7 @@ SOUNDS = [
          ]),
     dict(engine='PHASE', idx=2, name='LAMPLIGHT', cat='PAD', bseed=62877,  # #48
          p={
+            'VOICE ANALOG DRIFT': 37,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 92, 'DEC': 103, 'SUS': 117, 'REL': 102, 'LRATE': 17, 'LWAVE': 1, 'LD_FLT': 5, 'RES2': 21, 'CHOR': 70, 'REV': 42, 'TWTYPE': 1,
             'FREEA': 57, 'FREEB': 11, 'E2ATK': 97, 'E2DEC': 105, 'E2SUS': 76, 'E2REL': 98, 'L2RATE': 37, 'L2WAVE': 1, 'CHRD': 2, 'SPRD': 38,
             'ITYPE': 1, 'IA': 70, 'IB': 127, 'IC': 112, 'CUT2': -11, 'TRIM': 79, 'E2FLT': 11, 'E2': 4, 'E3': 46, 'E4': 36, 'E5': 13,
@@ -778,6 +810,7 @@ SOUNDS = [
          }),
     dict(engine='VOICE', idx=6, name='PLATE CHOIR', cat='PAD', bseed=64679,  # #50
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 94, 'DEC': 101, 'SUS': 117, 'REL': 101, 'LRATE': 17, 'LWAVE': 1, 'LD_FLT': 4, 'CHOR': 38, 'REV': 114, 'FREEA': 61, 'FREEB': 7,
             'E2ATK': 97, 'E2DEC': 105, 'E2SUS': 89, 'E2REL': 101, 'L2RATE': 27, 'L2WAVE': 1, 'CHRD': 1, 'VOIC': 1, 'SPRD': 51, 'TRIM': 95, 'E2FLT': 11,
             'L2SHP': 8, 'E1': 10, 'E2': 60, 'E3': 40, 'E5': 38, 'E6': 14, 'E7': 52, 'E8': 6, 'MOD1': ('AT', 'E4', 4), 'MOD2': ('CYCLE', 'E2', 6),
@@ -792,6 +825,7 @@ SOUNDS = [
          }),
     dict(engine='VOICE', idx=1, name='VESPERS', cat='PAD', bseed=34110,  # #51
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 90, 'DEC': 101, 'SUS': 117, 'REL': 100, 'LRATE': 18, 'LWAVE': 1, 'LD_FLT': 4, 'CHOR': 57, 'REV': 89, 'FREEA': 57, 'FREEB': 11,
             'E2ATK': 100, 'E2DEC': 105, 'E2SUS': 76, 'E2REL': 95, 'L2RATE': 87, 'L2WAVE': 1, 'L2FADE': 94, 'CHRD': 1, 'VOIC': 1, 'SPRD': 51,
             'TRIM': 86, 'E2FLT': 17, 'L2PIT': 1, 'E2': 95, 'E3': 20, 'E5': 42, 'E6': 21, 'E7': 58, 'E8': 14, 'MOD1': ('AT', 'E6', 24),
@@ -806,6 +840,7 @@ SOUNDS = [
          }),
     dict(engine='VOICE', idx=5, name='WHISPER PAD', cat='PAD', bseed=40791,  # #52
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 92, 'DEC': 101, 'SUS': 110, 'REL': 101, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 5, 'CHOR': 52, 'DLY': 22, 'REV': 90, 'FREEA': 61,
             'FREEB': 17, 'E2ATK': 98, 'E2DEC': 105, 'E2SUS': 89, 'E2REL': 101, 'L2RATE': 15, 'SPRD': 47, 'TRIM': 99, 'E2FLT': 11, 'E2': 95, 'E3': 88,
             'E4': 3, 'E5': 50, 'E6': 120, 'E7': 50, 'E8': 11, 'MOD1': ('AT', 'SHP', 16), 'MOD2': ('CYCLE', 'E6', -8), 'MOD3': ('LFO2', 'E2', 4),
@@ -836,6 +871,7 @@ SOUNDS = [
          }),
     dict(engine='TRIO', idx=9, name='STRING MACH', cat='PAD', bseed=52771,  # #54
          p={
+            'VOICE ANALOG DRIFT': 47,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 77, 'DEC': 101, 'SUS': 127, 'REL': 97, 'LRATE': 40, 'LWAVE': 1, 'LD_SHP': 12, 'KTRK': 0, 'CHOR': 90, 'REV': 52, 'TWTYPE': 3,
             'FREEA': 61, 'FREEB': 7, 'E2ATK': 85, 'E2DEC': 101, 'E2SUS': 89, 'E2REL': 94, 'L2RATE': 23, 'SPRD': 34, 'CUT2': 11, 'TRIM': 90, 'E2FLT': 7,
             'E1': 1, 'E2': 12, 'E3': 0, 'E4': 7, 'E8': 17, 'MOD1': ('AT', 'E4', 16), 'MOD2': ('CYCLE', 'CUT', 7), 'MOD3': ('LFO2', 'CUT2', 2),
@@ -894,6 +930,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=20, name='BRASS PAD', cat='PAD', bseed=17892,  # #58
          p={
+            'VOICE ANALOG DRIFT': 47,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 82, 'DEC': 101, 'SUS': 127, 'REL': 98, 'LRATE': 23, 'LWAVE': 1, 'CHOR': 47, 'REV': 65, 'FREEA': 41, 'FREEB': 11, 'E2ATK': 88,
             'E2DEC': 101, 'E2SUS': 76, 'E2REL': 97, 'L2RATE': 87, 'L2FADE': 100, 'CHRD': 9, 'VOIC': 1, 'SPRD': 34, 'TRIM': 106, 'E2FLT': 24,
             'E2SHP': 24, 'L2PIT': 1, 'E1': 6, 'E2': 31, 'E6': 9, 'MOD1': ('AT', 'CUT', 16), 'MOD2': ('CYCLE', 'SHP', 16), 'MOD3': ('LFO1', 'E6', 11),
@@ -908,6 +945,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=15, name='BREATH PAD', cat='PAD', bseed=60243,  # #59
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 79, 'DEC': 101, 'SUS': 127, 'REL': 94, 'LRATE': 23, 'LWAVE': 1, 'DIST': 7, 'CHOR': 32, 'REV': 70, 'FREEA': 51, 'FREEB': 41,
             'E2ATK': 84, 'E2DEC': 101, 'E2SUS': 89, 'E2REL': 94, 'L2RATE': 89, 'L2FADE': 88, 'SPRD': 32, 'TRIM': 109, 'E2FLT': 14, 'L2FLT': 1,
             'E1': 25, 'E2': 30, 'E6': 6, 'MOD1': ('AT', 'SHP', 12), 'MOD2': ('CYCLE', 'CUT', 6), 'MOD3': ('LFO1', 'E2', 24), 'LTRIG': 1, 'L2TRIG': 1,
@@ -936,6 +974,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=3, name='EVOLVING PAD', cat='PAD', bseed=42897,  # #61
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 105, 'DEC': 110, 'SUS': 127, 'REL': 117, 'LRATE': 6, 'LWAVE': 1, 'LD_SHP': 19, 'DLY': 32, 'REV': 76, 'FREEA': 61, 'FREEB': 11,
             'E2ATK': 108, 'E2DEC': 110, 'E2SUS': 89, 'E2REL': 110, 'L2RATE': 23, 'SPRD': 38, 'TRIM': 111, 'E2FLT': 11, 'L2FLT': 10, 'L2SHP': 13,
             'E1': 9, 'E2': 64, 'E6': 7, 'MOD1': ('AT', 'DLY', 30), 'MOD2': ('CYCLE', 'E3', 12), 'MOD3': ('LFO1', 'SUBLV', 24), 'LTRIG': 1, 'L2TRIG': 1,
@@ -964,6 +1003,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=0, name='PWM PAD', cat='PAD', bseed=44102,  # #63
          p={
+            'VOICE ANALOG DRIFT': 57,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 79, 'DEC': 101, 'SUS': 127, 'REL': 92, 'LRATE': 23, 'LWAVE': 1, 'CHOR': 57, 'REV': 44, 'FREEA': 51, 'FREEB': 11, 'E2ATK': 94,
             'E2DEC': 105, 'E2SUS': 89, 'E2REL': 98, 'L2RATE': 47, 'L2WAVE': 1, 'LPOL': 1, 'SPRD': 38, 'TRIM': 117, 'E2FLT': 14, 'L2SHP': 19, 'E1': 1,
             'E2': 40, 'E6': 8, 'MOD1': ('AT', 'CUT', 12), 'MOD2': ('CYCLE', 'CUT', 8), 'MOD3': ('LFO1', 'E3', 17), 'LTRIG': 1, 'L2TRIG': 1,
@@ -978,6 +1018,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=1, name='VOWEL PAD', cat='PAD', bseed=38170,  # #64
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 88, 'DEC': 101, 'SUS': 127, 'REL': 98, 'LRATE': 18, 'LWAVE': 1, 'CHOR': 51, 'REV': 76, 'FREEA': 57, 'FREEB': 11, 'E2ATK': 97,
             'E2DEC': 105, 'E2SUS': 89, 'E2REL': 98, 'L2RATE': 21, 'L2WAVE': 1, 'LPOL': 1, 'SPRD': 38, 'TRIM': 109, 'E2FLT': 11, 'L2SHP': 8, 'E1': 5,
             'E2': 8, 'E6': 10, 'MOD1': ('AT', 'SHP', 8), 'MOD2': ('CYCLE', 'CUT', 7), 'MOD3': ('LFO1', 'SUBLV', 17), 'LTRIG': 1, 'L2TRIG': 1,
@@ -992,6 +1033,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=18, name='ARP PLUCK', cat='PLUCK', bseed=12417,  # #65
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 77, 'SUS': 0, 'REL': 61, 'LRATE': 27, 'LWAVE': 1, 'LD_FLT': 5, 'AMODE': 1, 'AOCT': 2, 'AGATE': 76, 'RES2': 71, 'KTRK': 27,
             'CHOR': 28, 'DLY': 30, 'REV': 23, 'TWTYPE': 5, 'FREEA': 41, 'FREEB': 17, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 61, 'E2SUS': 0, 'E2REL': 61,
             'L2RATE': 17, 'L2WAVE': 1, 'CUT2': 40, 'TRIM': 103, 'E2FLT': 31, 'E2': 17, 'MOD1': ('AT', 'FRES', 17), 'MOD2': ('VEL', 'CUT', 8),
@@ -1008,6 +1050,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=12, name='PIZZICATO', cat='PLUCK', bseed=65304,  # #66
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 95, 'SUS': 0, 'REL': 73, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 4, 'KTRK': 27, 'CHOR': 38, 'REV': 32, 'FREEA': 43,
             'FREEB': 11, 'FREED': 2, 'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 0, 'E2REL': 61, 'TRIM': 99, 'E2FLT': 31, 'E2': 0, 'E3': 0,
             'MOD1': ('AT', 'DLY', 27), 'MOD2': ('VEL', 'CUT', 10), 'MOD3': ('CYCLE', 'CUT', 11), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE MODE': 1,
@@ -1096,6 +1139,7 @@ SOUNDS = [
          }),
     dict(engine='VOICE', idx=2, name='DOO WOP', cat='PLUCK', bseed=29492,  # #72
          p={
+            'VOICE ANALOG DRIFT': 17,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 74, 'SUS': 0, 'REL': 69, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 5, 'AMODE': 3, 'ARATE': 1, 'AOCT': 2, 'AGATE': 70, 'KTRK': 17,
             'CHOR': 23, 'DLY': 28, 'REV': 44, 'FREEA': 61, 'FREEB': 17, 'E2ATK': 0, 'E2DEC': 72, 'E2SUS': 0, 'E2REL': 64, 'L2RATE': 40, 'L2WAVE': 1,
             'TRIM': 98, 'E2FLT': 11, 'L2SHP': 7, 'E1': 95, 'E2': 0, 'E3': 88, 'E5': 70, 'E6': 12, 'E7': 92, 'MOD1': ('AT', 'E4', 7),
@@ -1168,6 +1212,7 @@ SOUNDS = [
          }),
     dict(engine='PHYS', idx=3, name='NYLON GUT', cat='PLUCK', bseed=53812,  # #77
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'SUS': 127, 'LRATE': 27, 'LWAVE': 1, 'LD_FLT': 5, 'AMODE': 1, 'AOCT': 2, 'AGATE': 108, 'KTRK': 31, 'CHOR': 23, 'REV': 32,
             'FREEA': 56, 'FREEB': 17, 'E2ATK': 0, 'E2DEC': 79, 'E2SUS': 0, 'E2REL': 69, 'L2RATE': 17, 'L2WAVE': 1, 'TRIM': 121, 'E2FLT': 11, 'E1': 1,
             'E2': 56, 'E3': 58, 'E4': 110, 'E5': 40, 'E6': 120, 'MOD1': ('AT', 'REV', 27), 'MOD2': ('LFO2', 'E5', 5), 'MOD3': ('CYCLE', 'CUT', 11),
@@ -1196,6 +1241,7 @@ SOUNDS = [
          }),
     dict(engine='ANALOG', idx=13, name='SFORZANDO', cat='KEYS', bseed=46167,  # #79
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 22, 'DEC': 79, 'SUS': 70, 'REL': 66, 'LRATE': 21, 'LWAVE': 1, 'LD_FLT': 4, 'KTRK': 17, 'CHOR': 32, 'REV': 25, 'FREEA': 31,
             'FREEB': 17, 'E2ATK': 32, 'E2DEC': 76, 'E2SUS': 57, 'E2REL': 66, 'TRIM': 101, 'E2FLT': 37, 'E2': 7, 'MOD1': ('AT', 'CUT', 11),
             'MOD2': ('VEL', 'CUT', 10), 'MOD3': ('CYCLE', 'CUT', 5), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE RISE': 100, 'CYCLE FALL': 100,
@@ -1243,6 +1289,7 @@ SOUNDS = [
          ]),
     dict(engine='FM6', idx=10, name='SALOON KEYS', cat='KEYS', bseed=28718,  # #82
          p={
+            'VOICE ANALOG DRIFT': 27,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'KTRK': 27, 'CHOR': 9, 'REV': 18, 'FREEA': 57, 'FREEB': 11, 'E2ATK': 0, 'E2DEC': 83, 'E2SUS': 0, 'E2REL': 71, 'L2RATE': 27, 'TRIM': 108,
             'E2FLT': 17, 'E3': 7, 'E6': 3, 'E7': 71, 'MOD1': ('AT', 'E5', 7), 'MOD2': ('ENV2', 'E3', 7), 'MOD3': ('LFO2', 'E7', 5),
             'MOD4': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE RISE': 100, 'CYCLE FALL': 103,
@@ -1260,6 +1307,7 @@ SOUNDS = [
          ]),
     dict(engine='FM6', idx=4, name='TINE ROOM', cat='KEYS', bseed=14977,  # #83
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'KTRK': 27, 'CHOR': 51, 'REV': 28, 'FREEA': 64, 'FREEB': 7, 'E2ATK': 0, 'E2DEC': 86, 'E2SUS': 0, 'E2REL': 73, 'L2RATE': 81, 'TRIM': 107,
             'E2FLT': 11, 'E5': 30, 'E6': 3, 'E7': 13, 'MOD1': ('AT', 'E7', 17), 'MOD2': ('ENV2', 'E3', 7), 'MOD3': ('LFO2', 'AMP', 9),
             'MOD4': ('CYCLE', 'CUT', 7), 'LTRIG': 1, 'L2TRIG': 1, 'SUB LEVEL': 51, 'SUB OCTAVE': 0, 'CYCLE RISE': 100, 'CYCLE FALL': 100,
@@ -1293,6 +1341,7 @@ SOUNDS = [
          ]),
     dict(engine='PHASE', idx=4, name='CLAVICLE', cat='KEYS', bseed=5811,  # #85
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'DEC': 75, 'SUS': 23, 'REL': 54, 'LRATE': 40, 'LD_SHP': 6, 'KTRK': 27, 'CHOR': 15, 'REV': 15, 'FREEA': 56, 'FREEB': 17,
             'E2ATK': 0, 'E2DEC': 66, 'E2SUS': 0, 'E2REL': 51, 'TRIM': 105, 'E2FLT': 31, 'E1': 1, 'E3': 50, 'E4': 61, 'MOD1': ('AT', 'SHP', 7),
             'MOD2': ('CYCLE', 'SHP', 11), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE MODE': 1, 'CYCLE RISE': 0, 'CYCLE FALL': 77,
@@ -1334,6 +1383,7 @@ SOUNDS = [
          }),
     dict(engine='PHYS', idx=10, name='FAUX HARPSI', cat='KEYS', bseed=48968,  # #88
          p={
+            'VOICE ANALOG DRIFT': 11,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 0, 'SUS': 127, 'REL': 59, 'KTRK': 27, 'REV': 22, 'FREEA': 64, 'FREEB': 11, 'E2ATK': 0, 'E2DEC': 71, 'E2SUS': 0, 'E2REL': 56,
             'L2RATE': 23, 'ITYPE': 1, 'IA': 100, 'IB': 127, 'IC': 112, 'TRIM': 111, 'E2FLT': 11, 'L2FLT': 4, 'E1': 1, 'E2': 71, 'E3': 107, 'E4': 44,
             'E5': 11, 'E6': 127, 'MOD1': ('AT', 'E3', 7), 'MOD2': ('CYCLE', 'E5', 11), 'LTRIG': 1, 'L2TRIG': 1, 'CYCLE MODE': 1, 'CYCLE RISE': 0,
@@ -1405,6 +1455,7 @@ SOUNDS = [
          }),
     dict(engine='WAVE', idx=9, name='SYNTH BRASS', cat='KEYS', bseed=30305,  # #93
          p={
+            'VOICE ANALOG DRIFT': 47,   # DUELL 1.4 (owner 2026-11-24: the new features on the existing patches)
             'ATK': 44, 'DEC': 83, 'SUS': 114, 'REL': 64, 'LRATE': 27, 'LD_FLT': 4, 'KTRK': 27, 'CHOR': 32, 'REV': 25, 'FREEA': 44, 'FREEB': 11,
             'E2ATK': 56, 'E2DEC': 83, 'E2SUS': 64, 'E2REL': 69, 'L2RATE': 87, 'L2FADE': 100, 'TRIM': 111, 'E2FLT': 24, 'E2SHP': 32, 'L2PIT': 1,
             'E1': 6, 'E2': 30, 'E6': 8, 'MOD1': ('AT', 'CUT', 17), 'MOD2': ('VEL', 'SHP', 10), 'MOD3': ('ENV2', 'E6', 11),

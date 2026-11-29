@@ -58,7 +58,7 @@ button.ghost { color: var(--fg); border-color: #4a494e; }
 .cell.bare .top .val { font-size: 20px; font-weight: 700; }
 .valin { width: 58px; text-align: right; font-weight: 600; font-size: var(--valfs); padding: 0 3px; height: 20px; background: #fff; color: #000; border: 1px solid var(--acc); border-radius: 3px; }
 .cell select, select { background: color-mix(in srgb, var(--bg) 70%, #000); border-color: var(--line); border-radius: 4px; }
-.cell .slider .track { background: color-mix(in srgb, var(--acc) 22%, var(--bg)); }
+.cell .slider .track { background: color-mix(in srgb, var(--acc) 45%, var(--bg)); }   /* (2026-11-26, review: 22 % made a slider at 0 a lone dot) */
 .cell .slider input[type=range]::-webkit-slider-thumb { border-color: var(--bg); }
 .seg.on, button.mute.on, .opsbtn.on { background: var(--acc); color: var(--accfg); border-color: var(--acc); }
 

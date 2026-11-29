@@ -44,6 +44,7 @@ uint32_t sense_at_value(void);                               /* 0 .. 127: the st
 /* ---- settings (for the later menu page; no page here) ---- */
 void sense_enable(uint32_t on);                              /* default OFF (owner, 2026-10-21; the state is all zero at power-on = OFF; the menu setting turns it ON) */
 uint32_t sense_enabled(void);                                /* KEY VELOCITY is ON */
+void sense_probe(uint32_t note, uint32_t adc, uint32_t closed);   /* a top key's PA10 probe reading (notes 20 .. 26), with its contact as the scan last read it */
 void sense_at_enable(uint32_t on);                           /* AFTERTOUCH (DUELL 1.0, its own setting; default OFF): the channel pressure the keys send; sense_at_value is 0 while it is OFF */
 uint32_t sense_at_enabled(void);
 uint32_t sense_running(void);                                /* either one is ON: the key sensing runs */

@@ -9,17 +9,18 @@
  *            still moves with the chorus (differs from the DEPTH 0 mid); DEPTH 0: L == R == the old chorus bit for bit, no side
  *   SPLIT    DUEL's buses A and B (fx_buses_m / _mod and the _b ones, no side): the old mono chorus bit for bit, A == B, nothing on the dry mix
  *   MIX      the whole mix_block, a held chord: STEREO and LAYER wide (L != R), DUEL one part alone: the other channel exactly 0 in every sample; chorus send 0 and
- *            DUEL render bit for bit what 0.2.20 rendered (hashes printed by this file built on that commit with -DSC_BASE=1), exact silence after the tails
+ *            DUEL render bit for bit what 1.5 rendered (re-based 2026-11-29 from 0.2.20's; -DSC_BASE=1 prints them), exact silence after the tails
  *   CLICK    RATE and DEPTH changed in jumps: no sample step above the steady chorus's own
  *   SPACE    PERFORM's SPACE +100 with the stereo chorus: bounded, the level within 1.5 dB of the mono chorus's
  *   COST     host instructions per sample of the bus stage, mono (DUEL's tap) against stereo */
 #define MODE_TEST_NO_MAIN 1
 #include "mode_test.c"
 
-/* what 0.2.20 rendered (build this file on c755ca0 with -DSC_BASE=1 to print them) */
-#define H_ST_SEND0 0x95e535e6638a3a73ull
-#define H_ST_DEPTH0 0xb8a39b104ccea803ull
-#define H_DUEL_CHO 0xec69d9e302f65abdull
+/* what DUELL 1.5 renders, the BBD chorus (2026-11-29, owner "fix both now": re-based from 0.2.20's, c755ca0, which the 1.4 BBD chorus changes on purpose;
+ * build this file with -DSC_BASE=1 to print them) */
+#define H_ST_SEND0 0x2d06d9a773c2f0dbull
+#define H_ST_DEPTH0 0x1c6528a5769feef3ull
+#define H_DUEL_CHO 0x6cd41868ab0143b5ull
 
 static uint64_t sc_fnv(const int32_t *x, uint32_t n, uint64_t h)
 {
@@ -371,9 +372,9 @@ static void sc_mix(void)
 #ifdef SC_BASE
         return;
 #else
-        expect("0.2.20 compatibility: the chorus send 0 render is bit for bit as before", h1 == H_ST_SEND0);
-        expect("  .. STEREO with DEPTH 0 (both taps equal) is bit for bit as before", h2 == H_ST_DEPTH0);
-        expect("  .. DUEL (the one tap) is bit for bit as before", h3 == H_DUEL_CHO);
+        expect("1.5 sound: the chorus send 0 render is bit for bit as 1.5 rendered it", h1 == H_ST_SEND0);
+        expect("  .. STEREO with DEPTH 0 is bit for bit as 1.5", h2 == H_ST_DEPTH0);
+        expect("  .. DUEL (the one tap) is bit for bit as 1.5", h3 == H_DUEL_CHO);
 #endif
     }
 }
@@ -435,6 +436,8 @@ static void sc_click(void)
     bus_run(P_PLAIN, n);
     steady_l = sc_step(bL, FS / 4u, n);
     steady_r = sc_step(bR, FS / 4u, n);
+    /* (2026-11-23, the BBD chorus of DUELL 1.4: its two read points move in opposite directions, so the right side's own steady step is larger than the old
+     * mono chorus's; a click is a step above what that side gives with the knobs left alone, so each side is held to the larger of the two) */
     for (jumps = 0; jumps < 2u; jumps++) {
         click_run(P_PLAIN, jumps, n, &jl, &jr);
         click_run(P_OLD, jumps, n, &ol, &orr);
@@ -442,9 +445,11 @@ static void sc_click(void)
         printf("stereochorus: click, %s: largest sample step: stereo L %d R %d, the old mono chorus %d (steady DEPTH 127 RATE 120: L %d R %d)\n",
                jumps ? "RATE and DEPTH jumping 8 times" : "RATE and DEPTH walked up and down", jl, jr, ol, steady_l, steady_r);
         if (jumps)
-            expect("CLICK: DEPTH / RATE in jumps: no step above the old mono chorus's (x 1.1 + 20)", jl <= ol * 11 / 10 + 20 && jr <= ol * 11 / 10 + 20);
+            expect("CLICK: DEPTH / RATE in jumps: each side's largest step no more than the old mono chorus's or its own steady one's (x 1.1 + 20)",
+                   jl <= (ol > steady_l ? ol : steady_l) * 11 / 10 + 20 && jr <= (ol > steady_r ? ol : steady_r) * 11 / 10 + 20);
         else
-            expect("CLICK: DEPTH / RATE walked: no step above the old mono chorus's (x 1.1 + 20)", jl <= ol * 11 / 10 + 20 && jr <= ol * 11 / 10 + 20);
+            expect("CLICK: DEPTH / RATE walked: each side's largest step no more than the old mono chorus's or its own steady one's (x 1.1 + 20)",
+                   jl <= (ol > steady_l ? ol : steady_l) * 11 / 10 + 20 && jr <= (ol > steady_r ? ol : steady_r) * 11 / 10 + 20);
     }
 }
 static void sc_space(void)

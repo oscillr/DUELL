@@ -151,7 +151,8 @@ static void scene_run(int level)                           /* the scene, the sub
     XV(&trk[0], X_SUBLVL) = (int16_t)level;
     XV(&trk[0], X_SUBWAVE) = (int16_t)SP.wave;
     XV(&trk[0], X_SUBOCT) = (int16_t)SP.oct;
-    XV(&trk[0], X_SUBHARM) = (int16_t)SP.harm;
+    XV(&trk[0], X_DRIFT) = 0;                          /* (SP.harm: SUB HARMONICS, gone; its slot X9 is ANALOG DRIFT since 1.4: off here) */
+    (void)SP.harm;
     chain_force = (uint8_t)SP.force;
     for (b = 0; b < scn_nb; b++) {
         ev_apply(b);
@@ -282,7 +283,7 @@ static uint64_t ref_scene(uint32_t id)
         /* the sub's values set, LEVEL 0 (the default): it is not run; CYCLE's values set, no slot reads it; the matrix on, with another source */
         XV(t, X_SUBWAVE) = 2;
         XV(t, X_SUBOCT) = 2;
-        XV(t, X_SUBHARM) = 90;
+        /* (X9, SUB HARMONICS here before 1.4, is ANALOG DRIFT now: a sound setting of its own, not set here) */
         XV(t, X_CYMODE) = 1;
         XV(t, X_CYRISE) = 20;
         XV(t, X_CYFALL) = 30;
@@ -522,7 +523,6 @@ static void sub_levels(void)
     fresh();
     part_wave(0, 0, 30);
     XV(&trk[0], X_SUBWAVE) = 2;
-    XV(&trk[0], X_SUBHARM) = 100;
     ok &= !chain_sub_on(&trk[0], &trk[0].v[0]) && !chain_on(&trk[0], &trk[0].v[0]);
     for (i = 0; i < 8u; i++)
         ok &= !chain_sub_on(&trk[0], &trk[0].v[i]);
@@ -886,7 +886,6 @@ static void sub_budget(void)
     XV(&trk[0], X_SUBLVL) = 80;
     c1 = part_cost(&trk[0]);
     XV(&trk[0], X_SUBWAVE) = 2;
-    XV(&trk[0], X_SUBHARM) = 100;
     c2 = part_cost(&trk[0]);
     trk[0].p[P_VOICE] = V_UNISON;
     c3 = part_cost(&trk[0]);

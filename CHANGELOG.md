@@ -6,6 +6,16 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5
+
+ANALOG DRIFT, ANALOG WARMTH, a BBD chorus and USB HOST, on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+- **New:** ANALOG DRIFT (VOICE 3/3, MIDI CC 17): each voice its own small differences in tuning, filter and envelope, the pitch wandering slowly; set per patch, many patches use it. ANALOG WARMTH (STEREO MASTER, SMK-37 MASTER): a warm analog colour on the whole sound, every unit starts at 17 %. BBD CHORUS: the chorus after the bucket-brigade choruses of the 80s polysynths, with HISS on or off. USB HOST (SETTINGS > MIDI): a USB MIDI keyboard or controller plays DUELL with no computer, through a powered USB hub; notes, controllers, pitch bend, program change and clock come in, and DUELL shows the device's name. MIDI clock out over USB with Start and Stop. MORPH in the editor: each part's MORPH fader with ROLL A, ROLL B and UNDO.
+- **Changed:** FM-1 key velocity on all 27 keys. The editor sets SCALE, ROOT and OFF-SCALE. Long values on the screen stay bold. ALGORITHM on a multi shows PART 1, BOTH or PART 2 as the page title. LFO 1 DEPTH and LFO 2 DEPTH are matrix destinations again. OCTAVE goes from -4 to +4. Pitch bend and the mod wheel on the SMK-37, and aftertouch on the FM-1, also go out over MIDI.
+- **Fixed:** the edited mark "*" shows only after you change something. SMK-37: the five keys at each end play other synths over MIDI too; on the ROLL A and ROLL B pads, how hard you press sets how far the roll goes.
+- **Compatibility:** saved patches, multis and backups load; a patch saved before 1.5 loads with ANALOG DRIFT at 0. Saved patches keep their chorus settings and play with the new chorus.
+- **Install:** save a backup, use the installer page, and make a new backup with 1.5.
+
 ## DUELL 1.3.7
 
 The same firmware as 1.3.6, built and signed by GitHub.

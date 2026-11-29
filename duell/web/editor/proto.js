@@ -3,7 +3,8 @@
 export const CMD = {
   INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 7, PRESET: 8, PROJECT: 9, NAMES: 10,
   UP_LIST: 16, UP_GET: 17, UP_PUT: 18, UP_STORE: 19, UP_LOAD: 20, UP_ERASE: 21, WATCH: 22, CHANGED: 23, RELOAD: 24, PING: 25, STEP_CHANGED: 26,
-  FM6_GET: 68, FM6_PUT: 69, PATCH_RAW: 84, BYPASS: 89, MOTION: 64,   // BYPASS: built in 1.1.0-test1 (INFO tag 5B); MOTION: ops 9..11 for target ids past 127 (1.1.0-test2, INFO tag 4C bit 1)
+  FM6_GET: 68, FM6_PUT: 69, PATCH_RAW: 84, BYPASS: 89, MORPH: 90, MORPH_CHANGED: 91, MORPH_ROLL: 92, MOTION: 64,   // MORPH: the MORPH faders (INFO tag 5C, DUELL 1.5, as L/RRY)
+    // BYPASS: built in 1.1.0-test1 (INFO tag 5B); MOTION: ops 9..11 for target ids past 127 (1.1.0-test2, INFO tag 4C bit 1)
   TRACK: 27, TRACK_MIX: 28, TRACK_DUMP: 29, TRACK_STEP: 30, TRACK_PARAM: 31, TRACK_CHANGED: 32, MENU_DESC: 72, MENU_SET: 73, LEARN_GET: 78, LEARN_SET: 79,
 };
 export const v14 = (v) => { const x = v + 8192; return [x & 127, x >> 7 & 127]; };
@@ -13,7 +14,7 @@ export const cstr = (s) => [...asc(s), 0];
 export function rstr(a, pos) { let s = ""; while (pos < a.length && a[pos]) s += String.fromCharCode(a[pos++]); return [s, pos + 1]; }
 
 // INFO: version, counts, engine names, tagged blocks
-const TAG_LEN = { 0x55: 3, 0x4d: 4, 0x42: 3, 0x46: 4, 0x53: 3, 0x50: 3, 0x4e: 3, 0x52: 3, 0x4c: 3, 0x41: 4, 0x54: 3, 0x56: 3, 0x43: 3, 0x57: 3, 0x58: 4, 0x59: 3, 0x5a: 3, 0x5b: 3, 0x4b: 3, 0x4f: 3 };
+const TAG_LEN = { 0x55: 3, 0x4d: 4, 0x42: 3, 0x46: 4, 0x53: 3, 0x50: 3, 0x4e: 3, 0x52: 3, 0x4c: 3, 0x41: 4, 0x54: 3, 0x56: 3, 0x43: 3, 0x57: 3, 0x58: 4, 0x59: 3, 0x5a: 3, 0x5b: 3, 0x4b: 3, 0x4f: 3, 0x5c: 3 };
 export function parseInfo(a) {
   let [version, pos] = rstr(a, 0);
   if (pos < 1 || pos > a.length) throw new Error("The unit sent an unreadable INFO");
@@ -34,6 +35,10 @@ export function parseInfo(a) {
            // morphView: tag 4F 01 bit 0 (item 159): a part's values are read AS SHOWN at the MORPH fader (the unit's cards) and written as its knob writes; TRACK_DUMP's byte 1 and
            // TRACK_PARAM's scope + 4 read and write the stored Original (the librarian's copy); WATCH bit 2: TRACK_CHANGED for every value of the other part
            morphView: !!((tags[0x4f]?.[0] ?? 0) & 1),
+           // morphFader: tag 5C 01 bit 0 (DUELL 1.5, as L/RRY 2026-11-24): each part's MORPH fader can be read and set (cmd 90: part [, fader]) and is pushed when it moves on the unit (cmd 91: part, fader)
+           morphFader: !!((tags[0x5c]?.[0] ?? 0) & 1),
+           // morphRoll: tag 5C 01 bit 1 (DUELL 1.5): ROLL and UNDO of each part's End A / End B (cmd 92: part, op 0 ROLL A, 1 ROLL B, 2 UNDO A, 3 UNDO B)
+           morphRoll: !!((tags[0x5c]?.[0] ?? 0) & 2),
            // locks: tag 4C 01 caps (the sequencer's parameter locks, MOTION ops 5..7; bit 1 = targets past 127, ops 9..11); motionMax: tag 41 01 lo hi (the motion capacity, 128: op 8 lists them all), else 64
            locks: tags[0x4c] ? tags[0x4c][0] & 127 : null, lockWide: !!((tags[0x4c]?.[0] ?? 0) & 2), motionMax: tags[0x41] ? tags[0x41][0] | tags[0x41][1] << 7 : 64 };
 }

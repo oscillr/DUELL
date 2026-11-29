@@ -127,6 +127,7 @@ static void felucca_init(void)
     uint32_t i;
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
+    song.chs = (int16_t)GP[G_CHS].def;           /* (1.4: the chorus's HISS, a pseudo global past G_COUNT: ON) */
     undo_depth++;                             /* (no undo copy of the power-on loads) */
     fm6_init();                               /* every track's FM6 patch: the init voice */
     for (i = 0; i < NTRK; i++) {
@@ -155,6 +156,29 @@ static void felucca_init(void)
  * level), with OFF / MAX dark. Not with MENU > ANIM OFF (no motion: the LEDs as the UI has them at once), not after a crash (a crash record newer than the last boot saw: the crash screen's
  * reset), a hang (a WDT reset) or a failed boot (bootguard: the last one died within its first 30 s): straight to the
  * UI. The UBOOT paths never get here. */
+#if FELUCCA_USB_HOST
+/* MENU > MIDI > USB HOST (DUELL 1.4): what the port just did, as a notice (usb_host.c usb_host_message, one at a time). A connected
+ * device is named by its own product string ("CIRCUIT TRACKS CONNECTED"), in capitals; a long one is drawn small and cut (ui_draw.c head_msg) */
+static void usb_host_notice(void)
+{
+    char b[32];
+    const char *s;
+    uint32_t i;
+    switch (usb_host_message()) {
+    case UH_MSG_ON: ui_message("USB HOST ON"); break;
+    case UH_MSG_OFF: ui_message("USB HOST OFF"); break;
+    case UH_MSG_MIDI:
+        s = usb_host_name();
+        for (i = 0; s[i] && i + 1u < sizeof b; i++)
+            b[i] = s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 32) : s[i];
+        b[i] = 0;
+        ui_say(b[0] ? b : "MIDI DEVICE", " CONNECTED");
+        break;
+    case UH_MSG_NOMIDI: case UH_MSG_LOW: ui_message("NO MIDI DEVICE"); break;   /* (not USB-MIDI, or a low-speed device: neither plays) */
+    case UH_MSG_LOST: ui_message("DEVICE LOST"); break;
+    }
+}
+#endif
 static uint32_t crash_seen __attribute__((section(".noinit")));   /* fm1_crash.count at the last boot */
 static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed boot before this one (boot_leds):
                                                * the sweep runs and the autosave is restored (project.c autosave_boot) */
@@ -231,6 +255,10 @@ static void fm1_main(void)
     for (;;) {
         uint32_t m = fm1_ms;
         fm1_wdt_feed();
+#if FELUCCA_USB_HOST
+        usb_host_task(fm1_ms);                          /* (MENU > MIDI > USB HOST: the switch, finding and keeping a device; before usb_retry) */
+        usb_host_notice();
+#endif
         usb_retry(fm1_ms);
         if (erase_restart_due()) {                      /* DUELL 0.2.2: ERASE DATA done (erase_data.c): the first-start path */
             BG_ERASE_ALL(bootguard);   /* DUELL 1.1 (item 92 addendum 2): ERASE wipes the boot guard whole (pending, failed = the update-mode counter, magic) .. */

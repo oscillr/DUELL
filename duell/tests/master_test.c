@@ -476,16 +476,16 @@ static void test_control(void)
     duell_mode_force(DM_STEREO);
     wp = sp = page_of(MASTER_PAGE_TITLE);
     expect("a fresh unit: WIDTH 100 %; the audio side's gate shut; nothing written for it (the tag byte 0)", song.ms[0] == 100 && wd_sel == 100u && ui_ms_set[0] == 0u);
-    expect("the page STEREO MASTER (0.2.25 layout round): GLO, SC_GLOBAL, K1 BASS MONO (G_BM), K2 WIDTH (G_WD), K3 K4 empty, right after SHIMMER and before COMPRESSOR (where WIDTH and MASTER were)",
+    expect("the page STEREO MASTER (0.2.25 layout round): GLO, SC_GLOBAL, K1 BASS MONO (G_BM), K2 WIDTH (G_WD), K3 ANALOG WARMTH (G_AW, 1.4), K4 empty, right after SHIMMER and before COMPRESSOR (where WIDTH and MASTER were)",
            sp < NPAGES && PAGES[sp].fam == FAM_GLO && PAGES[sp].scope == SC_GLOBAL && str_eq(MASTER_PAGE_TITLE, "STEREO MASTER") &&
-           PAGES[sp].graph == GR_MSTG && PAGES[sp].id[0] == G_BM && PAGES[sp].id[1] == G_WD && PAGES[sp].id[2] == 0xFFu && PAGES[sp].id[3] == 0xFFu &&
+           PAGES[sp].graph == GR_MSTG && PAGES[sp].id[0] == G_BM && PAGES[sp].id[1] == G_WD && PAGES[sp].id[2] == G_AW && PAGES[sp].id[3] == 0xFFu &&
            str_eq(PAGES[sp - 1u].title, "SHIMMER") && str_eq(PAGES[sp + 1u].title, "COMPRESSOR") && page_of("WIDTH") == NPAGES && page_of("MASTER") == NPAGES);
     {
         int16_t *vp;
         const param_desc_t *a = page_desc(&PAGES[wp], 1, &vp);
         ok = a == &GP[G_WD] && vp == &song.ms[0] && str_eq(a->label, "WIDTH") && a->min == 0 && a->max == 200 && a->def == 100;
-        ok &= G_WD == G_CL + 1 && sizeof song.ms == sizeof song.ms[0];
-        expect("the card K2: WIDTH 0..200 (default 100) on song.ms[0]; the master state is WIDTH only (no DRIVE)", ok);
+        ok &= G_WD == G_CL + 1 && sizeof song.ms == 2u * sizeof song.ms[0] && page_desc(&PAGES[wp], 2, &vp) == &GP[G_AW] && vp == &song.ms[1];
+        expect("the card K2: WIDTH 0..200 (default 100) on song.ms[0]; song.ms[1] is ANALOG WARMTH (1.4, K3; no DRIVE)", ok);
     }
     {
         char val[16];
@@ -518,7 +518,8 @@ static void test_control(void)
     turn(EN_K3, 1);
     turn(EN_K4, 1);
     frame();
-    expect("STEREO MASTER has two knobs: K3 and K4 do nothing (WIDTH and BASS MONO stay as they were)", song.ms[0] == 100 && song.bm == BM_DEF);
+    expect("STEREO MASTER has three knobs: K3 turns ANALOG WARMTH (1.4), K4 does nothing (WIDTH and BASS MONO stay as they were)", song.ms[0] == 100 && song.bm == BM_DEF && song.ms[1] == AW_DEF + 1);
+    song.ms[1] = AW_DEF;
     /* DUEL */
     song.ms[0] = 150;
     frame();
@@ -542,7 +543,7 @@ static void test_control(void)
         static persist_t p;
         ok = st_load(OBJ_SETTINGS, &p, sizeof p) > 0 && p.favorites.defaults[15][18] == MS_TAG && p.favorites.defaults[15][19] == 137u && p.favorites.defaults[15][20] == 0u && p.favorites.defaults[15][21] == (uint8_t)(BM_DEF + 1) &&
              p.magic == PERSIST_MAGIC;
-        expect("a change is saved ~2 s later in the settings record's bytes [15][18..21]: the tag 0xB7, WIDTH 137, 0 (the removed DRIVE's byte), BASS MONO + 1 (0.2.24: 9 = 200 Hz) (same record, same size)", ok);
+        expect("a change is saved ~2 s later in the settings record's bytes [15][18..21]: the tag 0xB7, WIDTH 137, 0 (ANALOG WARMTH at its default AW_DEF 17 %; 1.4: 0x80 | its value otherwise), BASS MONO + 1 (0.2.24: 9 = 200 Hz) (same record, same size)", ok);
         boot();
         frame();
         expect("a power-on reads it back: WIDTH 137 %, to the audio side", song.ms[0] == 137 && wd_sel == 137u);
@@ -553,7 +554,7 @@ static void test_control(void)
         fm1_ms += 2100u;
         frame();
         flush();
-        expect("a record of 0.2.24 with DRIVE 71 in byte [20]: the value is ignored (WIDTH 137 % read, no saturator anywhere, nothing rewritten)", song.ms[0] == 137 && ui_ms_set[2] == 71u);
+        expect("a record of 0.2.24 with DRIVE 71 in byte [20]: the value is ignored (WIDTH 137 % read, ANALOG WARMTH its default 17 %, no saturator anywhere, nothing rewritten)", song.ms[0] == 137 && song.ms[1] == AW_DEF && ui_ms_set[2] == 71u);
         ok = 1;
         for (v = 0; v < 256u; v++) {
             uint32_t b;

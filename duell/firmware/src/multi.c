@@ -66,6 +66,7 @@
 #define MU_REC_MAX ((MU_OBJ_MAX - MU_HDR) / 2u)
 #define MU_NAME_AT 8u
 #define MU_G_AT 20u
+#define MUF_DR 4u                                 /* byte 5 bit 2 (DUELL 1.4, owner 2026-11-24): always set when written: X9 is ANALOG DRIFT (project.c PROJ_DR); bits 2..4 were written 0 since 0.2.21 */
 #define MU_STEP 7u                                /* MU_VER 8: a stored step (ps_pack_step's bytes 0..5 and 8) */
 #define MU_PART_FIX (4u + 1u + P_COUNT + NX + 8u) /* a part without its End B block, steps and patch: engine, preset, AMOUNT, flags, End B's length, the values, the slots, the step map */
 _Static_assert(sizeof proj_wire_u.raw >= MU_OBJ_MAX && PROJ_NAME_LEN == 12u && NSHOWN == 2u, "multi object staging");
@@ -91,7 +92,19 @@ static uint8_t mu_ram[MU_NOBJ][MU_OBJ_MAX];       /* (host builds: the store) */
 static uint16_t mu_ram_len[MU_NOBJ];
 #endif
 static int project_restore_runtime(const project_t *input);
-#include "duell_multis.h"                         /* DF_N default multis: DF_SLOT (their slots) / DM_REC / DM_AT / DM_LEN (M01..M16) */
+#include "duell_multis.h"                         /* DF_N default multis: DF_SLOT (their slots) / DM_LEN, packed in DM_BITS (M01..M16) */
+/* DUELL 1.4 (to free flash for USB HOST): the default multis are stored packed (tools/gen_duell_multis.py: a Huffman code a byte, sounds.c
+ * hf_code); dm_get unpacks default multi d into the caller's buf (DM_MAXLEN bytes, on the main loop's stack: core 0's 23.7 KB stack peaks near
+ * 7.2 KB in the bench runs, while the .bss and the pool have no 806 B to spare above their headroom rules), byte for byte the record of before,
+ * which then serves as DM_REC + DM_AT[d] did (the record a LOAD, a RENAME or the names read) */
+static const uint8_t *dm_get(uint32_t d, uint32_t *len, uint8_t *buf)
+{
+    uint32_t i, pos = DM_BIT_AT[d];
+    for (i = 0; i < DM_LEN[d]; i++)
+        buf[i] = (uint8_t)hf_code(DM_BITS, &pos, DM_H_CNT, DM_H_SYM, DM_H_MAXL);
+    *len = DM_LEN[d];
+    return buf;
+}
 static uint32_t df_of(uint32_t k)                 /* the default multi of slot k (index into DM_*); DF_N none */
 {
     uint32_t i;
@@ -204,7 +217,8 @@ static uint32_t mu_pack(uint8_t *b, const project_t *p, uint32_t *cut)
     b[2] = MU_NG;
     b[3] = (uint8_t)(p->sel < NSHOWN ? p->sel : 0u);
     b[4] = (uint8_t)(duell_mode_req < DM_N ? duell_mode_req : DM_SPLIT);
-    b[5] = (uint8_t)(morph.target == MT_BOTH);       /* bit 0 TARGET (ALGORITHM's BOTH, loaded since 1.3.x); bits 1..4 were BASS MONO (0.2.19), a device setting since 0.2.21: written 0, ignored on read */
+    b[5] = (uint8_t)((morph.target == MT_BOTH) | (p->bm & 1u) << 1 | MUF_DR);   /* bit 0 TARGET (ALGORITHM's BOTH, loaded since 1.3.x); bit 1 (1.4) the chorus's HISS OFF (core.h G_CHS); bit 2 MUF_DR;
+                                                       * bits 1..4 were BASS MONO (0.2.19), a device setting since 0.2.21: written 0 */
     b[6] = (uint8_t)(morph.cfg & MC_SET);
     b[7] = (uint8_t)(p->motion.on & ((1u << NSHOWN) - 1u));
     memcpy(b + MU_NAME_AT, nm, proj_name_get(nm, (const uint8_t *)p->name));
@@ -367,7 +381,7 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
     set[0] = b[4];
     set[1] = b[5] & 1u;
     set[2] = b[6];
-    /* b[5] bits 1..4 (BASS MONO of a 0.2.19 / 0.2.20 multi): ignored, q->bm stays what the device has (0.2.21: master effects are not part of a multi) */
+    q->bm = (uint8_t)(((b[5] >> 1) & 1u) | (b[5] & MUF_DR ? PROJ_DR : 0u));   /* b[5] bit 1 (1.4): the chorus's HISS OFF (0 in every older record: ON); bit 2 MUF_DR (1.4: X9 is ANALOG DRIFT); bits 3..4 ignored */
     q->sum = proj_sum(q);
     return 1;
 }
@@ -378,15 +392,14 @@ static void mu_note(uint32_t o)
     uint32_t h, len, k;
     for (h = 0; h < 2u; h++) {
         const uint8_t *r = mu_rec(h, &len);
-        uint8_t amt[NSHOWN], set[6];
+        uint8_t amt[NSHOWN], set[6], db[DM_MAXLEN] __attribute__((aligned(4)));
         k = 2u * o + h;
         mu_names[k][0] = 0;
         mu_used &= (uint16_t)~(1u << k);
         mu_fact &= (uint16_t)~(1u << k);
         int ok = len && mu_unpack(&proj_scratch, amt, set, r, len);
         if (!ok && df_of(k) < DF_N) {             /* nothing stored, or a record this firmware does not load (one of before 0.2.14): the default multi (ROM) */
-            r = DM_REC + DM_AT[df_of(k)];
-            len = DM_LEN[df_of(k)];
+            r = dm_get(df_of(k), &len, db);
             mu_fact |= (uint16_t)(1u << k);
             ok = mu_unpack(&proj_scratch, amt, set, r, len);
         }
@@ -567,7 +580,9 @@ static int project_rename(uint32_t slot, const char *name)
     len = mu_obj_read(o);
     if (project_default(k)) {                          /* an unchanged default multi: its record stored, renamed (an overwrite) */
         uint32_t cut;
-        len = mu_put_rec(k & 1u, 1, &cut, DM_REC + DM_AT[df_of(k)], DM_LEN[df_of(k)]);
+        uint8_t db[DM_MAXLEN] __attribute__((aligned(4)));
+        const uint8_t *d = dm_get(df_of(k), &n, db);
+        len = mu_put_rec(k & 1u, 1, &cut, d, n);
     }
     r = (uint8_t *)mu_rec(k & 1u, &n);
     memset(r + MU_NAME_AT, 0, PROJ_NAME_LEN);
@@ -596,15 +611,14 @@ static int project_rename(uint32_t slot, const char *name)
 static void project_load(uint32_t slot)
 {
     uint32_t k = slot % MU_SLOTS, len, pi;
-    uint8_t amt[NSHOWN], set[6];
+    uint8_t amt[NSHOWN], set[6], db[DM_MAXLEN] __attribute__((aligned(4)));   /* (db: a default multi's record, unpacked: dm_get) */
     const uint8_t *r;
     int rc, shipped = 0;
     mu_obj_read(k / 2u);
     r = mu_rec(k & 1u, &len);
     if (!len && df_of(k) < DF_N) {                     /* nothing stored: the default multi */
         shipped = 1;
-        r = DM_REC + DM_AT[df_of(k)];
-        len = DM_LEN[df_of(k)];
+        r = dm_get(df_of(k), &len, db);
     }
     if (!len) {
         ui_message("EMPTY SLOT");
@@ -645,12 +659,14 @@ static void project_load(uint32_t slot)
      * a shipped multi (the ROM record: nothing stored in the slot) always starts on BOTH, the owner's default; a multi the user saved loads what it was saved with */
     morph.target = (shipped || set[1]) ? MT_BOTH : MT_SELECTED;
     morph.cfg = set[2];
+    morph_ld_old = !(proj_scratch.bm & PROJ_DR);       /* (1.4: End B's X9 of a multi of 1.3 or older at End A's) */
     for (pi = 0; pi < NSHOWN; pi++)                    /* MU_VER 8: End B as its values, the multi's AMOUNT; no block: a fresh B at that AMOUNT (a patch load's rule) */
         if (proj_scratch.bvn[pi]) {
             morph_load_part_v(pi, proj_scratch.bv[pi]);
             mph[pi].amount = (uint8_t)(amt[pi] > 100u ? 100u : amt[pi]);
         } else
             morph_load_part(pi, 0, amt[pi], 0, 0);
+    morph_ld_old = 0;
     proj_cur = (uint8_t)k;
     foot_mu_check();                                   /* (1.3.x: the footer: the multi's name for a part that is no exact patch) */
     pat_from_set(k + 1u);

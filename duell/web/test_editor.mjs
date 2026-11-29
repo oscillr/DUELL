@@ -100,7 +100,7 @@ async function connect(opt = {}) { const m = new MockUnit(opt), u = new Unit(new
       ok(!tab.includes("VCF") && !tab.includes("TRIO FILTER") && !tab.includes("NOISE FILT") && !tab.some((t) => t.startsWith("MULTI FILTER")) && ft.join() === "MULTI FILTER 1/2,MULTI FILTER 2/2",
          "layout: the ENGINE tab has no engine filter pages, the multimode pages are on the FILTER tab (cloud job I), in order"); }
     ok(lab("ARP 1/3") === "MODE HOLD ORD OCT" && lab("ARP 2/3") === "RATE GATE SWG PROB" && lab("DUCK 2/2") === "CURVE ATK RLS", "page order: ARP 1/3 MODE HOLD ORD OCT, ARP 2/3 RATE GATE SWG PROB, DUCK 2/2 CURVE ATK RLS");
-    ok(lab("VOICE 1/2") === "VCE PRIO DTUNE TRN" && lab("VOICE 2/2") === "GLMOD GLD SPRD TRIM", "page order: VOICE 1/2 VCE PRIO DTUNE TRN (T0227: no ALLOC; DUELL 1.1: TRANSPOSE, the patch's, is K4), VOICE 2/2 GLMOD GLD SPRD TRIM (0.2.19: the patch trim; the mixer level is the part header's LVL)");
+    ok(lab("VOICE 1/3") === "VCE PRIO DTUNE TRN" && lab("VOICE 2/3") === "GLMOD GLD SPRD TRIM", "page order: VOICE 1/3 VCE PRIO DTUNE TRN (T0227: no ALLOC; DUELL 1.1: TRANSPOSE, the patch's, is K4), VOICE 2/2 GLMOD GLD SPRD TRIM (0.2.19: the patch trim; the mixer level is the part header's LVL)");
   }
   const r = mk("ANALOG"); r.p[ID.P_LSYNC] = 3; ok(inertReason(r, ID.P_LRATE) === "SYNC ON" && inertReason(r, ID.P_L2RATE) === null, "hide rule: a synced LFO's RATE is hidden");
   const unused = L.ENG.findIndex((e, i) => i !== 1 && i !== 4 && i !== 8 && i !== 10 && i !== 13 && e.edit.some((d) => d.label === "-"));

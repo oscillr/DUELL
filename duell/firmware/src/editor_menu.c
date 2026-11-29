@@ -40,6 +40,16 @@ enum { ED_MENU_DESC = 72, ED_MENU_SET };
  * song.ms[0]; ui.c ms_sync), row ED_MS (no MI_ row), tab MTAB_COUNT + 1 "MASTER" (as BASS MONO and COMP: the editor's GLOBAL tab). A number (EDM_INT; unit "%"). 0.2.25: id 43, DRIVE, is gone (the saturator is removed).
  * A SET changes the value as the knob does and saves the settings record (rc as the MENU's). The unit draws no card in DUEL; the values are kept and a SET is still applied */
 #define ED_MS 0x70u
+/* DUELL 1.4 (owner 2026-11-23): id 64 HISS, the BBD chorus's faint hiss (GLO > CHORUS K3; core.h G_CHS, song.chs), row ED_CHS (no MI_ row), tab MTAB_COUNT + 1 "MASTER" (the editor
+ * draws it in its CHORUS box). OFF / ON (EDM_ENUM). The music holds it (the project, the multis), not the settings: a SET changes it as the knob does, rc 0 */
+#define ED_CHS (ED_MS + 1u)
+/* DUELL 1.4 (owner 2026-11-24): id 65 ANALOG WARMTH, the master's analog stage (STEREO MASTER K3; core.h G_AW, song.ms[1]; ui.c ms_sync), row ED_AW (no MI_ row), tab MTAB_COUNT + 1
+ * "MASTER" (the editor draws it in its STEREO MASTER box). A number (EDM_INT; 0..100, unit "%"), a DEVICE setting as WIDTH: a SET saves the settings record */
+#define ED_AW (ED_MS + 2u)
+/* DUELL 1.5 (owner yes 2026-11-22, "editor sets everything DUELL has"): ids 66 SCALE, 67 ROOT, 68 OFF-SCALE, the instrument's scale (the SCL button's SCALE page, GLOBAL: core.h
+ * scale_g, root_g, offscale_g; ui.c scale_sync keeps them in the settings), rows ED_SCL .. ED_SCL + 2 (no MI_ row), tab PLAYING. Lists (EDM_ENUM) with the unit's full names
+ * (params.c val_shown: CHROMATIC, MAJOR PENTATONIC ..), the notes C .. B, SNAP / PLAY. A SET changes the value as the page's knob does (scale_sync sees it, saves the settings) */
+#define ED_SCL (ED_MS + 3u)
 #if FELUCCA_CDC
 #define ED_ROW_SERIAL(row) ((row) == MI_SERIAL)       /* (the USB SERIAL row exists in developer builds only) */
 #else
@@ -60,6 +70,7 @@ static const uint8_t ED_MENU[][2] = {
     {MI_PERFK2, 47}, {MI_PERFK3, 48}, {MI_PERFK4, 49},   /* PERFORM: PERFORM KNOB 2 .. 4 (K1 is DEPTH: no row), */
     {MI_QMAC1, 50}, {MI_QMAC2, 51}, {MI_QMAC3, 52}, {MI_QMAC4, 53},   /* QUICK MACRO KNOB 1 .. 4, */
     {MI_PERFLEAVE, 32},                                /* LEAVING PERFORM */
+    {ED_SCL + 0u, 66}, {ED_SCL + 1u, 67}, {ED_SCL + 2u, 68},   /* the SCALE page's SCALE, ROOT, OFF-SCALE (1.5; GLOBAL on the unit, PLAYING here) */
     {ED_MODS + 0u, 28}, {ED_MODS + 1u, 29},            /* MODULES: ARP, SEQ, SENDS, PART FX (no MI_ row here: ED_MODS) */
     {ED_MODS + 2u, 30}, {ED_MODS + 3u, 31},
     {MI_P1CH, 55}, {MI_P2CH, 56}, {MI_MIDIIN, 57}, {MI_MIDIPRE, 54},   /* MIDI: PART 1 CHANNEL, PART 2 CHANNEL, MIDI IN, MIDI PRESET, */
@@ -74,7 +85,9 @@ static const uint8_t ED_MENU[][2] = {
     {ED_BM, 33},                                       /* the GLOBAL tab's MASTER rows: BASS MONO, */
     {ED_CP + 0u, 34}, {ED_CP + 1u, 35},                /* COMP THRESH, RATIO, ATTACK, RELEASE, */
     {ED_CP + 2u, 36}, {ED_CP + 3u, 37},
-    {ED_MS + 0u, 42},                                  /* WIDTH */
+    {ED_MS + 0u, 42},                                  /* WIDTH, */
+    {ED_CHS, 64},                                      /* the chorus's HISS (1.4) */
+    {ED_AW, 65},                                       /* ANALOG WARMTH (1.4) */
 };
 _Static_assert(MI_COUNT < ED_MODS && ED_MODS + 4u <= ED_BM && ED_BM < ED_CP && ED_CP + 4u <= ED_SC && ED_SC + 4u <= ED_MS, "editor_menu.c: the MODULES rows, BASS MONO, COMP, SIDECHAIN and WIDTH are no MI_ row");
 #define ED_MENU_N NELEM(ED_MENU)
@@ -144,6 +157,53 @@ static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
                 ed_str(N_BM[i], PV_LEN);
             ed_b(MTAB_COUNT + 1u);
             ed_str(ED_BM_TAB, PV_LEN);
+            return 1;
+        }
+        if (row == ED_CHS) {                           /* (1.4: the chorus's HISS, OFF / ON; tab MASTER) */
+            ed_b(ED_MENU[a[0]][1]);
+            ed_b(EDM_ENUM);
+            ed_v(song.chs ? 1 : 0);
+            ed_v(0);
+            ed_v(1);
+            ed_str(GP[G_CHS].label, PV_LEN);
+            ed_str("OFF", PV_LEN);
+            ed_str("ON", PV_LEN);
+            ed_b(MTAB_COUNT + 1u);
+            ed_str(ED_BM_TAB, PV_LEN);
+            return 1;
+        }
+        if (row == ED_AW) {                            /* (1.4: ANALOG WARMTH 0..100 % as a number; tab MASTER) */
+            ed_b(ED_MENU[a[0]][1]);
+            ed_b(EDM_INT);
+            ed_v(song.ms[1]);
+            ed_v(0);
+            ed_v(GP[G_AW].max);
+            ed_str(GP[G_AW].label, PV_LEN);
+            ed_str("%", PV_LEN);
+            ed_b(MTAB_COUNT + 1u);
+            ed_str(ED_BM_TAB, PV_LEN);
+            return 1;
+        }
+        if (row >= ED_SCL && row < ED_SCL + 3u) {      /* (1.5: SCALE, ROOT, OFF-SCALE as lists; tab PLAYING) */
+            static const char *const ED_SCL_LB[3] = {"SCALE", "ROOT", "OFF-SCALE"};
+            k = row - ED_SCL;
+            ed_b(ED_MENU[a[0]][1]);
+            ed_b(EDM_ENUM);
+            ed_v(k == 0u ? scale_g : k == 1u ? root_g : offscale_g == OS_PLAY ? 1 : 0);
+            ed_v(0);
+            ed_v(k == 0u ? SCALE_D.max : k == 1u ? 11 : 1);
+            ed_str(ED_SCL_LB[k], PV_LEN);
+            for (i = 0; i <= (k == 0u ? (uint32_t)SCALE_D.max : k == 1u ? 11u : 1u); i++) {
+                char nm[PV_LEN];
+                uint32_t j;
+                str_cpy(nm, k == 0u ? val_shown(&SCALE_D, N_SCALE[i]) : k == 1u ? N_NOTE[i] : N_OFFSCALE[i], PV_LEN);
+                for (j = 0; nm[j]; j++)
+                    if (nm[j] == '\n')
+                        nm[j] = ' ';                   /* (the unit's two-line names on one line) */
+                ed_str(nm, PV_LEN);
+            }
+            ed_b(MTAB_PLAYING);
+            ed_str(MTAB_NAME[MTAB_PLAYING], PV_LEN);
             return 1;
         }
         if (row >= ED_MS) {                            /* (0.2.23: WIDTH 0..200 % as a number; tab MASTER) */
@@ -255,6 +315,36 @@ static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         ed_b(ed_menu_defer());                         /* (T0227: saved once it rests; no forced redraw: the card and the picture redraw by their own keys) */
         ed_b(a[0]);
         ed_v(song.bm);
+        return 1;
+    }
+    if (row == ED_CHS) {                               /* (1.4: the chorus's HISS: the music's, nothing to save here) */
+        song.chs = (int16_t)clamp(v, 0, 1);
+        ed_b(0);
+        ed_b(a[0]);
+        ed_v(song.chs);
+        return 1;
+    }
+    if (row == ED_AW) {                                /* (1.4: ANALOG WARMTH: clamped; ms_sync takes it into the settings bytes, the record saved) */
+        ms_sync();
+        song.ms[1] = (int16_t)clamp(v, 0, GP[G_AW].max);
+        ms_sync();
+        ed_b(ed_menu_defer());
+        ed_b(a[0]);
+        ed_v(song.ms[1]);
+        return 1;
+    }
+    if (row >= ED_SCL && row < ED_SCL + 3u) {          /* (1.5: SCALE, ROOT, OFF-SCALE: as the SCALE page's knobs; scale_sync (ui.c) sees the change and saves the settings) */
+        k = row - ED_SCL;
+        if (k == 0u)
+            scale_g = (int16_t)clamp(v, 0, SCALE_D.max);
+        else if (k == 1u)
+            root_g = (int16_t)clamp(v, 0, 11);
+        else
+            offscale_g = (uint8_t)(v ? OS_PLAY : OS_SNAP);
+        ui.force = 1;                                  /* (the SCALE page, the key lights) */
+        ed_b(ed_menu_defer());
+        ed_b(a[0]);
+        ed_v(k == 0u ? scale_g : k == 1u ? root_g : offscale_g == OS_PLAY ? 1 : 0);
         return 1;
     }
     if (row >= ED_MS) {                                /* (0.2.23: WIDTH: clamped; ms_sync takes it into the settings bytes, the record saved) */

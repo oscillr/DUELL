@@ -10,7 +10,7 @@
  *   5. MIDI CC7 is the mixer level (the trim stays); MIDI LEARN of the mixer level
  *   6. the audio gain is the product: the gain function, the output of two splits of one product bit for bit, mixer 0 / trim 0 silent, the +7.5 dB ceiling, unity = the old single level
  *   6b. MORPH with TARGET BOTH never moves the trim or the mixer level
- *   7. the pages: TRIM on VOICE 2/2 (K4, shown PATCH LEVEL), GLO > MIXER's K1 / K2 are the mixer LEVELs (item 117 order: K1 LEVEL 1, K2 LEVEL 2, K3 PAN 1, K4 PAN 2); the mixer's page is untouched by a sound load
+ *   7. the pages: TRIM on VOICE 2/3 (K4, shown PATCH LEVEL), GLO > MIXER's K1 / K2 are the mixer LEVELs (item 117 order: K1 LEVEL 1, K2 LEVEL 2, K3 PAN 1, K4 PAN 2); the mixer's page is untouched by a sound load
  *   build/host/level_test            (DUELL/host_tests.sh "level") */
 #define UI_TEST_NO_MAIN 1
 #define FELUCCA_FLASH 1
@@ -445,15 +445,15 @@ static void lv_pages(void)
 {
     const page_t *v, *m;
     uint32_t i;
-    for (i = 0; i < NPAGES && strcmp(PAGES[i].title, "VOICE 2/2"); i++)
+    for (i = 0; i < NPAGES && strcmp(PAGES[i].title, "VOICE 2/3"); i++)
         ;
     v = &PAGES[i];
-    ck("VOICE 2/2: GLMOD GLD SPRD TRIM (the sound's output last; PAN is a mixer setting: the MIXER's K2)", i < NPAGES && v->id[0] == P_GLMODE && v->id[1] == P_GLIDE && v->id[2] == P_SPRD && v->id[3] == P_TRIM);
+    ck("VOICE 2/3: GLMOD GLD SPRD TRIM (the sound's output last; PAN is a mixer setting: the MIXER's K2)", i < NPAGES && v->id[0] == P_GLMODE && v->id[1] == P_GLIDE && v->id[2] == P_SPRD && v->id[3] == P_TRIM);
     for (i = 0; i < NPAGES && strcmp(PAGES[i].title, "MIXER"); i++)
         ;
     m = &PAGES[i];
     ck("the MIXER page is GLO's first (0.2.25 layout round, item 117 order: LEVEL 1, LEVEL 2, PAN 1, PAN 2, as the hold-GLO layer)", i < NPAGES && m->graph == GR_GLO && m->fam == FAM_GLO && i == page_first(FAM_GLO));
-    {   /* no sound page holds a mixer setting, no page but VOICE 2/2 holds the trim */
+    {   /* no sound page holds a mixer setting, no page but VOICE 2/3 holds the trim */
         uint32_t n = 0, mix = 0;
         for (i = 0; i < NPAGES; i++) {
             uint32_t k;
@@ -467,20 +467,20 @@ static void lv_pages(void)
         ck("the trim is on one page; no EDIT page holds LEVEL, PAN or MUTE", n == 1u && mix == 0u);
     }
     fresh();
-    go_title("VOICE 2/2");
+    go_title("VOICE 2/3");
     trk[0].p[P_VOICE] = V_POLY;                          /* (T0227: SPREAD shows in POLY outside DUEL, so PATCH LEVEL stays K4; with SPREAD hidden it moves left to K3) */
     duell_mode_req = DM_STEREO;
     trk[0].p[P_TRIM] = 100;
     trk[0].p[P_LEVEL] = 80;
     turn(EN_K4, 3);
-    ck("VOICE 2/2 K4 turns the TRIM (103), the mixer level stays", trk[0].p[P_TRIM] == 103 && trk[0].p[P_LEVEL] == 80);
+    ck("VOICE 2/3 K4 turns the TRIM (103), the mixer level stays", trk[0].p[P_TRIM] == 103 && trk[0].p[P_LEVEL] == 80);
     go_title("MIXER");
     turn(EN_K1, -4);
     ck("MIXER K1 (LEVEL 1) turns the MIXER level (76), the trim stays", trk[0].p[P_LEVEL] == 76 && trk[0].p[P_TRIM] == 103);
     {   /* the card is never hidden or faded: not in DUEL, not with PART FX or SENDS off */
         song.g[G_ROUTE] = 0;
         duell_mode_req = DM_SPLIT;
-        go_title("VOICE 2/2");
+        go_title("VOICE 2/3");
         ck("TRIM is a live card in DUEL (SPRD is not drawn there, TRIM is)", !card_hidden_vp(&trk[0].p[P_TRIM]) && card_hidden_vp(&trk[0].p[P_SPRD]));
         duell_mode_req = DM_LAYER;
     }

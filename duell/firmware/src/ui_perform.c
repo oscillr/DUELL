@@ -111,8 +111,11 @@ static void perf_input(uint32_t pressed, uint32_t now, uint32_t lay)
     for (k = 0; k < 2u; k++)                            /* ROLL A / B: the MORPH page's roll, once a press */
         while (ui.perf_rolls[k] != perf_roll_n[k]) {
             ui.perf_rolls[k]++;
-            if (ok)
+            if (ok) {
+                morph_roll_ovr = perf_roll_amt[k];      /* (the SMK-37: the pad's pressure; the FM-1: 0xFF, the part's AMOUNT) */
                 morph_act(MQ_ROLL, morph_mask(song.sel), k, song.sel);
+                morph_roll_ovr = 0xFFu;
+            }
         }
     held = perf_places();
     fresh = held & ~ui.perf_seen;

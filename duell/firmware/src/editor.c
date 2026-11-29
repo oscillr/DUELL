@@ -20,7 +20,11 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_UI_STATE, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET,
        ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT };
 
+#if SMK_SCREEN && !defined(__APPLE__)
+static uint8_t ed_out[800] SMK_POOL;     /* (DUELL 1.4: on the SMK-37 in the pool, main loop only as below: its .bss has no room above the headroom rule with USB HOST, its pool has) */
+#else
 static uint8_t ed_out[800] SCRATCH_BSS;   /* (MOTION op 8: 128 records and their kinds, 653 bytes) */
+#endif
 static uint32_t ed_n;
 
 static void ed_begin(uint32_t cmd)
@@ -203,6 +207,7 @@ static void ed_known(uint32_t k, uint32_t id)            /* the editor's own cha
             ed_w.tv[k * 3u + j] = v;
 }
 
+static void ed_morph_sync(uint32_t now);                /* editor_morph.c (included below) */
 static void ed_sync(void)                                /* main loop */
 {
     uint32_t i, n = 0, now = fm1_ms;
@@ -224,6 +229,7 @@ static void ed_sync(void)                                /* main loop */
         ed_send();
         return;
     }
+    ed_morph_sync(now);                                  /* (a MORPH fader moved on the unit: MORPH_CHANGED) */
     for (i = 0; i < NSTEP && n < ED_PUSH_MAX; i++) {
         uint32_t h = ed_step_sig(&seq_steps(TSEL)[i]);
         if (h == ed_w.st[i])
@@ -427,6 +433,7 @@ static int ed_flash_stop(void)
 #include "editor_learn.c"                    /* 1.5: MIDI LEARN's map (cmds 78, 79) */
 #include "editor_map.c"                      /* DUELL: the MIDI MAP (cmds 85..88; INFO 4B 01 1) */
 #include "editor_bypass.c"                   /* DUELL 1.1: BYPASS (cmd 89; INFO 5B 01 1) */
+#include "editor_morph.c"                    /* DUELL 1.5: the MORPH faders (cmds 90, 91; INFO 5C 01 1), as L/RRY's */
 #include "editor_erase.c"                    /* DUELL 0.2.2: ERASE_ALL (cmd 80) */
 
 /* MOTION's reply: the records of track k as (step, id, v14), a lock's id without its MOTION_LOCK bit (a 7-bit SysEx
@@ -529,6 +536,10 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         if (ed_byp_handle(cmd, a, na)) ed_send();
         return;
     }
+    if (cmd == ED_MORPH || cmd == ED_MORPH_ROLL) {             /* (no reply to a malformed request) */
+        if (ed_morph_handle(cmd, a, na)) ed_send();
+        return;
+    }
     if (ed_erase_handle(cmd, a, na)) { ed_send(); return; }
     switch (cmd) {
     case ED_MOTION: {
@@ -585,6 +596,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x5A); ed_b(1); ed_b(1);   /* DUELL 0.2.19: bit 0 = PATCH_RAW (cmd 84, editor_patchraw.c): a slot's stored record read and written whole */
         ed_b(0x59); ed_b(1); ed_b(NX);  /* cloud plan job I: scope 2 (GET, SET, DESC, CHANGED, TRACK_PARAM's scope byte): the extension slots 0 .. NX-1 (ext.h) */
         ed_b(0x5B); ed_b(1); ed_b(1);   /* DUELL 1.1: bit 0 = BYPASS, cmd 89 (editor_bypass.c) */
+        ed_b(0x5C); ed_b(1); ed_b(3);   /* DUELL 1.5: bit 0 = the MORPH faders, MORPH (cmd 90) and the MORPH_CHANGED push (91); bit 1 = ROLL and UNDO (cmd 92), editor_morph.c */
         ed_b(0x4B); ed_b(1); ed_b(1);   /* DUELL: bit 0 = the MIDI MAP, MAP_GET .. MAP_RESET (cmds 85..88, editor_map.c) */
         ed_b(0x4F); ed_b(1); ed_b(1);   /* item 159: bit 0 = a part's values are read AS SHOWN at the MORPH fader (morph_view) and written as the knob writes (ed_put);
                                          * TRACK_DUMP's byte 1 and TRACK_PARAM's scope + 4 = the stored Original; WATCH bit 2 = TRACK_CHANGED for the other shown part */

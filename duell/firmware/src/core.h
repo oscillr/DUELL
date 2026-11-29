@@ -237,7 +237,15 @@ static uint32_t cmp_set;                                 /* the settings record'
  * bytes favorites.default[15][18..21] (ui.c ui_ms_set: a tag byte, then WIDTH; bytes of the FX layer's old key map, retired in 0.2.2: an untagged record = the defaults). It does not run
  * in DUEL (its sides are the two parts). 0.2.25 (owner): the master saturator of 0.2.23 / 0.2.24 (G_SD, the DRIVE) is removed; its stored byte [20] is ignored */
 #define G_WD (G_COUNT + 5)
+/* DUELL 1.4 (owner 2026-11-23): the BBD chorus's HISS (CHORUS page K3: OFF / ON, default ON; fx_bus.c cho_put). A pseudo id past the stored globals (the id of the removed
+ * DRIVE): it lives in song.chs, with the chorus's RATE and DEPTH in the project (byte 65: 1 = OFF, so every older store, 0 there, reads ON) and a multi (byte 5 bit 1, the same) */
+#define G_CHS (G_COUNT + 6)
+/* DUELL 1.4 (owner 2026-11-24): ANALOG WARMTH, the master's analog stage (STEREO MASTER K3; SMK-37 MASTER K3; fx.c warm_stage, after BASS MONO, before the COMPRESSOR),
+ * 0..100 %, 0 = not run. A DEVICE setting as WIDTH: song.ms[1], stored in the settings record's byte favorites.default[15][20] as 0x80 | value (ui.c ms_sync; the byte of
+ * the removed saturator, whose old values never have bit 7: they read 0) */
+#define G_AW (G_COUNT + 7)
 #define WD_DEF 100
+#define AW_DEF 17                         /* ANALOG WARMTH's start on every unit (owner 2026-11-25: "Unit default 17 %"); the settings byte [20] stays 0 while it is here */
 #define G_SHPITCH G_FREE26
 #define G_SHMOD G_NAME
 enum { SHP_UP, SHP_DOWN, SHP_N };          /* 0.2.25 (owner): BOTH (2) is gone; a stored 2 (or any value out of range) reads UP (project.c, fx_bus.c rev_shimx) */
@@ -678,7 +686,8 @@ typedef struct {
     int32_t batt_raw;            /* smoothed ADC ch3 (battery divider), 0 = not read yet */
     int16_t bm;                  /* G_BM: BASS MONO, 0 OFF .. BM_N (0.2.19; at the end: no other field moves) */
     int16_t cp[4];               /* G_CT G_CR G_CA G_CL: the master compressor's THRESH, RATIO, ATTACK, RELEASE (0.2.21; a device setting: cmp_set) */
-    int16_t ms[1];               /* G_WD: the master WIDTH (0..200 %) (0.2.23; a device setting: ui.c ms_sync) */
+    int16_t ms[2];               /* G_WD: the master WIDTH (0..200 %) (0.2.23), G_AW: ANALOG WARMTH (0..100 %, 1.4); device settings: ui.c ms_sync */
+    int16_t chs;                 /* G_CHS: the chorus's HISS, 0 OFF, 1 ON (1.4; the project and multis: project.c, multi.c) */
 } song_t;
 
 static track_t trk[NTRK];        /* the instrument: parts A and B */

@@ -357,9 +357,9 @@ function buildPartTab(p, tab) {
     // SUB OSC (cloud job F, A4 of SUB_AND_CYCLE_DESIGN): the sub oscillator's four values, next to the engine's card (extension slots; WAVE's own SUB control stays until job J)
     add(card("SUB OSC", [X.X_SUBWAVE, X.X_SUBOCT, X.X_SUBLVL].map((k, i) => xCell(p, k, { knob: i + 1 })), { hideEmpty: true, tip: "A wave one or two octaves below the played note, added to the engine's sound. LEVEL 0 switches it off." }));
     {   // VOICE: GLIDE before GLIDE TYPE (a control that makes another one appear comes first: nothing moves under a dragged slider)
-      const ids = pageIds(p, ["VOICE 1/2", "VOICE 2/2"], seen), gi = ids.indexOf(ID.P_GLIDE), ti = ids.indexOf(ID.P_GLMODE);
+      const ids = pageIds(p, ["VOICE 1/3", "VOICE 2/3"], seen), gi = ids.indexOf(ID.P_GLIDE), ti = ids.indexOf(ID.P_GLMODE);
       if (gi > ti && ti >= 0) { ids.splice(gi, 1); ids.splice(ti, 0, ID.P_GLIDE); }
-      if (ids.length) add(card("VOICE", cellsOf(p, ids, {}, knobsFor(["VOICE 1/2", "VOICE 2/2"])), { tip: "How the part plays its notes." }));
+      if (ids.length) add(card("VOICE", [...cellsOf(p, ids, {}, knobsFor(["VOICE 1/3", "VOICE 2/3"])), ...(X.X_DRIFT !== undefined ? [xCell(p, X.X_DRIFT, { knob: 1 })] : [])], { tip: "How the part plays its notes. ANALOG DRIFT: each voice slightly out of tune, its own filter and envelope, wandering like an old polysynth." }));   // (1.4: VOICE 3/3 K1 ANALOG DRIFT)
     }
     if (e?.name === "FM6") {                              // owner A7: the FM6 operator editor, collapsed until the user presses OPERATORS; open it scrolls the tab
       const open = !!app.opsOpen[p];
@@ -545,7 +545,7 @@ function buildGlobalTab(wrap) {
     // the sound passes them, one BYPASS each. They are the unit's MENU settings: BASS MONO 33, WIDTH 42, COMP 34..37 (THRESH in dB, the layout's card counts 0 .. 40). T0229: no pictures
     const item = (id) => app.unit?.menu?.find((m) => m.id === id);
     const ratioOff = () => (!item(35)?.value ? "RATIO OFF" : null);
-    const stereo = card("STEREO MASTER", [menuCell(33, L.MASTER, "m:BMONO"), menuCell(42, L.MSTG[0], "m:WIDTH")], { bypass: "m:stereo", tip: "Below BASS MONO the low end in mono, above it the stereo picture as wide as WIDTH. " + DUEL_TIP });
+    const stereo = card("STEREO MASTER", [menuCell(33, L.MASTER, "m:BMONO"), menuCell(42, L.MSTG[0], "m:WIDTH"), ...(L.AW ? [menuCell(65, L.AW, "m:WARMTH")] : [])], { bypass: "m:stereo", tip: "Below BASS MONO the low end in mono, above it the stereo picture as wide as WIDTH. ANALOG WARMTH: the warmth of an analog desk on the whole mix, before the compressor. " + DUEL_TIP });   // (1.4: K3 ANALOG WARMTH, MENU setting 65)
     const comp = card("COMPRESSOR", [
       menuCell(35, L.COMP[1], "m:RATIO"),
       menuCell(34, L.COMP[0], "m:THRESH", { toShown: (v) => v + 40, toStored: (v) => v - 40, def: L.COMP[0].def - 40, inert: ratioOff }),
@@ -553,7 +553,8 @@ function buildGlobalTab(wrap) {
     // REVERB (owner, 0b): the shimmer's PITCH and DRIFT inside the reverb card, drawn only with TYPE SHIM (layout.js ginert)
     wrap.append(h("div", { class: "tabbody" },
       gcard("CLOCK", [2, 0, 1], { tip: "Where the tempo comes from, the tempo and the swing of the whole instrument." }),   // (the clock source first, as the unit's TEMPO page)
-      gcard("CHORUS", pgs("CHORUS"), { bypass: "bus:chorus", tip: "Shared by both parts: each part's SENDS feed it." }),
+      card("CHORUS", [...pgs("CHORUS").filter((i) => i >= 0 && i < L.G_COUNT).map((id) => globalCell(id)), ...(L.CHS ? [menuCell(64, L.CHS, "m:HISS")] : [])],   // (1.4: K3 HISS, the pseudo id G_CHS: MENU setting 64)
+        { bypass: "bus:chorus", tip: "Shared by both parts: each part's SENDS feed it." }),
       gcard("DELAY", [...pgs("DELAY 1/2"), ...pgs("DELAY 2/2")], { bypass: "bus:delay", tip: "Shared by both parts. In RANDOM and OCTAVE UP the MOD depth is the CHANCE of an event and MOD RATE is not used." }),
       gcard("REVERB", [...pgs("REVERB"), ...pgs("SHIMMER")], { bypass: "bus:reverb", tip: "Shared by both parts. PITCH and DRIFT belong to TYPE SHIMMER." }),
       stereo, comp));
@@ -603,6 +604,43 @@ function soloCell(p) {
   upd.col = "head"; app.refreshers.add(upd); upd();
   return b;
 }
+// MORPH in the PATCH row (owner 2026-11-26: "copy the way the morph works from L/RRY"; L/RRY's morphCell of 2026-11-24, one per part): the part's own fader on the unit, A and B at
+// its ends, the position, and where an edit goes. As the unit's header capsule (ui_draw.c head_ab_b): A lit everywhere below the B end, B only at 127; edits below 127 change A (the patch),
+// at 127 they are set in B by hand. With MORPH TARGET BOTH the unit moves both parts' faders together. Hidden on a unit that cannot move the fader from the editor.
+function morphCell(p) {
+  const u = () => app.unit, go = (f) => guardWrite(() => u().writeMorph(p, f));
+  const endA = h("button", { type: "button", class: "mend", text: "A", title: "End A: the fader to 0. End A is the patch as saved; edits change it.", onclick: () => go(0) });
+  const endB = h("button", { type: "button", class: "mend", text: "B", title: "End B: the fader to 127. Edits at the B end are set in B by hand and kept there.", onclick: () => go(127) });
+  const fill = h("div", { class: "fill" });
+  const input = h("input", { type: "range", min: 0, max: 127, step: 1, "aria-label": `Part ${p + 1} MORPH`, oninput: (e) => go(+e.target.value) });
+  const val = h("span", { class: "val" }), where = h("em");
+  // ROLL and UNDO (owner yes 2026-11-22: "the editor sets everything", the MORPH fader and ROLL): as the unit's MORPH page KNOB 2 (ROLL) and KNOB 3 (UNDO), each for End A or End B
+  const act = (op) => guardWrite(async () => { try { const done = await u().morphRoll(p, op); app.say(op < 2 ? `ROLLED ${op & 1 ? "B" : "A"}` : done ? `UNDO ${op & 1 ? "B" : "A"}` : `NO UNDO ${op & 1 ? "B" : "A"}`); app.refresh(); } catch (e) { app.fail(e); } });
+  const rb = (op, text, title) => h("button", { type: "button", class: "ghost small mroll", text, title, onclick: () => act(op) });
+  const rolls = h("span", { class: "mrolls" },
+    rb(0, "ROLL A", "ROLL A: a new random End A from the patch (the unit's MORPH page, KNOB 2 turned left)"),
+    rb(1, "ROLL B", "ROLL B: a new random End B (the unit's MORPH page, KNOB 2 turned right)"),
+    rb(2, "UNDO A", "UNDO A: End A back to before the last roll (the unit's MORPH page, KNOB 3 turned left)"),
+    rb(3, "UNDO B", "UNDO B: End B back to before the last roll (the unit's MORPH page, KNOB 3 turned right)"));
+  const el = h("div", { class: "cell morphcell", title: "MORPH: the unit's fader from End A (the patch) to End B. Below the B end you hear the blend and your edits change A; at the B end they are set in B." },
+    h("span", { class: "lab", text: "MORPH", ondblclick: () => go(0) }), endA, h("div", { class: "slider" }, h("div", { class: "track" }, fill), input), endB,
+    h("span", { class: "right" }, val), h("span", { class: "where" }, "edits: ", where), rolls);
+  const upd = () => {
+    const f = u()?.faders?.[p];
+    el.hidden = f == null;
+    if (f == null) return;
+    const b = f >= 127;
+    if (document.activeElement !== input || !pointerHeld) input.value = f;
+    fill.style.left = "0"; fill.style.width = `${(f / 127) * 100}%`;
+    val.textContent = String(f); where.textContent = b ? "B" : "A";
+    endA.classList.toggle("on", !b); endB.classList.toggle("on", b);
+    input.disabled = endA.disabled = endB.disabled = !u().writable;
+    rolls.hidden = !u().hasRoll;
+    for (const b of rolls.children) b.disabled = !u().writable;
+  };
+  upd.col = "head"; app.refreshers.add(upd); upd();
+  return el;
+}
 function buildColumn(p) {
   const u = app.unit, part = u.parts[p], col = h("section", { class: "col part", "aria-label": `Part ${p + 1}`, dataset: { part: p } });
   const engSel = h("select", { "aria-label": `Part ${p + 1} engine`, onchange: (ev) => changeEngine(p, +ev.target.value, ev.target) },
@@ -624,7 +662,7 @@ function buildColumn(p) {
       btnCell(
         h("button", { class: "ghost small", text: "Browse...", title: "Browse the unit's 128 patch slots and recall one into this part (the PATCHES tab of the GLOBAL column)", onclick: () => { app.target = p; setGlobalTab("patches", true); } }),
         h("button", { class: "ghost small", text: "Init...", title: "Init patch: the engine's basic sound, every common setting at its default (on the unit: SAVE > TOOLS > INIT SOUND)", onclick: () => initPatch(p) })),
-      partCell(p, ID.P_TRIM).el));
+      partCell(p, ID.P_TRIM).el, morphCell(p)));   // (owner 2026-11-26: MORPH as L/RRY's, after PATCH LEVEL)
   building = prev;
   const head = h("div", { class: "colhead" }, h("div", { class: "rowhead" }, h("b", { text: `PART ${p + 1}` }), sel, mixer, h("span", { class: "grow-u" }), undoBtn), patch);   // (T0229: PART n, the MIXER line and Undo share one row)
   const updUndo = () => { undoBtn.disabled = !app.undo.canUndo(p); }; updUndo.col = "head"; app.refreshers.add(updUndo);
@@ -867,15 +905,15 @@ function renderMarkers() {
     "aria-pressed": String(p === act), onclick: () => setActive(p) }, h("b", { class: "pn", text: String(p + 1) }), h("i", { class: "pv", text: DEMO ? voiceCell(p) : "" }))));
   b.hidden = !DEMO; $("octbtn").hidden = !DEMO;
 }
-function setOctave(v) { app.octave = Math.max(-3, Math.min(3, v)); drawOctave(); }
+function setOctave(v) { app.octave = Math.max(-4, Math.min(4, v)); drawOctave(); }   // (owner 2026-11-29: OCTAVE -4 to +4, as 37-key controllers do, so the keys reach the full MIDI range)
 function drawOctave() {
   const o = app.octave ?? 0, t = o > 0 ? `+${o}` : String(o);
   $("octval").textContent = t;
   const v = $("octview"); if (!v) return;
   v.querySelector(".octnum").textContent = t;
-  v.querySelectorAll(".octdots i").forEach((d, k) => d.classList.toggle("on", k - 3 === o));
+  v.querySelectorAll(".octdots i").forEach((d, k) => d.classList.toggle("on", k - 4 === o));
 }
-// OCTAVE as a view of its own (approved page PAGES_V1_octave.png): the header and the footer stay; in the middle the octave number, large, and seven dots for -3 to +3
+// OCTAVE as a view of its own (approved page PAGES_V1_octave.png): the header and the footer stay; in the middle the octave number, large, and nine dots for -4 to +4 (owner 2026-11-29; was seven, -3 to +3)
 function toggleOctave(on) {
   let v = $("octview");
   if (on === false || (on == null && v)) { v?.remove(); $("octbtn").classList.remove("on"); return; }
@@ -884,7 +922,7 @@ function toggleOctave(on) {
     h("div", { class: "octtitle", text: "OCTAVE" }),
     h("div", { class: "octmid" }, h("button", { type: "button", class: "octstep", text: "OCT -", onclick: () => setOctave((app.octave ?? 0) - 1), title: "Octave down (OCT -)" }), h("div", { class: "octnum" }),
       h("button", { type: "button", class: "octstep", text: "OCT +", onclick: () => setOctave((app.octave ?? 0) + 1), title: "Octave up (OCT +)" })),
-    h("div", { class: "octdots" }, ...[0, 1, 2, 3, 4, 5, 6].map(() => h("i"))),
+    h("div", { class: "octdots" }, ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => h("i"))),
     h("button", { type: "button", class: "ghost small octclose", text: "Close", onclick: () => toggleOctave(false) }));
   $("main").append(v); $("octbtn").classList.add("on"); drawOctave();
 }
@@ -937,7 +975,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { 
 function wire(u) {
   u.isBusy = () => pointerHeld;                         // (0.2.25: the poll leaves the settings alone while a control is being dragged)
   u.on("menu", (items) => { const c = items?.find((m) => m.id === 0); if (c) setPalette(c.value); app.refresh(); })
-    .on("bypass", () => app.refresh()).on("param", () => app.refresh()).on("global", () => app.refresh()).on("reload", () => { app.refresh(); }).on("selected", () => app.refresh())
+    .on("bypass", () => app.refresh()).on("morph", () => app.refresh()).on("param", () => app.refresh()).on("global", () => app.refresh()).on("reload", () => { app.refresh(); }).on("selected", () => app.refresh())
     .on("error", (e) => app.fail(e)).on("patches", () => { app.refresh(); app.patchesChanged?.(); }).on("step", (d) => { app.stores[d.part]?.external(d.index); app.stepChanged?.(d); });
   u.on("reload", (d) => { for (const st of app.stores) if (st && (d.part < 0 || d.part === st.part)) st.invalidate(); });
 }

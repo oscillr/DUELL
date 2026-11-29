@@ -671,15 +671,16 @@ static void fm1_led_anim_stop(void) { fm1__an_f = 0; }   /* (the LEDs as the las
  * blocking read's CON word (high impedance sources). With sense_enabled() off no key is read and no row is driven: the stage only does the pot and the battery.
  * Costs and what only the unit can show: docs/design/VELO_STUDY.md section 2.3 (the converter's timing with the LED lines, the pull-up's recovery). */
 #define FM1_AN_SLOW_MAX 4u                        /* ticks the pot or battery conversion may run before it is dropped */
-enum { FM1_AN_NONE, FM1_AN_KEY, FM1_AN_POT, FM1_AN_BATT };
+enum { FM1_AN_NONE, FM1_AN_KEY, FM1_AN_POT, FM1_AN_BATT, FM1_AN_PROBE };
 static struct {
-    uint8_t busy, kind, note, pin, age, par, batt_due;   /* pin: the driven row's pin (7 or 8), 0 none */
+    uint8_t busy, kind, note, pin, age, par, batt_due, pot_due;   /* pin: the driven row's pin (7 or 8), 0 none; *_due: the pot / battery wait for a free slot */
+    uint8_t ph, col;                               /* the frame's slot: 0 row PA7, 1 row PA8, 2 the top row through PA10 (owner 2026-11-25, Velo's TOP PROBE); the probed column */
     uint32_t fc;                                   /* frames, counted at column 0 (the parity of the row) */
     uint32_t us, last, rem;                        /* the clock sense_update gets: microseconds from TIMER4 */
     volatile int16_t pot, batt;                    /* the last readings of the MASTER pot and the battery divider (-1 until the first) */
     uint32_t keys, drives, timeouts, slow;         /* key readings taken, of them driven, conversions dropped, pot / battery readings */
     uint32_t pot_n, batt_n;                        /* the pot / battery readings counted (the main loop smooths per new reading, not per pass) */
-} fm1_an = {.pot = -1, .batt = -1};
+} fm1_an = {.pot = -1, .batt = -1, .col = 0xFFu};
 
 static inline void fm1__an_drive(uint32_t pin)
 {
@@ -687,6 +688,25 @@ static inline void fm1__an_drive(uint32_t pin)
     FM1_PR(FM1_PA, FM1_DIR) &= ~(1u << pin);
 }
 static inline void fm1__an_undrive(uint32_t pin) { FM1_PR(FM1_PA, FM1_DIR) |= 1u << pin; }
+/* the top row's probe (Velo, hal/fm1_input.h fm1__row_drive / fm1__pa10_probe): PA10 (the LED line of row PA6) an input with its pull-up, PA6
+ * driven high at the weakest level (HD0 and HD clear), so a pressed top key in the latched column lifts the column's low level; on: 1, back: 0 */
+static inline void fm1__an_probe(int on)
+{
+    if (on) {
+        FM1_PR(FM1_PA, FM1_OUT) &= ~(1u << 10);
+        FM1_PR(FM1_PA, FM1_PU) |= 1u << 10;
+        FM1_PR(FM1_PA, FM1_DIR) |= 1u << 10;
+        FM1_PR(FM1_PA, FM1_HD0) &= ~(1u << 6);
+        FM1_PR(FM1_PA, FM1_HD) &= ~(1u << 6);
+        FM1_PR(FM1_PA, FM1_OUT) |= 1u << 6;
+        FM1_PR(FM1_PA, FM1_DIR) &= ~(1u << 6);
+    } else {
+        FM1_PR(FM1_PA, FM1_DIR) |= 1u << 6;            /* row PA6: an input with its pull-up again */
+        FM1_PR(FM1_PA, FM1_OUT) &= ~(1u << 6);
+        FM1_PR(FM1_PA, FM1_PU) &= ~(1u << 10);         /* PA10: the LED line, an output again */
+        FM1_PR(FM1_PA, FM1_DIR) &= ~(1u << 10);
+    }
+}
 
 /* the previous tick's conversion: take it and give it to its owner; returns the key-row bits driven for it (the digital read skips them) */
 static uint32_t fm1__an_take(uint32_t t0)
@@ -708,6 +728,8 @@ static uint32_t fm1__an_take(uint32_t t0)
             velocap_reading(fm1_an.note, v, fm1_an.pin != 0u, fm1_an.us);   /* developer capture build only (velocap.h): a copy of the reading into a ring, nothing else */
 #endif
             sense_update(fm1_an.note, v, fm1_an.pin != 0u, fm1_an.us);
+        } else if (fm1_an.kind == FM1_AN_PROBE) {
+            sense_probe(fm1_an.note, v, (fm1_in.raw[fm1_an.col] >> 2) & 1u);   /* (row PA6's contact as the scan last read it) */
         } else if (fm1_an.kind == FM1_AN_POT) {
             fm1_an.pot = (int16_t)v;
             fm1_an.pot_n++;
@@ -717,12 +739,17 @@ static uint32_t fm1__an_take(uint32_t t0)
             fm1_an.batt_n++;
             fm1_an.slow++;
         }
-    } else if (fm1_an.kind == FM1_AN_KEY || ++fm1_an.age >= FM1_AN_SLOW_MAX) {   /* a key reading must fit its tick; a slow one gets a few */
+    } else if (fm1_an.kind == FM1_AN_KEY || fm1_an.kind == FM1_AN_PROBE || ++fm1_an.age >= FM1_AN_SLOW_MAX) {   /* (a probe too: its pins go back now) */   /* a key reading must fit its tick; a slow one gets a few */
         fm1_adc_abort();
         fm1_an.busy = 0;
         fm1_an.timeouts++;
         if (fm1_an.kind == FM1_AN_KEY)
             sense_missed(fm1_an.note);
+    }
+    if (fm1_an.kind == FM1_AN_PROBE && fm1_an.col != 0xFFu) {   /* the probe's pins back; row PA6's digital bit keeps its last frame's (driven) */
+        fm1__an_probe(0);
+        fm1_an.col = 0xFFu;
+        skip |= 1u << 2;
     }
     if (fm1_an.pin) {                                 /* the row driven for it: back to the pull-up */
         fm1__an_undrive(fm1_an.pin);
@@ -735,24 +762,41 @@ static uint32_t fm1__an_take(uint32_t t0)
 static void fm1__an_start(uint32_t n)
 {
     uint32_t par, r, id;
-    if (n == 0u) {                                    /* a new frame: the row of the analog keys alternates */
-        fm1_an.par ^= 1u;
+    if (n == 0u) {                                    /* a new frame: PA7, PA8, then the top row through PA10 (owner 2026-11-25, Velo: each analog row every 3.3 ms) */
+        fm1_an.ph = (uint8_t)(fm1_an.ph >= 2u ? 0u : fm1_an.ph + 1u);
+        fm1_an.par = fm1_an.ph == 1u;
         fm1_an.fc++;
+        if (!((fm1_an.fc ^ 1u) & (SC_POT_EVERY - 1u)))
+            fm1_an.pot_due = 1;
         if (!((fm1_an.fc ^ 3u) & (SC_BATT_EVERY - 1u)))
             fm1_an.batt_due = 1;
     }
     if (fm1_an.busy)
         return;                                       /* a slow reading still runs: this slot is lost */
     par = fm1_an.par;
-    if (par && n < 2u) {                              /* row PA8, the OCT buttons' columns hold no key: column 0 is for the pot and the battery */
-        if (n == 0u && (!((fm1_an.fc ^ 1u) & (SC_POT_EVERY - 1u)) || fm1_an.batt_due)) {
-            fm1_an.kind = ((fm1_an.fc ^ 1u) & (SC_POT_EVERY - 1u)) ? FM1_AN_BATT : FM1_AN_POT;   /* (the pot's frame wins; the battery waits for the next) */
-            if (fm1_an.kind == FM1_AN_BATT)
+    if ((par && n < 2u) || (fm1_an.ph == 2u && n >= SC_NTOP)) {   /* a slot with no analog key (PA8: the OCT buttons' columns; the top row: its buttons' columns): the pot, the battery */
+        if (fm1_an.pot_due || fm1_an.batt_due) {
+            fm1_an.kind = fm1_an.pot_due ? FM1_AN_POT : FM1_AN_BATT;   /* (the pot first; the battery waits for the next free slot) */
+            if (fm1_an.kind == FM1_AN_POT)
+                fm1_an.pot_due = 0;
+            else
                 fm1_an.batt_due = 0;
             fm1_an.busy = 1;
             fm1_an.age = 0;
             fm1_adc_start(fm1_an.kind == FM1_AN_POT ? FM1_ADC_MASTER : FM1_ADC_BATT, SC_ADC_CON_SLOW);
         }
+        return;
+    }
+    if (fm1_an.ph == 2u) {                            /* the top row: columns 0..6 hold notes 20..26 (7..10: buttons, not probed) */
+        id = (uint32_t)(FM1_KEYMAP[2][n] - 14);
+        if (n >= SC_NTOP || id < SC_NKEY || id >= SC_NKEY + SC_NTOP || !sense_enabled())
+            return;
+        fm1__an_probe(1);
+        fm1_an.kind = FM1_AN_PROBE;
+        fm1_an.note = (uint8_t)id;
+        fm1_an.col = (uint8_t)n;
+        fm1_an.busy = 1;
+        fm1_adc_start(SC_CH_PA10, SC_ADC_CON_KEY);
         return;
     }
     r = par ? 4u : 3u;                                /* the key matrix row: PA7 (3) or PA8 (4) */
@@ -845,7 +889,11 @@ static void fm1_input_tick(void)
         fm1__mid_ph = (uint8_t)(fm1__mid_ph + 1u >= fm1__mid_n ? 0u : fm1__mid_ph + 1u);
         fm1__keys_frame();
     }
+#if DUELL_VELO
+    fm1__led_lines(FM1__LIT(n) & ~(fm1_an.busy && fm1_an.kind == FM1_AN_PROBE ? 4u : 0u));   /* (a probe tick: PA10 is the probe's input, its LEDs dark) */
+#else
     fm1__led_lines(FM1__LIT(n));
+#endif
     fm1__tick_col = (uint8_t)n;
 #if DUELL_VELO
     fm1__keys_skip(p, drv);                        /* its keys now: no wait for the frame's end (not the row driven for the converter) */

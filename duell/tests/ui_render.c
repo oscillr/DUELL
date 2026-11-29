@@ -1154,7 +1154,7 @@ static void setup(int s)
     case S_ENGINE_WAVE: eng(14); TSEL->p[P_E1] = 64; go_title("ENGINE"); { uint32_t k; wv_mem_t *wm = (wv_mem_t *)ENG_MEM(0); eng_mem_owner[0] = ENGI_WAVE + 1u; wm->h.want = 12; for (k = 0; k < 4000u; k++) (void)wave_service(); } break;
     case S_ENGINE_WHEEL: eng(7); go_title("ENGINE"); break;
     case S_ENGINE_LOFI: eng(3); go_title("ENGINE"); break;
-    case S_VOICE_PATCH: TSEL->p[P_VOICE] = 3; go_title("VOICE 2/2"); ui.hot_col = 3; ui.hot_t = 30; break;
+    case S_VOICE_PATCH: TSEL->p[P_VOICE] = 3; go_title("VOICE 2/3"); ui.hot_col = 3; ui.hot_t = 30; break;
     case S_FXSUM_DUEL: go_title("SEND FX"); TSEL->p[P_CHOR] = 127; TSEL->p[P_DLY] = 127; TSEL->p[P_REV] = 127; duell_mode_req = DM_SPLIT; song.g[G_DMODE] = DMD_RAND; song.g[G_DTIME] = 2; song.g[G_RTYPE] = 1; song.g[G_RSIZE] = 127; break;   /* DUEL: no delay modes (the time alone), the widest reverb card */
     case S_SCL: scale_g = 2; go_title("SCALE"); break;                 /* GLOBAL: SCALE ROOT OFF-SCALE */
     case S_SCL_CHROM: go_title("SCALE"); break;                      /* CHROMATIC: OFF-SCALE not drawn */
@@ -1172,7 +1172,7 @@ static void setup(int s)
     }
     case S_CHORD_OFF: go_title("CHORD"); break;
     case S_ARP: go_title("ARP 1/3"); break;
-    case S_VOICE: go_title("VOICE 1/2"); break;
+    case S_VOICE: go_title("VOICE 1/3"); break;
     case S_CLOCK: go_title("TEMPO"); break;
     case S_CLOCK_EXT: go_title("TEMPO"); song.g[G_CLOCK] = 1; break;   /* DUELL: external clock, TEMPO shows EXT */          /* (1.2: HOME > MIXER > CLOCK; up to 1.1.5 GLO > GLOBAL) */
     /* 1.2: the old SYSTEM page's items in the MENU: MIDI > MIDI IN (ROUT) on CH5-8; AUDIO > TUNE (438.8 Hz) selected;
@@ -2472,7 +2472,7 @@ int main(int argc, char **argv)
 #if SMK_SCREEN
     if (getenv("UI_RENDER_SMK")) {   /* the SMK-37's two-part screen (firmware/src/smk_screen.c; build with -DSMK_SCREEN=1): named pages in VIOLET, part 1 ANALOG, part 2 FM6, part 1's K2 and part 2's K7 just turned,
                                       * as OUTDIR/ppm/VIOLET_smk_*.ppm with the lint; then every part page for every pair of engines (the lint, no pictures). UI_RENDER_SMK=OUTDIR; then exit */
-        static const char *const SP0[] = {"AMP ENV", "LFO 1", "MULTI FILTER 1/2", "ENGINE", "CHORD", "FX", "ARP 1/3", "ENV 2", "LFO 2", "EDIT 1", "TWIN FILTER", "EQ 1/2", "CYCLE ENV 1/2", "VOICE 1/2", "MORPH"};
+        static const char *const SP0[] = {"AMP ENV", "LFO 1", "MULTI FILTER 1/2", "ENGINE", "CHORD", "FX", "ARP 1/3", "ENV 2", "LFO 2", "EDIT 1", "TWIN FILTER", "EQ 1/2", "CYCLE ENV 1/2", "VOICE 1/3", "MORPH"};
         const char *SPX[64];
         const char *const *SP = SP0;
         uint32_t nsp = sizeof SP0 / sizeof SP0[0];
@@ -2513,7 +2513,7 @@ int main(int argc, char **argv)
             if (getenv("SMK_ENG1")) set_engine_of(&trk[1], (uint32_t)atoi(getenv("SMK_ENG1")));
             if (getenv("SMK_ENG0")) set_engine_of(&trk[0], (uint32_t)atoi(getenv("SMK_ENG0")));
             if (getenv("SMK_P")) {                       /* SMK_P="part:id:value;...": values set before the picture */
-                static const struct { const char *n; int id; } ID3[] = {{"DKSRC", P_DKSRC}, {"ITYPE", P_ITYPE}, {"DIST", P_DIST}, {"TWTYPE", P_TWTYPE}, {"CHRD", P_CHRD}, {"VOICE", P_VOICE}, {"AMODE", P_AMODE}, {"PAN", P_PAN}};
+                static const struct { const char *n; int id; } ID3[] = {{"E0", P_E0}, {"DKSRC", P_DKSRC}, {"ITYPE", P_ITYPE}, {"DIST", P_DIST}, {"TWTYPE", P_TWTYPE}, {"CHRD", P_CHRD}, {"VOICE", P_VOICE}, {"AMODE", P_AMODE}, {"PAN", P_PAN}};
                 const char *q3 = getenv("SMK_P");
                 int a3, c3, n3, b3;
                 char nm3[16];

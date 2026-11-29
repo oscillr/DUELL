@@ -490,7 +490,7 @@ static uint32_t mods_of(uint32_t glob, uint32_t id)
     if (glob) {
         switch (id) {
         case G_CRATE: case G_CDEPTH: case G_DTIME: case G_DFDBK: case G_DCOLOR: case G_DMIX: case G_PINGSPREAD:
-        case G_DMRATE: case G_DMDEP: case G_DMODE: case G_RTYPE: case G_RSIZE: case G_RDAMP: case G_RLOCUT: case G_SHPITCH: case G_SHMOD:
+        case G_DMRATE: case G_DMDEP: case G_DMODE: case G_RTYPE: case G_RSIZE: case G_RDAMP: case G_RLOCUT: case G_SHPITCH: case G_SHMOD: case G_CHS:
             return MODS_SENDS;
         default:
             return 0;
@@ -881,6 +881,11 @@ static void ui_refresh(void)
 #define MSG_PC1 "\x02"
 #define MSG_PC2 "\x03"
 #define MSG_TITLE "\x04"
+/* (owner 2026-11-25) ALGORITHM's position as the title too, with a triangle (the arrow's head) pointing at the part: PART 1 (left, part 1's colour), PART 2
+ * (right, part 2's), BOTH (white, a triangle each side in its part's colour) */
+#define MSG_AL1 "\x05"
+#define MSG_AL2 "\x06"
+#define MSG_ALB "\x07"
 
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;
  * take one coherent snapshot before a flash operation. */
@@ -1395,25 +1400,29 @@ static void cmp_sync(void)
 #define ui_ms_set (&favorites.defaults[15][18])
 #define MS_TAG 0xB7u
 static uint32_t ms_last = 0xFFFFFFFFu;
-static uint32_t ms_pack(void) { return (uint32_t)song.ms[0] | (uint32_t)song.bm << 16; }
+static uint32_t ms_pack(void) { return (uint32_t)song.ms[0] | (uint32_t)song.bm << 16 | (uint32_t)song.ms[1] << 24; }
 static void ms_sync(void)
 {
     uint8_t *b = ui_ms_set;
     uint32_t w = b[0] == MS_TAG && b[1] <= 200u ? b[1] : (uint32_t)WD_DEF, ram;
+    uint32_t aw = b[0] == MS_TAG && (b[2] & 0x80u) && (b[2] & 0x7Fu) <= 100u ? b[2] & 0x7Fu : (uint32_t)AW_DEF;   /* 1.4 ANALOG WARMTH: [20] = 0x80 | value, 0 while at its default AW_DEF (17 %, owner 2026-11-25; the removed saturator's DRIVE there never had bit 7: the default) */
     uint32_t m = b[0] == MS_TAG && b[3] >= 1u && b[3] <= BM_N + 1u ? b[3] - 1u : (uint32_t)BM_DEF;   /* 0.2.24 BASS MONO, a device setting: [21] = setting + 1, 0 (and no tag) = the default, ON at 200 Hz */
     song.ms[0] = (int16_t)clamp(song.ms[0], 0, 200);                  /* (an editor or a stray write: in range) */
     song.bm = (int16_t)clamp(song.bm, 0, (int32_t)BM_N);
+    song.ms[1] = (int16_t)clamp(song.ms[1], 0, 100);
     ram = ms_pack();
     if (ms_last != 0xFFFFFFFFu && ram != ms_last) {                   /* changed here */
-        b[0] = (uint8_t)MS_TAG, b[1] = (uint8_t)song.ms[0], b[2] = 0, b[3] = (uint8_t)(song.bm + 1);
+        b[0] = (uint8_t)MS_TAG, b[1] = (uint8_t)song.ms[0], b[2] = (uint8_t)(song.ms[1] != AW_DEF ? 0x80u | (uint32_t)song.ms[1] : 0u), b[3] = (uint8_t)(song.bm + 1);
         ui.mset_dirty = 1;
         ui.mset_t = fm1_ms;
-    } else if (ram != (w | m << 16) || ms_last == 0xFFFFFFFFu) {   /* changed outside, or the first look */
+    } else if (ram != (w | m << 16 | aw << 24) || ms_last == 0xFFFFFFFFu) {   /* changed outside, or the first look */
         song.ms[0] = (int16_t)w;
         song.bm = (int16_t)m;
+        song.ms[1] = (int16_t)aw;
     }
     ms_last = ms_pack();
     wd_sel = (uint8_t)song.ms[0];
+    aw_sel = (uint8_t)song.ms[1];
 }
 /* param_kept for the sound loaded into track t: a load never touches the global scale (core.h), and no patch holds one */
 static int param_kept_on(const track_t *t, uint32_t i) { (void)t; return param_kept(i); }
@@ -1811,7 +1820,13 @@ static void set_engine_of(track_t *t, uint32_t ei)
     t->preset = 0;
     if (t == TSEL)
         sync_reload = 1;
-    fm6_track_loaded(t);                                /* FM6: the patch its SLOT names (nothing on the others) */
+    {
+        int16_t env[4] = {t->p[P_ATK], t->p[P_DEC], t->p[P_SUS], t->p[P_REL]};
+        fm6_track_loaded(t);                            /* FM6: the patch its SLOT names (nothing on the others) */
+        if (ei == ENGI_FM6)                             /* (owner 2026-11-29, a user's report: an engine change keeps the AMP ENV, FM6 too: its carriers follow the knobs as they were;
+                                                         * only loading an FM6 sound shows its own envelope) */
+            t->p[P_ATK] = env[0], t->p[P_DEC] = env[1], t->p[P_SUS] = env[2], t->p[P_REL] = env[3];
+    }
     fm1_irq_on();
     load_end(t);
 }

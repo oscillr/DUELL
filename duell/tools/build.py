@@ -332,6 +332,8 @@ def build_app():
             flags.append("-DBENCH_NOLIMIT=1")
         if os.environ.get("BENCH_TRIM") == "1":     # (2026-11-17, owner: "Bench build, no reader") no screen reader (announce.c stubs), so a bench build fits next to the reader of 1.3.1; bench builds only
             flags.append("-DBENCH_TRIM=1")
+        if os.environ.get("BENCH_NOSESS") == "1":   # (2026-11-28, owner: "Bench without USB HOST") no session copy in the pool (bench.c), so the 1.5 bench fits; bench builds only
+            flags.append("-DBENCH_NOSESS=1")
         if os.environ.get("BENCH_T5_PRIO"):             # BENCHVI (2026-11-06, the WHEEL crash): TIMER5 at this priority (3 = it never nests in the audio interrupt); bench builds only
             flags.append("-DBENCH_T5_PRIO=" + str(int(os.environ["BENCH_T5_PRIO"])))
         if os.environ.get("BENCH_WX"):                  # (2026-11-06, the WHEEL crash) test switches, bench builds only: 1 = core 1 held after its start, 2 = interrupts off while a half renders, 4 = wheel_render moved by 2 bytes
@@ -340,7 +342,7 @@ def build_app():
             flags.append("-DBENCH_C1_PAUSE=" + str(int(os.environ["BENCH_C1_PAUSE"])))
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
                  "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS",
-                 "FELUCCA_CDC_DEFAULT", "DUELL_TEST_MODE", "DUELL_BENCH", "DUELL_CORE1_PROBE", "DUELL_TWOCORE", "DUELL_RAMPLACE"):
+                 "FELUCCA_CDC_DEFAULT", "FELUCCA_USB_HOST", "DUELL_TEST_MODE", "DUELL_BENCH", "DUELL_CORE1_PROBE", "DUELL_TWOCORE", "DUELL_RAMPLACE"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c (DUELL_TEST_MODE: core.h, 0 = release: no TEST screen, no M13..M16)
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -405,7 +407,9 @@ def build_app():
             plugin.append(f"-plugin-opt=mcpu={opt_cpu(opt)}")
         plugin += [f"-plugin-opt={o}" for o in llvm]
     pad = [f"--defsym=_hot_pad={hot_fns.PAD[hotram()]}"] if hotram() in hot_fns.PAD else []   # R7: the hot block padded to R3's size
-    tc("pi32v2/bin/ld", *plugin, *pad, "-T", app_ld(), OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+    # (DUELL 1.5, 2026-11-26: the flash was 244 B over) --gc-sections drops the code nothing calls: felucca.c is one unit, so it is only the 17 extern sense.c helpers
+    # no build reaches (sense_reset, sense_walk_*, sense_cal_get ..., 486 B; checked with --print-gc-sections), the same as the loader's link
+    tc("pi32v2/bin/ld", "--gc-sections", "-e", "_start", *plugin, *pad, "-T", app_ld(), OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        obj, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "ramx.bin", "ramz.bin"):
         (OUT / sect).unlink(missing_ok=True)
@@ -443,7 +447,7 @@ def build_app():
     return bytes(img), syms, dis, rt
 
 
-POOL_TAIL_MIN = 3584        # (owner, 2026-11-08: 8,192 -> 3,584 B, the note path to RAM, rule G10) the pool-tail rule: pool end (or range Z's end) to the stack guard keeps this much spare
+POOL_TAIL_MIN = 3072        # (owner, 2026-11-08: 8,192 -> 3,584 B, the note path to RAM, rule G10; owner 2026-11-26: 3,584 -> 3,072 B, DUELL 1.5: the top 7 keys' velocity in the key scan) the pool-tail rule: pool end (or range Z's end) to the stack guard keeps this much spare
 POOL_TAIL_MIN_BENCH = 512   # (owner, 2026-11-08: 4,096 -> 512 B with the note path in RAM, rule G10) 4,096 B again (owner, 2026-10-19; it was 2,816 B for BENCHM1 until the T0229 ramp code was shrunk and mix_ramp moved to range X, join0234) ... in a DUELL_BENCH developer build ONLY (owner's decision 2026-10-19: the bench's 4.4 KB session copy and the
                             # two-core RAM code share the pool; BENCHT1 keeps 4,788 B). A normal or non-bench build keeps POOL_TAIL_MIN.
 

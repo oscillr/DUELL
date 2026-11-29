@@ -27,7 +27,11 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "icons.c", "ui_graph.c", "u
               "editor_bypass.c", "editor_erase.c", "editor_learn.c", "editor_map.c", "editor_patchraw.c", "editor_wtab.c",
               "erase_data.c", "category.c", "ui_guide.c", "ui_speak.c", "multi.c",
               # DUELL 1.3.3 release (32 B over with the basses' EQ back): the remaining screen-only files
-              "ui_tools.c", "ui_kb.c", "ui_boxes.c", "ui_fm6op.c", "twin_graph.c"]
+              "ui_tools.c", "ui_kb.c", "ui_boxes.c", "ui_fm6op.c", "twin_graph.c",
+              # DUELL 1.5 (708 B over with the editor's MORPH, the top keys' velocity and MIDI clock out): the editor's MORPH, the screen reader's announce, MIDI LEARN, the pattern slots and the sound loader, main loop only
+              "editor_morph.c", "announce.c", "midi_learn.c", "patslot.c", "sounds.c",
+              # DUELL 1.5 (92 B over with the OCTAVE page's "4", owner 2026-11-29: OCTAVE -4 to +4): the USB HOST's own code, the FM6 voice bank, the voice calculation, MORPH's main-loop side, the rolls (what an interrupt reaches keeps -Os, isr_reach)
+              "usb_host.c", "fm6_vbank.c", "budget.c", "budget_feat.c", "morph.c"]
 # (DUELL 0.2.9: slice_store.c and ui_slice.c are gone with the SLICE engine)
 ISR_ROOTS = ("fm1_alnk0_irq", "fm1_timer5_irq")      # hal/fm1_isr.S: the audio ISR, the key / LED scan (+ USB poll)
 DEF = re.compile(r"^(?:static|void|int|uint\w*|int\w*|const)\b[^;=(]*?\b([A-Za-z_]\w*)\s*\(", re.M)

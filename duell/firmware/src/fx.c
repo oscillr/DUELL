@@ -28,6 +28,8 @@ typedef struct {
     int32_t dm_xl, dm_xr, dm_dev;        /* .. the two taps' offsets now (Q16 samples) and the depth reached (Q8 samples; glides, 0 = at rest) */
     int32_t cho_dq;                      /* the chorus's depth reached (Q8; fx_bus.c: it glides over a block, no jump of the read point) */
     uint8_t cho_on;                      /* .. cho_dq holds one (0: the first block takes its depth at once) */
+    int32_t cho_bl, cho_lpl, cho_lpr;    /* DUELL 1.4 BBD chorus (fx_bus.c cho_put, cho_tap): the low-pass before the line, the left and right taps' low-passes after it */
+    uint32_t cho_n;                      /* .. its faint hiss's generator */
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
     int32_t lo_lp, lo_k, lo_g;           /* the reverb's LOW CUT (fx_bus.c rev_locut): the low-pass (Q12), its coefficient now (Q20) and the filter's share (Q12; 0 = off) */
@@ -49,7 +51,7 @@ typedef struct {
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
     uint32_t sp_ph;                      /* .. the output tap's wobble */
-    uint16_t cho_z;                      /* 0.2.21 (fx_bus.c cho_zrun): the chorus line's run of zero samples written (saturates at CHO_LEN: the whole line is 0) */
+    uint16_t cho_z;                      /* 0.2.21 (fx_bus.c cho_zrun): the chorus's run of zero input samples (saturates at CHO_ZRUN: the whole line is 0) */
     uint8_t byp;                         /* DUELL 1.1 BYPASS of the REVERB: 1 = skipped, its buffers cleared (fx_bus.c rev_byp) */
     uint8_t cho_zs;                      /* .. 1: this block's chorus input is all 0 and the whole line was 0 before it: fx_buses_m leaves the chorus out (its output is 0) */
 } fxs_t;
@@ -1551,6 +1553,50 @@ static __attribute__((noinline)) void width_stage(uint32_t n)
 }
 #undef BM_STEP
 
+/* ANALOG WARMTH (DUELL 1.4, owner 2026-11-24; research/analog-warmth-study_2026-11-24.html, B): the master's analog stage, STEREO MASTER K3 (SMK-37: MASTER K3), 0..100 %,
+ * a device setting (core.h G_AW; ui.c ms_sync copies it to aw_sel). Where (owner: the page order is the sound's route): after WIDTH and BASS MONO, before the COMPRESSOR,
+ * which then evens out what it adds. Not in DUEL (its sides are part 1 and part 2), as the other master stages. Per side: a low lift (a one-pole low-pass at ~96 Hz added back,
+ * up to +3.4 dB), a soft saturation with a bias (the uneven curve: even harmonics; (tanh(g (x + b)) - tanh(g b)) / g, unity for small signals), a gentle top roll-off
+ * (a one-pole low-pass, ~14 kHz at 50 %, ~10 kHz at 100 %) and a DC blocker (~7 Hz: the bias's offset). The study's sound is 50 %: drive 1.7, bias 0.12 of full scale,
+ * +2 dB low lift (at 100 %: 2.4, 0.24, +3.4 dB). The amount glides (0.29 s over the whole range, aw.a, Q8 of a %); the stage blends in from the dry signal over its first
+ * 10 % so a start or a stop never clicks; at 0, at rest, it is not run and its states are dropped (the mix bit for bit as before) */
+static volatile uint8_t aw_sel;                         /* the setting (ui.c ms_sync, every frame): 0..100 %, 0 = off */
+static struct { int32_t a, lp[2], top[2], dx[2], dy[2]; } aw;
+static __attribute__((noinline)) void warm_stage(uint32_t n)
+{
+    int32_t tgt = (aw_sel <= 100u ? (int32_t)aw_sel : 0) << 8, a, g, ginv, bias, s0, sh, c, k;
+    uint32_t i, ch;
+    aw.a += clamp(tgt - aw.a, -64, 64);                 /* (a block: 64 / 25600 of the range) */
+    a = aw.a;                                           /* 0 .. 25600 */
+    if (!a) {
+        memset(&aw, 0, sizeof aw);
+        return;
+    }
+    g = 4096 + a * 5734 / 25600;                        /* drive, Q12: 1.0 .. 2.4 */
+    ginv = 16777216 / g;                                /* 1 / drive, Q12 */
+    bias = a * 7864 / 25600;                            /* 0 .. 0.24 of full scale (32768) */
+    s0 = softclip((bias * g) >> 12);
+    sh = a * 17039 / 25600;                             /* the low lift's share, Q15: 0 .. 0.52 (+3.4 dB) */
+    c = 32768 - a * 7864 / 25600;                       /* the top roll-off's coefficient, Q15: 1 .. 0.76 */
+    k = a >= 2560 ? 32768 : a * 32768 / 2560;           /* the blend from dry over the first 10 % */
+    for (ch = 0; ch < 2u; ch++) {
+        int32_t *b = ch ? mix_r : mix_l, lp = aw.lp[ch], top = aw.top[ch], dx = aw.dx[ch], dy = aw.dy[ch];
+        for (i = 0; i < n; i++) {
+            int32_t x = b[i], u, y, d;
+            d = (x << 8) - lp;                          /* (the low-pass with 8 more bits: ~96 Hz, 1/64 - 1/512 a sample) */
+            lp += (d >> 6) - (d >> 9);
+            u = clamp(x + (((clamp(lp >> 8, -200000, 200000) >> 1) * sh) >> 14), -200000, 200000);   /* (in 32 bits: 100000 x 17039; (u + bias) x g: 207864 x 9830) */
+            y = (((softclip(((u + bias) * g) >> 12) - s0) * ginv) >> 12);
+            top += (((y - top) >> 1) * c) >> 14;
+            y = top - dx + dy - (dy >> 10);             /* the DC blocker */
+            dx = top;
+            dy = y;
+            b[i] = k == 32768 ? y : x + ((((y - x) >> 4) * (k >> 4)) >> 7);   /* (in 32 bits for any mix) */
+        }
+        aw.lp[ch] = lp, aw.top[ch] = top, aw.dx[ch] = dx, aw.dy[ch] = dy;
+    }
+}
+
 /* MASTER COMPRESSOR (DUELL 0.2.21, the page COMP; the owner's request). A stereo-linked feed-forward compressor at the end of the master chain: after PERFORM, SPACE's width and BASS MONO, before the MASTER gain,
  * the DC blocker, the limiter and the soft clip. It works on the mix as it is before MASTER, and its dB are those of the OUTPUT at the default MASTER (gain 0.5: 0 dB = a pre-MASTER amplitude of 65536); turning MASTER is a volume after it and never changes what is compressed; the wet bus's mono return is folded
  * into the mix when the stage runs.
@@ -1789,6 +1835,7 @@ static __attribute__((noinline)) void dm_lines_clear(void)
     fx.dly_lp = fx_b.dly_lp = 0;
     dlyev_clear();                                      /* (the delay's event modes from rest) */
     fx.lo_lp = fx.lo_k = fx.lo_g = fx_b.lo_lp = fx_b.lo_k = fx_b.lo_g = 0;   /* (the low cut from rest: no stale low-pass) */
+    fx.cho_bl = fx.cho_lpl = fx.cho_lpr = fx_b.cho_bl = fx_b.cho_lpl = fx_b.cho_lpr = 0;   /* (the BBD chorus's low-passes from rest) */
     fx_b.rtype = fx.rtype;                              /* (B's lines are clear: no model fade to run) */
     fx_b.sp_size = fx.sp_size;
     hl_b.sz = 0;
@@ -1797,6 +1844,7 @@ static __attribute__((noinline)) void dm_lines_clear(void)
     memset(&bm, 0, sizeof bm);                          /* (BASS MONO from rest: it does not run in DUEL, the share fades in again) */
     memset(&cmp, 0, sizeof cmp);                        /* (the compressor too: from rest, its detector starts at the first block's peak) */
     memset(&wdn, 0, sizeof wdn);                        /* (0.2.23 WIDTH too: it does not run in DUEL, it starts from rest again) */
+    memset(&aw, 0, sizeof aw);                          /* (1.4 ANALOG WARMTH too: it fades in from the dry mix again) */
     perf_lines_clear();                                 /* PERFORM's lines and states (they hold the old mix: a part on the other side) */
 }
 
@@ -1896,6 +1944,7 @@ static __attribute__((noinline)) void snd_lines_clear(void)
     fx.dly_lp = fx_b.dly_lp = 0;
     dlyev_clear();                                      /* (the delay's event modes from rest: voices, generator, clock, crossfade) */
     fx.lo_lp = fx.lo_k = fx.lo_g = fx_b.lo_lp = fx_b.lo_k = fx_b.lo_g = 0;   /* (SENDS ON again: the low cut from rest) */
+    fx.cho_bl = fx.cho_lpl = fx.cho_lpr = fx_b.cho_bl = fx_b.cho_lpl = fx_b.cho_lpr = 0;   /* (the BBD chorus's low-passes from rest) */
     fx_b.rtype = fx.rtype;                              /* (B's lines are clear: no model fade to run) */
     fx_b.sp_size = fx.sp_size;
     hl_b.sz = 0;
@@ -3411,10 +3460,11 @@ static __attribute__((noinline)) void mix_master(int32_t *out, uint32_t n, int p
         perf_master(n);                                 /* (then the dip and master_out as ever, the level done) */
         mg = PERF_MG;
     }
-    uint32_t wds = wd_sel, bms = bm_sel, ccf = cmp_cfg;
+    uint32_t wds = wd_sel, bms = bm_sel, aws = aw_sel, ccf = cmp_cfg;
     if (byp_sh & BYS_MST) {                             /* DUELL 1.1 BYPASS of STEREO MASTER (WIDTH and BASS MONO) and of the COMPRESSOR: the stage's setting reads as neutral for this block, so its own fade takes it out and back in (no click) */
         wd_sel = 100;
         bm_sel = 0;
+        aw_sel = 0;
     }
     if (byp_sh & BYS_CMP)
         cmp_cfg &= ~0xF00u;
@@ -3426,10 +3476,13 @@ static __attribute__((noinline)) void mix_master(int32_t *out, uint32_t n, int p
         width_stage(n);                                 /* DUELL 0.2.23 WIDTH, the master stereo width (STEREO, LAYER; not in DUEL; 100 %: this test only) */
     if (!dm_split && (bm_sel || bm.a))
         bass_mono(n);                                   /* DUELL 0.2.19 BASS MONO (STEREO, LAYER; not in DUEL; OFF: this test only) */
+    if (!dm_split && (aw_sel || aw.a))
+        warm_stage(n);                                  /* DUELL 1.4 ANALOG WARMTH, the analog stage (STEREO, LAYER; not in DUEL; 0: this test only) */
     if (!dm_split && ((cmp_cfg & 0xF00u) || cmp.a))
         comp_stage(n, perf ? cmp_poff(mg0) : 0);        /* DUELL 0.2.21 COMP, the master compressor (STEREO, LAYER; not in DUEL; RATIO 1:1: this test only; PERFORM's stage has applied MASTER: poff) */
     wd_sel = (uint8_t)wds;                              /* (BYPASS: the settings back) */
     bm_sel = (uint8_t)bms;
+    aw_sel = (uint8_t)aws;
     cmp_cfg = ccf;
     if (dm_split) {
         split_master(out, n, mg);

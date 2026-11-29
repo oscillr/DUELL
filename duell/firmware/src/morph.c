@@ -212,7 +212,7 @@ static const mtag_t MT[P_E0] = {
 static const mtag_t MTX[NX] = {
     [X_ROUTE] = T_HARD, [X_LINK] = T_HARD,
     [X_KTRK2] = T_CF(MF_CAP, 32), [X_ENV2] = T_C, [X_LFO1] = T_CF(MF_CAP, 32), [X_LFO2] = T_CF(MF_CAP, 32),
-    [X_SUBLVL] = T_CF(MF_RISE, 48), [X_SUBOCT] = T_HARD, [X_SUBWAVE] = T_HARD, [X_SUBHARM] = T_CF(MF_RISE, 48),
+    [X_SUBLVL] = T_CF(MF_RISE, 48), [X_SUBOCT] = T_HARD, [X_SUBWAVE] = T_HARD, [X_DRIFT] = T_CF(MF_RISE, 48),
     [X_CYMODE] = T_HARD, [X_CYRISE] = T_CL, [X_CYFALL] = T_CL, [X_CYCURVE] = T_C, [X_CYSYNC] = T_HARD,
     /* The DUELL 1.1 DEST cards X15 .. X24 (owner, 2026-10-28: SMART rolls smooth values, also from 0). They roll on the TWIN stream (morph_twin_roll), appended after X14, so no value rolled before moves.
      * Ranges as the nearest existing sibling: an envelope depth is free (as ENV 2 to MULTI CUTOFF), an LFO depth at most 32 steps (as LFO 2 to TWIN CUTOFF). CYCLE to PITCH (X21) stays T_EX: a pitch depth,
@@ -315,9 +315,9 @@ static mtag_t morph_twin_gate(mtag_t g, const int8_t *o, uint32_t id)
         mtag_t n = T_EX;
         return o[P_TWTYPE] ? g : n;
     }
-    if (id == XW_BASE + X_SUBHARM)                      /* SUB HARMONICS (no card since 2026-10-21): never rolled (owner, 2026-10-28), the draw stays */
+    if (id == XW_BASE + X_DRIFT)                      /* ANALOG DRIFT (1.4, the slot of SUB HARMONICS, never rolled since owner 2026-10-28): never rolled, the draw stays */
         return !(mrc & MC_LIST) ? x : g;
-    if (id >= XW_BASE + X_SUBLVL && id <= XW_BASE + X_SUBHARM)   /* SUB LEVEL rolls also from 0 (owner, 2026-10-28) */
+    if (id >= XW_BASE + X_SUBLVL && id <= XW_BASE + X_SUBWAVE)   /* SUB LEVEL rolls also from 0 (owner, 2026-10-28) */
         return g;
     if ((id == XW_BASE + X_E2BLD || id == XW_BASE + X_E2DRV || id == XW_BASE + X_CYCUT2 || id == XW_BASE + X_L2RES2 || id == XW_BASE + X_L2BLD) &&
         !(mrc & (MC_WILD | MC_LIST)) && !o[P_TWTYPE])
@@ -1794,6 +1794,7 @@ static uint32_t morph_cfg_of(uint32_t pi) { return (morph.cfg & MC_SET) | (duell
 static const uint8_t *morph_ld;
 static const xb_edit_t *morph_ld_e;                      /* .. and the values set by hand that come with it (cloud job G; up_load, multi, project): morph_ld_n of them */
 static uint32_t morph_ld_n;
+static uint8_t morph_ld_old;                             /* DUELL 1.4: the record being loaded is of 1.3 or older: End B's slot X9 (SUB HARMONICS there, ext.h X_DRIFT now) takes End A's (morph_rebase_part) */
 static const uint8_t *morph_ldv;                         /* ROLL CHAINED storage: End B as values (an MBV block, morph_bv_load) of the sound being loaded (upreset.c up_load, the project file); wins over morph_ld */
 static void morph_bv_load(uint32_t pi, const uint8_t *b);
 static uint16_t mb_said;                                 /* the last message of the B edits (kind << 8 | id), once each until the fader leaves 127 / the sound changes */
@@ -1865,6 +1866,11 @@ static void morph_rebase_part(uint32_t pi)               /* ends = the Original,
     }
     if (morph_ld_n && !morph_ldv)                        /* the values set by hand, on top of what the roll made (or of the Original); a values block carries its own */
         morph_pin_load(mp, morph_ld_e, morph_ld_n);
+    if (morph_ld_old) {                                  /* DUELL 1.4: an old record's X9 was SUB HARMONICS: End B's ANALOG DRIFT is the Original's (0), not set by hand */
+        uint32_t k = mp->top[1], w = XW_BASE + X_DRIFT;
+        mp->hx[1][k % XH][X_DRIFT] = mp->base[w];
+        mp->pin[k % EDITB_PINH][w / 8u] &= (uint8_t)~(1u << (w % 8u));
+    }
 }
 static void morph_ready_first(uint32_t pi);
 static void morph_rebase(const track_t *t)               /* a sound was loaded into t (ui.c, project.c) */
@@ -2043,9 +2049,10 @@ static void morph_roll_cfg(uint32_t pi, uint32_t x, uint32_t seed, uint32_t amou
 }
 /* the player's ROLL (page, MIDI): ROLL CHAINED (owner, 2026-10-29): from the end as it is now, one step of the part's AMOUNT; the same start, AMOUNT, settings
  * and seed give the same end */
+static uint8_t morph_roll_ovr = 0xFFu;   /* a step for this roll instead of the part's AMOUNT (0..100; the SMK-37's ROLL pads: their pressure); 0xFF: the AMOUNT */
 static void morph_roll_seed(uint32_t pi, uint32_t x, uint32_t seed)
 {
-    morph_roll_from(pi, x, seed, pi < NSHOWN ? morph_ready(pi)->amount : 0u, morph_cfg_of(pi), 1u);
+    morph_roll_from(pi, x, seed, pi >= NSHOWN ? 0u : morph_roll_ovr <= 100u ? morph_roll_ovr : morph_ready(pi)->amount, morph_cfg_of(pi), 1u);
 }
 
 /* ------------------------------------------------------------- EDITABLE B (cloud job G) --- */

@@ -32,6 +32,9 @@
 #ifndef FELUCCA_UART
 #define FELUCCA_UART 1           /* TRS MIDI IN on UART1 / PH8 */
 #endif
+#ifndef FELUCCA_USB_HOST
+#define FELUCCA_USB_HOST 1       /* DUELL 1.4: MENU > MIDI > USB HOST, a USB-MIDI keyboard or controller on the unit's port (usb.c, usb_host.c) */
+#endif
 #ifndef DUELL_RAMPLACE
 #define DUELL_RAMPLACE 0         /* DUELL two-core stage 1a (developer builds, env DUELL_RAMPLACE=1 for build.py): part 2's voice code in RAM (ramplace.c) */
 #endif

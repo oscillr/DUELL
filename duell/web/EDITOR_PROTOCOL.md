@@ -1236,6 +1236,19 @@ again (LEARN_GET) when it matters (e.g. with the settings, or after the user say
 03 62 F7` (op 0: CC74, T4, id 98: P_E0 + 2, DRUM's TONE, where P_E0 is 96 as in 1.2 .. 1.4.1) answers `F0 7D 46 4C 4F 00 10 01 4A 03 62 ...
 F7` (rc 0, 16 entries, the first CC74 on T4 id 98).
 
+## MORPH faders (90..92; DUELL 1.5; INFO tag `5C 01 3`)
+
+Owner (2026-11-26): the editor's MORPH as L/RRY's (its protocol of 2026-11-24), one control per part, A and B at the fader's ends. Each part's fader is the unit's own (`morph.c mph[part].fader`): the MORPH page's knob, CC 70, the MOD WHEEL and the MIDI MAP move the same one.
+
+| cmd | Request args | Reply args |
+| --- | --- | --- |
+| 90 MORPH | part 0..1 (read), or part, fader 0..127 (set) | part, fader 0..127 as held. A set moves the fader as the page's knob does (`morph_do MQ_FADER` on `morph_mask(part)`: MORPH TARGET BOTH moves both parts, the SMK-37 only the named one): the blend, the cards, the header capsules (A, or B at 127) and every value pushed as shown (`4F 01`). A part above 1, a fader above 127, no byte or more than two: no reply, nothing moves |
+| 91 MORPH_CHANGED (push) | — | part, fader 0..127: that part's fader moved on the unit (the knob, MIDI, a sound load, or BOTH with the other part). Only while watched and only after this editor has sent a `MORPH`; at most one push per 20 ms, the latest value |
+| 92 MORPH_ROLL | part 0..1, op 0..3 | part, op, done. op 0 ROLL A, 1 ROLL B, 2 UNDO A, 3 UNDO B, as the MORPH page's KNOB 2 (ROLL) and KNOB 3 (UNDO), on the parts its knobs act on (`morph_mask`), with the page's message on the screen. done 1; an UNDO with nothing to undo: 0. INFO `5C 01` bit 1. Anything else: no reply |
+
+- **Edits follow the unit's rule** ("Values at the MORPH fader"): at 127 a value the morph can move is set in End B by hand; anywhere else the patch (End A) is set. The editor lights A everywhere below 127, as the unit's header capsule does (`ui_draw.c head_ab_b`).
+- Not saved anywhere: a sound load puts the fader at A, as before.
+
 ## MIDI MAP (85-88; DUELL)
 
 One table of 128 lines, one per CC number (docs/design/MIDI_MAP_DESIGN_2.md, the shipped list docs/MIDI_MAP_DEFAULTS.csv). A parameter with no line is learn only. A line is 16 bits: bits 0..9 the **target code**, 10..11 the **part rule**
@@ -1325,6 +1338,8 @@ Unchanged writes do not erase flash. Replies echo preference ids/values and
 favorite ranges so the editor rejects replies to a different request.
 
 ## MENU settings (72, 73; 1.0.4)
+
+DUELL 1.5 (owner yes 2026-11-22, "the editor sets everything"): ids **66 SCALE** (16 names, the unit's full words: CHROMATIC .. DIMINISHED WHOLE-HALF), **67 ROOT** (C .. B), **68 OFF-SCALE** (SNAP, PLAY), tab PLAYING: the SCL button's SCALE page (core.h scale_g, root_g, offscale_g). A SET acts as the page's knob; the settings are saved as for the other rows. The editor shows OFF-SCALE only while SCALE is not CHROMATIC, as the unit does.
 
 The device describes the settings of its MENU (HOME held) to the editor, which builds its settings from what it
 is told: no list of settings is fixed in the editor. INFO advertises `4E 01 count` after the FM6 v2 tag

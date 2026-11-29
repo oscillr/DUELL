@@ -61,15 +61,15 @@ function expectValues(eng, entries) {                    // entries [[wide id, v
   const by = new Uint8Array(bits.length + 7 >> 3); bits.forEach((x, i) => { by[i >> 3] |= x << (i & 7); });
   return [...bm, ...by];
 }
-function expectRecord(eng, name, cat, entries, after = [], flags = PTF.CB | PTF.TR) {
+function expectRecord(eng, name, cat, entries, after = [], flags = PTF.CB | PTF.TR | PTF.DR) {
   const body = [...expectValues(eng, entries), ...after], len = 20 + body.length;
   return Uint8Array.from([len & 255, len >> 8, 0, 0, flags, eng, cat, ...[...name].map((c) => c.charCodeAt(0)), ...Array(12 - name.length).fill(0), entries.length, ...body]);
 }
 {
   const v = storeDefaults(0); v[ID.P_TRIM] = 99;
   const X0 = XB_DEFS.map((d) => d - 64), base = expectRecord(0, "XB BASE", 2, [[ID.P_TRIM, 99]]);
-  ok(XB_DEFS.length === NX && WORST === 577 && !("XB" in PTF) && !("BM" in PTF) && PTF.ALL === 175 && PTF.MB === 8 && XB_DEFS[1] === 65 && XB_DEFS[7] === 65 && XB_DEFS[11] === 74 && XB_DEFS[12] === 134 && XB_DEFS.filter((d) => d === 64).length === 12,
-     "values: the extension flag (16) and the bitmap flag (64) are gone, 28 slots, TWIN LINK and SUB OCTAVE default to stored 65, CYCLE RISE and FALL to 74 and 134, WORST is the unit's 577");
+  ok(XB_DEFS.length === NX && WORST === 577 && !("XB" in PTF) && !("BM" in PTF) && PTF.ALL === 191 && PTF.DR === 16 && PTF.MB === 8 && XB_DEFS[1] === 65 && XB_DEFS[7] === 65 && XB_DEFS[11] === 74 && XB_DEFS[12] === 134 && XB_DEFS.filter((d) => d === 64).length === 12,
+     "values: the extension flag (16, ANALOG DRIFT's mark DR since 1.4) and the bitmap flag (64) are gone, 28 slots, TWIN LINK and SUB OCTAVE default to stored 65, CYCLE RISE and FALL to 74 and 134, WORST is the unit's 577");
   ok(same(buildRecord({ engine: 0, name: "XB BASE", cat: 2, values: v }), base) && same(buildRecord({ engine: 0, name: "XB BASE", cat: 2, values: v, ext: X0 }), base), "values: every slot at its default writes no slot: the same record as without ext");
   const pr = parseRecord(base);
   ok(pr.ok && same(pr.xv, X0) && pr.mb === null && pr.values[ID.P_TRIM] === 99, "values: a record without a slot reads the 28 default slots and no End B");
@@ -84,7 +84,7 @@ function expectRecord(eng, name, cat, entries, after = [], flags = PTF.CB | PTF.
   const eb = buildEndB({ engine: 0, amount: 40, values: { 9: 5, 45: 70 }, marks: [9] }), ev = expectValues(0, [[9, 5], [45, 70]]);
   ok(same(eb, [1, 41, ...ev.slice(0, 20), ...ev.slice(20), ...expectValues(0, [[9, 0]]).slice(0, 20)]) && endBSize(eb, 0, eb.length, 0) === eb.length && eb.length === 22 + 2 + 20, "End B: the block is flags, AMOUNT + 1, the differs-bitmap, the values at their range bits, then the marks of the values set by hand");
   const rb2 = buildRecord({ engine: 0, name: "XB BASE", cat: 2, values: v, mb: eb }), pb2 = parseRecord(rb2);
-  ok(same(rb2, expectRecord(0, "XB BASE", 2, [[ID.P_TRIM, 99]], eb, PTF.CB | PTF.TR | PTF.MB)) && pb2.ok && same(pb2.mb, eb) && recordProblem(rb2) === null, "End B: the record carries the block right after its values (flag MB), parseRecord hands it back, recordProblem takes it");
+  ok(same(rb2, expectRecord(0, "XB BASE", 2, [[ID.P_TRIM, 99]], eb, PTF.CB | PTF.TR | PTF.DR | PTF.MB)) && pb2.ok && same(pb2.mb, eb) && recordProblem(rb2) === null, "End B: the record carries the block right after its values (flag MB), parseRecord hands it back, recordProblem takes it");
   const never = [0, 5, 29, 94, 149, 155, 127, 156].map((w) => { const c = eb.slice(); c[2 + (w >> 3)] |= 1 << (w & 7); return c; });
   ok(never.every((c) => endBSize(c, 0, c.length, 0) === 0) && await rejects(async () => buildEndB({ engine: 0, values: { 29: 1 } }), /never differs/) && await rejects(async () => buildEndB({ engine: 0, values: { 127: 1 } }), /never differs/), "End B: a bit on a value that never differs (LEVEL, MUTE, LEN, QUANTIZE, CYCLE to PITCH, STRUM, wide id 127 and 156) is no block");
   ok(endBSize(eb, 0, eb.length - 1, 0) === 0 && endBSize(eb.slice(0, 21), 0, 21, 0) === 0 && endBSize(Uint8Array.from([4, 0, ...Array(20).fill(0)]), 0, 22, 0) === 0 && endBSize(Uint8Array.from([0, 102, ...Array(20).fill(0)]), 0, 22, 0) === 0 && endBSize(Uint8Array.from([2, 0, ...Array(20).fill(0), ...Array(57).fill(0)]), 0, 79, 0) === 0,
@@ -93,8 +93,12 @@ function expectRecord(eng, name, cat, entries, after = [], flags = PTF.CB | PTF.
   ok(fb.length === 79 && fb[0] === 2 && fb[1] === 0 && fb[22] === 30 + ((31 & 1) << 7) && endBSize(fb, 0, 79, FM6E) === 79 && await rejects(async () => buildEndB({ engine: FM6E, fm6: Array(65).fill(100) }), /0 to 99/), "End B: FM6 End B is 65 bytes of 7 bits (57 bytes), each at most 99");
   const rbad = rb2.slice(); rbad[4] &= ~PTF.MB;
   ok(!parseRecord(rbad).ok && !parseRecord(rb2.slice(0, rb2.length - 3)).ok && !parseRecord(Uint8Array.from([...rb2.slice(0, 19), 4, ...rb2.slice(20)])).ok, "End B: the flag cleared (the block is left over), a record cut inside the block and a wrong value count are refused");
-  const old = rb2.slice(); old[4] |= 16;
-  ok(!parseRecord(old).ok && !parseRecord(Object.assign(rb2.slice(), { 4: rb2[4] | 64 })).ok, "values: PT_VER 3's flags (16 the extension block, 64 the bitmap form) are refused");
+  ok(!parseRecord(Object.assign(rb2.slice(), { 4: rb2[4] | 64 })).ok, "values: PT_VER 3's bitmap flag (64) is refused (its 16 is DR since 1.4)");
+  { // 1.4: a record without DR (1.3 or older) held SUB HARMONICS in slot X9: read as 0; with DR it is ANALOG DRIFT
+    const xr = buildRecord({ engine: 0, name: "DRIFT", cat: 0, values: storeDefaults(0), ext: XB_DEFS.map((d, k) => k === 9 ? 80 : d - 64) });
+    const nodr = xr.slice(); nodr[4] &= ~PTF.DR;
+    ok((xr[4] & PTF.DR) && parseRecord(xr).xv[9] === 80 && parseRecord(nodr).ok && parseRecord(nodr).xv[9] === 0, "values: slot X9 is ANALOG DRIFT in a record with DR (1.4); a record without it reads X9 as 0");
+  }
   { const c = rb2.slice(); c[20 + 15] |= 128;
     ok(!parseRecord(c).ok, "values: wide id 127 in the bitmap is refused"); }
   // the arp / keys / sequencer block: g, u16 bitmap by ordinal, the values at range bits (padded), with SEQ a u16 step map and 7 bytes a step

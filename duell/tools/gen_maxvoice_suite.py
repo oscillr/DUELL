@@ -5,7 +5,7 @@ no VOICE CAP, no shedding, no LIGHT FX), the same suite on the 1.1 code and on t
 
   python3 tools/gen_maxvoice_suite.py [M1 "NAME1" M2 "NAME2" M3 "NAME3"]     writes tools/bench_suites/MAX-VOICES.txt
 
-The test sounds are made by bench words in the unit's working memory only (nothing saved, no slot used): the engine's dearest factory sound with
+The test sounds are made by bench words in the unit's working memory only (nothing saved, no slot used): the engine's dearest default sound with
 everything on and MOVING: MULTI filter 24 dB, TWIN filter LP in PARALLEL (BLEND BOTH), SUB, the CYCLE envelope, both LFOs running smooth
 (SIN, TRI) on pitch / filter / shape, ENV 2 on filter / pitch / shape, all 8 matrix slots from LFO 1, LFO 2, CYCLE and ENV 2 to PITCH, MULTI CUTOFF,
 TIMBRE, AMP, PAN, SATURATION, TWIN CUTOFF, TWIN RES; SAT, an INSERT, SPREAD, the three sends; MORPH rolled to an End B, measured at A and at B.
@@ -120,7 +120,37 @@ def ladder():
     Path(__file__).resolve().parents[1].joinpath("tools/bench_suites/B-LADDER.txt").write_text("\n".join(out))
 
 
+ALL_ENGINES = ["LOFI", "ANALOG", "WAVE", "PHYS", "TRIO", "NOISE", "PHASE", "FM6", "WHEEL", "VOICE"]
+SLOTS = {"PHYS": 3, "FM6": 12}                                                             # engine_t.poly; every other engine 16 slots (core.h NVOICE)
+
+
+def range_suite():
+    """MAX-VOICES-RANGE (owner, 2026-11-16, GitHub issue 1: the voice range per engine for SPEC): part 1 alone, MORPH A, keys added one at a time
+    every 0.25 s. LOW end: everything on and moving (as MAX-VOICES-PART) for the six engines it never measured (TRIO NOISE PHASE FM6 WHEEL VOICE).
+    HIGH end: every engine's dearest default sound as saved (no extras, default globals), keys up to the part's slots (16; FM6 12, PHYSICAL 3)."""
+    out = ["# " + range_suite.__doc__.strip().replace("\n", "\n# "), "suite MAX-VOICES-RANGE", ""]
+    for eng in ALL_ENGINES[4:]:
+        nk = min(12, SLOTS.get(eng, 16))
+        ev = [f"at {k * STEP:.2f}  note {note(k, 2)} vel 110 len {nk * STEP - k * STEP + 0.5:.2f} ch 1" for k in range(nk)]
+        t_end = nk * STEP + 0.5
+        out.append("\n".join([f"test MR_{eng}_FULL  {eng}, everything on and moving, MORPH A, part 1 ALONE, keys added one by one up to {nk}",
+                              "mode STEREO", f"sound 1 {eng} DEAR", f"sound 2 {eng} DEAR", *GLOBALS, *moving(1), *moving(2),
+                              "morph 1 FADER 0", "morph 2 FADER 0", "budget OPEN", "tune core1 on", *ev,
+                              f"at {t_end:.2f}  release", "tail 0.5", f"measure 0.0 {t_end:.2f}", "expect report", ""]))
+    for eng in ALL_ENGINES:
+        nk = SLOTS.get(eng, 16)
+        ev = [f"at {k * STEP:.2f}  note {note(k, 2)} vel 110 len {nk * STEP - k * STEP + 0.5:.2f} ch 1" for k in range(nk)]
+        t_end = nk * STEP + 0.5
+        out.append("\n".join([f"test MR_{eng}_PLAIN  {eng}, dearest default sound as saved, part 1 ALONE, keys added one by one up to {nk}",
+                              "mode STEREO", f"sound 1 {eng} DEAR", f"sound 2 {eng} DEAR", "budget OPEN", "tune core1 on", *ev,
+                              f"at {t_end:.2f}  release", "tail 0.5", f"measure 0.0 {t_end:.2f}", "expect report", ""]))
+    Path(__file__).resolve().parents[1].joinpath("tools/bench_suites/MAX-VOICES-RANGE.txt").write_text("\n".join(out))
+
+
 def main():
+    if sys.argv[1:] == ["range"]:
+        range_suite()
+        return
     ladder()
     one_part()
     out = [__doc__.replace('"""', "").strip().replace("\n", "\n# ").join(["# ", ""]), "suite MAX-VOICES", ""]

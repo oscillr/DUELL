@@ -93,8 +93,8 @@ static uint64_t scene(uint32_t id, blk_t blk)
             t->p[P_M3SRC] = MS_CYCLE; t->p[P_M3DST] = MD_CUT; t->p[P_M3AMT] = 30;
             t->p[P_M4SRC] = MS_CYCLE; t->p[P_M4DST] = MD_SUBLVL; t->p[P_M4AMT] = 20;
         }
-        XV(&trk[0], X_SUBLVL) = 90; XV(&trk[0], X_SUBWAVE) = 2; XV(&trk[0], X_SUBHARM) = 80; XV(&trk[0], X_SUBOCT) = 1;
-        XV(&trk[1], X_SUBLVL) = 70; XV(&trk[1], X_SUBWAVE) = 0; XV(&trk[1], X_SUBHARM) = 30; XV(&trk[1], X_SUBOCT) = 0;
+        XV(&trk[0], X_SUBLVL) = 90; XV(&trk[0], X_SUBWAVE) = 2; XV(&trk[0], X_SUBOCT) = 1;
+        XV(&trk[1], X_SUBLVL) = 70; XV(&trk[1], X_SUBWAVE) = 0; XV(&trk[1], X_SUBOCT) = 0;
         trk[1].p[P_E1] = 40; trk[1].p[P_E6] = 7;                                  /* WAVE: POS 40, STEPS 8 places, an LFO on POS across them */
         trk[1].p[P_LD_SHP] = 20; trk[1].p[P_LRATE] = 70;
         trk[1].p[P_VOICE] = id == 10u ? V_UNISON : id == 11u ? V_LEGATO : V_UNISON;

@@ -26,21 +26,36 @@ static uint32_t smk_split_k37(void)               /* (owner 2026-11-20) MENU > P
 static uint32_t smk_key_part(uint32_t k37) { return smk_kp ? smk_kp - 1u : k37 < smk_split_k37() ? 0u : 1u; }
 static uint32_t smk_keys_part(void) { return duell_mode == DM_LAYER ? 0u : smk_kp ? smk_kp - 1u : song.sel; }
 static uint8_t smk_ext_ch[FM1_NKEY];            /* the channel an outer key's note went to (its release goes there too) */
+static uint32_t smk_ext_mo;                     /* a bit per outer key: its note went to MIDI out, so its release does (2026-11-29, owner: the outer keys did not play an FM-1 over USB; seq.c kb_mo, key_tone) */
 
 static void smk_pads_block(void)
 {
+    static uint8_t rmax[2];                     /* ROLL A / B: the hardest press while held (the hit's velocity, then the pressure) */
     int32_t e;
-    uint32_t p, mx = 0, any = 0;
+    uint32_t p, r, mx = 0, any = 0;
     while ((e = smk_pad_take()) >= 0) {
         uint32_t pad = (uint32_t)e >> 8, vel = (uint32_t)e & 0xFFu;
-        if (pad < PF_N)
+        if (pad == PF_ROLLA || pad == PF_ROLLB) {   /* (owner 2026-11-24: the pressure sets the roll's step; the roll when let go, at the hardest press) */
+            r = pad - PF_ROLLA;
+            if (vel) {
+                perf_roll_down |= (uint8_t)(1u << r);
+                rmax[r] = (uint8_t)(vel > 127u ? 127u : vel);
+            } else if ((perf_roll_down >> r) & 1u) {
+                perf_roll_down &= (uint8_t)~(1u << r);
+                perf_roll_amt[r] = (uint8_t)((rmax[r] * 100u + 63u) / 127u);
+                perf_roll_n[r]++;
+            }
+        } else if (pad < PF_N) {
             perf_press(pad, vel != 0u);
+        }
     }
     for (p = 0; p < SMK_NPAD; p++)
         if (fm1_in.pad_st[p] & 0x80u) {
             any = 1;
             if (fm1_in.pad_press[p] > mx)
                 mx = fm1_in.pad_press[p];
+            if ((p == PF_ROLLA || p == PF_ROLLB) && fm1_in.pad_press[p] > rmax[p - PF_ROLLA])
+                rmax[p - PF_ROLLA] = (uint8_t)(fm1_in.pad_press[p] > 127u ? 127u : fm1_in.pad_press[p]);
         }
     if (any) {
         if (smk_depth_saved < 0)
@@ -82,10 +97,12 @@ static void smk_wheels_block(void)
             if (nb) {                               /* (only on a change: a MIDI bend in still works at rest) */
                 midi_channel(ch)->bend = (int16_t)b;
                 midi_expression_channel(ch);
+                midi_out_event(0x0Eu | (0xE0u | ch) << 8 | (uint32_t)(b + 8192) % 128u << 16 | (uint32_t)(b + 8192) / 128u << 24);   /* MIDI out too (2026-11-29, owner: bend, mod wheel, aftertouch internal and external) */
             }
             if (nm) {
                 midi_channel(ch)->wheel = (uint8_t)mw;
                 mod_midi(midi_track(ch), 0xB0u, 1u, (uint32_t)mw);
+                midi_out_event(0x0Bu | (0xB0u | ch) << 8 | 1u << 16 | (uint32_t)mw << 24);   /* (MIDI out too, CC 1) */
                 if (duell_mode == DM_LAYER)
                     mod_midi(&trk[1], 0xB0u, 1u, (uint32_t)mw);
             }
@@ -115,13 +132,24 @@ static void smk_extkeys_block(void)
             ch = midi_pch[pt];
             int32_t n = 53 + ((int32_t)k - (int32_t)SMK_KEY_F3) + 12 * song.octave + t->p[P_TRANS];   /* (seq.c kb_pitch: key 0 = F3 = 53) */
             n = clamp(n, 0, 127);
-            if (smk_ext_note[k])
+            if (smk_ext_note[k]) {
                 midi_note_event(smk_ext_ch[k], smk_ext_note[k] - 1u, 0);
+                if ((smk_ext_mo >> k) & 1u)
+                    midi_out_event(0x08u | (0x80u | smk_ext_ch[k]) << 8 | (uint32_t)(smk_ext_note[k] - 1u) << 16);
+            }
             smk_ext_note[k] = (uint8_t)(n + 1);
             smk_ext_ch[k] = (uint8_t)ch;
             midi_note_event(ch, (uint32_t)n, vel);
+            smk_ext_mo &= ~(1u << k);
+            if (!(arp_mode(t) && !atgt_bits(t))) {     /* MIDI out as the middle 27 keys (seq.c key_tone; ARP on: the arp's notes go out) */
+                midi_out_event(0x09u | (0x90u | ch) << 8 | (uint32_t)n << 16 | (vel > 127u ? 127u : vel) << 24);
+                smk_ext_mo |= 1u << k;
+            }
         } else if (smk_ext_note[k]) {
             midi_note_event(smk_ext_ch[k], smk_ext_note[k] - 1u, 0);
+            if ((smk_ext_mo >> k) & 1u)
+                midi_out_event(0x08u | (0x80u | smk_ext_ch[k]) << 8 | (uint32_t)(smk_ext_note[k] - 1u) << 16);
+            smk_ext_mo &= ~(1u << k);
             smk_ext_note[k] = 0;
         }
     }

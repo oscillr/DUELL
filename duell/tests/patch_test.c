@@ -500,7 +500,7 @@ int main(void)
         up_xb_in = 0; up_xb_nin = 0;
         ok = up_store_trk(t, 40u, "XB NONE", 0) == 0;
         p = pt_raw(40u);
-        ck("1d: every slot at its default, no edit: no extension block (the flag clear, the record as it was)", ok && p && !(p[4] & PTF_XB));
+        ck("1d: every slot at its default, no edit: no extension block (the flag clear, the record as it was)", ok && p && (p[4] & PTF_DR) && !(p[4] & 64u));   /* 1.4: flag 16 is PTF_DR now (PTF_XB retired with PT_VER 4) */
         rn = up_raw_get(40u, good);
         fixline("none", good, rn);
         XV(t, X_LINK) = 0;
@@ -513,7 +513,7 @@ int main(void)
         /* all 16 slots off default, edits: SAVE, a power cycle, up_rec and a LOAD */
         for (i = 0; i < NX; i++)
             XV(t, i) = (int16_t)(i * 9u % 120u) - 60;
-        XV(t, X_SUBHARM) = 127; XV(t, X_CYCURVE) = -64;
+        XV(t, X_DRIFT) = 127; XV(t, X_CYCURVE) = -64;
         ed[0] = (xb_edit_t){P_REL, 99}; ed[1] = (xb_edit_t){126, -64}; ed[2] = (xb_edit_t){XWID(X_SUBLVL), 127}; ed[3] = (xb_edit_t){0, 0};
         up_xb_in = ed; up_xb_nin = 4;
         ok = up_store_trk(t, 42u, "XB ALL", 0) == 0;
@@ -524,7 +524,7 @@ int main(void)
         t = &trk[0];
         r = *up_rec(42u);
         for (i = 0; i < NX; i++)
-            ok &= up_xval(&r, i) == (i == X_SUBHARM ? 127 : i == X_CYCURVE ? -64 : (int)(i * 9u % 120u) - 60);
+            ok &= up_xval(&r, i) == (i == X_DRIFT ? 127 : i == X_CYCURVE ? -64 : (int)(i * 9u % 120u) - 60);
         ok &= r.xb_n == 4u && r.xb[0].wid == P_REL && r.xb[0].val == 99 && r.xb[1].wid == 126 && r.xb[1].val == -64 && r.xb[2].wid == XWID(X_SUBLVL) &&
               r.xb[2].val == 127 && r.xb[3].wid == 0 && r.xb[3].val == 0 && pt_rd16(pt_raw(42u)) == was_n;
         ck("  all 16 slots off default and 4 edits: after SAVE and a power cycle up_rec has every slot and every edit (wide ids 0, 126, 128+)", ok);

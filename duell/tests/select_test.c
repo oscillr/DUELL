@@ -420,11 +420,11 @@ static void test_tempo(void)
     ui_power_on();
     for (i = 0; i < NPAGES; i++)
         ck = PAGES[i].fam == FAM_GLO && str_eq(PAGES[i].title, "TEMPO") ? i : ck;
-    expect("GLO's pages in order (0.2.25 layout round): MIXER (graph GR_GLO, scope SC_GMIX), TEMPO, CHORUS, DELAY 1/2, DELAY 2/2, REVERB, SHIMMER, STEREO MASTER (K1 BASS MONO, K2 WIDTH), COMPRESSOR (K1 RATIO, K2 THRESH, K3 ATTACK, K4 RELEASE), the last (1.3: MODULES, SIDECHAIN, MIDI, MIDI LEARN are MENU's); no TEST page (it is MENU > SYSTEM > TEST); TEMPO: KNOB 1 is G_CLOCK, KNOB 2 G_BPM, KNOB 3 TAP, KNOB 4 G_SWING",
+    expect("GLO's pages in order (0.2.25 layout round): MIXER (graph GR_GLO, scope SC_GMIX), TEMPO, CHORUS, DELAY 1/2, DELAY 2/2, REVERB, SHIMMER, STEREO MASTER (K1 BASS MONO, K2 WIDTH, K3 ANALOG WARMTH: 1.4), COMPRESSOR (K1 RATIO, K2 THRESH, K3 ATTACK, K4 RELEASE), the last (1.3: MODULES, SIDECHAIN, MIDI, MIDI LEARN are MENU's); no TEST page (it is MENU > SYSTEM > TEST); TEMPO: KNOB 1 is G_CLOCK, KNOB 2 G_BPM, KNOB 3 TAP, KNOB 4 G_SWING",
            str_eq(PAGES[glo1].title, "MIXER") && PAGES[glo1].graph == GR_GLO && PAGES[glo1].scope == SC_GMIX &&
            str_eq(PAGES[glo1 + 1u].title, "TEMPO") && str_eq(PAGES[glo1 + 2u].title, "CHORUS") && str_eq(PAGES[glo1 + 3u].title, "DELAY 1/2") &&
            str_eq(PAGES[glo1 + 4u].title, "DELAY 2/2") && str_eq(PAGES[glo1 + 5u].title, "REVERB") && str_eq(PAGES[glo1 + 6u].title, "SHIMMER") &&
-           str_eq(PAGES[glo1 + 7u].title, MASTER_PAGE_TITLE) && str_eq(MASTER_PAGE_TITLE, "STEREO MASTER") && PAGES[glo1 + 7u].scope == SC_GLOBAL && PAGES[glo1 + 7u].id[0] == G_BM && PAGES[glo1 + 7u].id[1] == G_WD && PAGES[glo1 + 7u].id[2] == 0xFFu &&
+           str_eq(PAGES[glo1 + 7u].title, MASTER_PAGE_TITLE) && str_eq(MASTER_PAGE_TITLE, "STEREO MASTER") && PAGES[glo1 + 7u].scope == SC_GLOBAL && PAGES[glo1 + 7u].id[0] == G_BM && PAGES[glo1 + 7u].id[1] == G_WD && PAGES[glo1 + 7u].id[2] == G_AW && PAGES[glo1 + 7u].id[3] == 0xFFu &&
            str_eq(PAGES[glo1 + 8u].title, "COMPRESSOR") && PAGES[glo1 + 8u].scope == SC_GLOBAL && PAGES[glo1 + 8u].id[0] == G_CR && PAGES[glo1 + 8u].id[1] == G_CT &&
            PAGES[glo1 + 9u].fam != FAM_GLO &&           /* (DUELL 1.3: MODULES, SIDECHAIN, MIDI, MIDI LEARN are MENU's: COMPRESSOR is GLO's last page) */
            ck == glo1 + 1u && PAGES[ck].id[0] == G_CLOCK && PAGES[ck].id[1] == G_BPM && PAGES[ck].id[TEMPO_TAP_SLOT] == 0xFFu && TEMPO_TAP_SLOT == 2u &&
@@ -1068,19 +1068,19 @@ static void sweep_rec_hold(void)
         trk[0].p[P_LEVEL] = l0, trk[1].p[P_LEVEL] = l1;
     }
     ui_power_on();
-    {   /* VOICE 2/2 (0.2.19): the glide, SPREAD (step-lockable) and the sound's TRIM last (a patch setting: no step lock); PAN (a mixer setting) and MUTE are on no VOICE page */
+    {   /* VOICE 2/3 (0.2.19): the glide, SPREAD (step-lockable) and the sound's TRIM last (a patch setting: no step lock); PAN (a mixer setting) and MUTE are on no VOICE page */
         uint32_t p, vp = 0, mute = 0, ok = 0;
         for (p = 0; p < NPAGES; p++) {
-            vp += str_eq(PAGES[p].title, "VOICE 2/2");
+            vp += str_eq(PAGES[p].title, "VOICE 2/3");
             mute += PAGES[p].fam == FAM_EDIT && (PAGES[p].id[0] == P_MUTE || PAGES[p].id[1] == P_MUTE || PAGES[p].id[2] == P_MUTE || PAGES[p].id[3] == P_MUTE);
-            if (str_eq(PAGES[p].title, "VOICE 2/2")) {
-                go_title("VOICE 2/2");
+            if (str_eq(PAGES[p].title, "VOICE 2/3")) {
+                go_title("VOICE 2/3");
                 ok = PAGES[p].id[3] == P_TRIM && mod_lock_ok(TSEL, P_TRIM);   /* (the matrix offers PATCH LEVEL: step-lockable. DUELL 1.0 B.8: the page-remembering hold-a-step gesture, lock_page_ok / ui.plk_src, is gone; lock_id is HOME's knobs now) */
             }
         }
         for (p = 0; p < NPAGES; p++)
             mute += PAGES[p].fam == FAM_EDIT && (PAGES[p].id[0] == P_PAN || PAGES[p].id[1] == P_PAN || PAGES[p].id[2] == P_PAN || PAGES[p].id[3] == P_PAN);
-        expect("VOICE: two pages, TRIM on VOICE 2/2 K4 (step-lockable: the matrix offers PATCH LEVEL), SPRD not step-lockable (no matrix destination), PAN and MUTE on no EDIT page", vp == 1u && mute == 0u && ok);
+        expect("VOICE: two pages, TRIM on VOICE 2/3 K4 (step-lockable: the matrix offers PATCH LEVEL), SPRD not step-lockable (no matrix destination), PAN and MUTE on no EDIT page", vp == 1u && mute == 0u && ok);
     }
 }
 
@@ -1468,7 +1468,7 @@ static const page_t *pg_titled(const char *t)
 }
 static void test_page_order(void)
 {
-    const page_t *a1 = pg_titled("ARP 1/3"), *a2 = pg_titled("ARP 2/3"), *a3 = pg_titled("ARP 3/3"), *v1 = pg_titled("VOICE 1/2"), *v2 = pg_titled("VOICE 2/2");
+    const page_t *a1 = pg_titled("ARP 1/3"), *a2 = pg_titled("ARP 2/3"), *a3 = pg_titled("ARP 3/3"), *v1 = pg_titled("VOICE 1/3"), *v2 = pg_titled("VOICE 2/3");
     const page_t *d2 = pg_titled("DUCK 2/2"), *mf = pg_titled("MULTI FILTER 1/2"), *mf2 = pg_titled("MULTI FILTER 2/2");
     uint32_t k, ok = 1;
     expect("ARP: 1/3 MODE HOLD ORD OCT, 2/3 RATE GATE SWG PROB, 3/3 TRGT",
@@ -1477,7 +1477,7 @@ static void test_page_order(void)
     expect("VOICE: 1/2 MODE PRIORITY DETUNE TRANSPOSE (T0227: no ALLOCATION; DUELL 1.1: TRANSPOSE is the patch's), 2/2 GLIDE MODE, GLIDE, SPREAD, PATCH LEVEL",
            v1->id[0] == P_VOICE && v1->id[1] == P_PRIO && v1->id[2] == P_DETUNE && v1->id[3] == P_TRANS &&
            v2->id[0] == P_GLMODE && v2->id[1] == P_GLIDE && v2->id[2] == P_SPRD && v2->id[3] == P_TRIM);
-    expect("CHORD: CHRD VOIC STRUM, K4 none (DUELL 1.1: TRANSPOSE moved to VOICE 1/2, the KEY OFFSET is gone; item 144: K3 STRUM, ext slot X27)", pg_titled("CHORD")->id[0] == P_CHRD && pg_titled("CHORD")->id[1] == P_VOIC &&
+    expect("CHORD: CHRD VOIC STRUM, K4 none (DUELL 1.1: TRANSPOSE moved to VOICE 1/3, the KEY OFFSET is gone; item 144: K3 STRUM, ext slot X27)", pg_titled("CHORD")->id[0] == P_CHRD && pg_titled("CHORD")->id[1] == P_VOIC &&
            pg_titled("CHORD")->id[2] == XW_BASE + X_STRUM && pg_titled("CHORD")->id[3] == 0xFFu);
     expect("DUCK 2/2: CURVE ATK RLS", d2->id[0] == P_DKCRV && d2->id[1] == P_DKATK && d2->id[2] == P_DKRLS);
     expect("MULTI FILTER 1/2: CUT RES MODE SLOPE", mf->id[0] == P_FREEA && mf->id[1] == P_FREEB && mf->id[2] == P_FREEC && mf->id[3] == P_FREED);
@@ -1553,9 +1553,9 @@ static void test_move_left(void)
     int32_t g, mx;
     ui_power_on();
     init_engine_of(TSEL, 0u);                            /* (ANALOG) */
-    TSEL->p[P_VOICE] = V_MONO;                           /* VOICE 2/2: GLIDE MODE, GLIDE, SPREAD (hidden: one voice), PATCH LEVEL */
-    go_title("VOICE 2/2"); frames(48);
-    expect("move left: VOICE 2/2 in MONO: GLIDE MODE, GLIDE, PATCH LEVEL on K1..K3, K4 empty", card_is(0, "GLIDE MODE|") && card_is(1, "GLIDE|") &&
+    TSEL->p[P_VOICE] = V_MONO;                           /* VOICE 2/3: GLIDE MODE, GLIDE, SPREAD (hidden: one voice), PATCH LEVEL */
+    go_title("VOICE 2/3"); frames(48);
+    expect("move left: VOICE 2/3 in MONO: GLIDE MODE, GLIDE, PATCH LEVEL on K1..K3, K4 empty", card_is(0, "GLIDE MODE|") && card_is(1, "GLIDE|") &&
            card_is(2, "PATCH\nLEVEL|") && str_eq(ui.col[3], "\x7f"));
     sp = TSEL->p[P_SPRD]; tr = TSEL->p[P_TRIM];
     turn(EN_K3, -3);

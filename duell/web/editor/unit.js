@@ -52,7 +52,7 @@ export class Unit {
       this.parts.push({ eng: d.eng, preset: d.preset, p: d.p, x: await this.readX(k), name: null });
     }
     this.g = parseDump(await this.req(CMD.DUMP), L.P_COUNT, L.G_COUNT).g;
-    await this.readBypass();
+    await this.readBypass(); await this.readMorph();
     this.emit("reload", { part: -1 });
   }
   async readPart(k) {
@@ -98,6 +98,37 @@ export class Unit {
   async readGlobals() { this.g = parseDump(await this.req(CMD.DUMP), L.P_COUNT, L.G_COUNT).g; this.emit("globals", {}); }
   disconnect() { clearInterval(this.pollTimer); this.link.close(); }
 
+  // the MORPH faders (INFO 5C 01, cmds 90 / 91; DUELL 1.5, as L/RRY's 2026-11-24): each part's own fader on the unit, 0 = End A (the patch), 127 = End B. Edits go where the unit puts
+  // them: B at 127, A anywhere else. A move acts on the parts the unit's fader would (MORPH TARGET BOTH moves both). faders: null on a unit without them. A drag sends only the latest position
+  get hasMorph() { return !!this.info?.morphFader; }
+  async readMorph() {
+    if (!this.hasMorph) { this.faders = null; return; }
+    const f = [0, 0];
+    for (let k = 0; k < 2; k++) f[k] = (await this.req(CMD.MORPH, [k]))[1] ?? 0;
+    this.faders = f; this.emit("morph", {});
+  }
+  async writeMorph(part, f) {
+    this.guard();
+    if (!this.hasMorph) throw new UnitError("This unit's firmware cannot move the MORPH fader from the editor yet.");
+    this.faders ??= [0, 0]; this.faderWant ??= [null, null]; this.faderBusy ??= [null, null];
+    this.faders[part] = this.faderWant[part] = Math.max(0, Math.min(127, Math.round(f))); this.emit("morph", {});
+    if (this.faderBusy[part]) return this.faderBusy[part];
+    this.faderBusy[part] = (async () => {
+      try { let sent; do { sent = this.faderWant[part]; const a = await this.req(CMD.MORPH, [part, sent]); if (this.faderWant[part] === sent) this.faders[part] = a[1]; } while (this.faderWant[part] !== sent); }
+      finally { this.faderBusy[part] = null; this.emit("morph", {}); }
+    })();
+    return this.faderBusy[part];
+  }
+  // ROLL and UNDO (INFO 5C bit 1, cmd 92; DUELL 1.5): as the unit's MORPH page KNOB 2 / 3. op 0 ROLL A, 1 ROLL B, 2 UNDO A, 3 UNDO B; -> done (an UNDO with nothing to undo: false).
+  // The new End values are read back at once (the part's values as shown at its fader)
+  get hasRoll() { return !!this.info?.morphRoll; }
+  async morphRoll(part, op) {
+    this.guard();
+    if (!this.hasRoll) throw new UnitError("This unit's firmware cannot ROLL from the editor yet.");
+    const a = await this.req(CMD.MORPH_ROLL, [part, op]);
+    await this.readBoth(true);
+    return !!a[2];
+  }
   // ---- following the unit
   push(cmd, a) {
     if (cmd === CMD.CHANGED) {                       // scope, id, v14 (the selected track, a global, or scope 2: an extension slot of the selected track)
@@ -107,6 +138,8 @@ export class Unit {
       else if (this.parts[this.selected]) this.set(this.selected, a[1], v, false);
     } else if (cmd === CMD.TRACK_CHANGED) {          // track, id, v14 [, scope 2: an extension slot] (item 159, WATCH bit 2)
       if (a[0] < 2) { if (a[4] === 2) this.setX(a[0], a[1], rv14(a, 2), false); else this.set(a[0], a[1], rv14(a, 2), false); }
+    } else if (cmd === CMD.MORPH_CHANGED) {          // part, fader: it moved on the unit (the knob, MIDI, a load, or BOTH with the other part); a drag of the editor's own wins while it is sending
+      if (this.faders && a[0] < 2 && !this.faderBusy?.[a[0]]) { this.faders[a[0]] = a[1]; this.emit("morph", {}); }
     } else if (cmd === CMD.STEP_CHANGED) {            // index, track
       this.emit("step", { index: a[0], part: a[1] ?? this.selected });
     } else if (cmd === CMD.RELOAD) {                 // engine, preset, track
@@ -132,7 +165,7 @@ export class Unit {
           if (changed) this.emit("reload", { part: k });
         }
         this.g = parseDump(await this.req(CMD.DUMP), L.P_COUNT, L.G_COUNT).g; this.emit("globals", {});
-        await this.readBypass(); this.emit("bypass", { part: -1 });
+        await this.readBypass(); this.emit("bypass", { part: -1 }); await this.readMorph();
       } while (this.readAgain);
     })();
     try { await this.reading; } finally { this.reading = null; }

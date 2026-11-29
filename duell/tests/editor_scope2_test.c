@@ -144,7 +144,7 @@ static int scope2(void)
     sync_pass();
     ok = wire_frames(ED_CHANGED, &x) == 1u && x[0] == 2 && x[1] == X_CYFALL && ed_rv(x + 2) == 90 && !sync_pass();
     bad += check("CHANGED push: a device-side change of an extension slot goes out as scope 2, once", ok);
-    XV(TSEL, X_SUBLVL) = 10; XV(TSEL, X_SUBHARM) = 20;
+    XV(TSEL, X_SUBLVL) = 10; XV(TSEL, X_DRIFT) = 20;
     ok = sync_frames(0) == 2u;
     bad += check("CHANGED push: two slots, two frames", ok);
     wr(2, X_CYRISE, 44, &v);

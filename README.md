@@ -3,7 +3,7 @@
 **MultiMorphing Bitimbral Synthesizer**  
 **by OSCILL/R**
 
-**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.3.7**.
+**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.5**.
 
 **Try it in your browser, no FM-1 needed:** <https://oscillr.github.io/DUELL/emu/>
 
@@ -18,11 +18,11 @@
 3. While the new firmware is written, the unit shows the **update screen**: the DUELL word over moving wave lines, WRITING, a percent number, a bar of 20 segments and DO NOT SWITCH OFF. Do not unplug until it is done. If the screen stays dark the write may still be running: wait for the installer to say Done.
 4. Details, the checklist and the way back to the official firmware: [docs/INSTALL.md](docs/INSTALL.md). If something goes wrong: [docs/RECOVERY.md](docs/RECOVERY.md).
 
-The FM-1 package is `duell-1.3.7.fwsc` (compare its SHA-256 with `SHA256SUMS` on the release page).
+The FM-1 package is `duell-1.5.fwsc` (compare its SHA-256 with `SHA256SUMS` on the release page).
 
 ## DUELL on the SMK-37
 
-The same DUELL runs on the M-VAVE SMK-37 Pro, SMK-37 Elite and MKE-P37, one package for each model (`duell-1.3.7-smk37-pro.fwsc`, `duell-1.3.7-smk37-elite.fwsc`, `duell-1.3.7-smk37-mke.fwsc`). The installer page above picks the right one for the keyboard you connect. SMK-37 Cheat Sheet: <https://oscillr.github.io/DUELL/cheatsheet/smk37/>
+The same DUELL runs on the M-VAVE SMK-37 Pro, SMK-37 Elite and MKE-P37, one package for each model (`duell-1.5-smk37-pro.fwsc`, `duell-1.5-smk37-elite.fwsc`, `duell-1.5-smk37-mke.fwsc`). The installer page above picks the right one for the keyboard you connect. SMK-37 Cheat Sheet: <https://oscillr.github.io/DUELL/cheatsheet/smk37/>
 
 - **Both parts on one screen.** KNOB 1 to 4 set part 1, KNOB 5 to 8 set part 2, on every page.
 - **Faders:** FADER 1 and 2 set each part's LEVEL, FADER 3 and 4 each part's MORPH.
@@ -60,6 +60,7 @@ ANALOG (with PULSE WIDTH for its PWM wave), PHASE, LOFI, VOICE, TRIO (its second
 - **MULTI FILTER**: the multimode filter (CUT, RES, MODE, SLOPE, key tracking, envelope and LFO depth).
 - **TWIN FILTER**: a second filter with the types OFF, LP, BP, HP, NOTCH, LADDER and COMB, its own cutoff (or an offset in whole semitones from the MULTI FILTER with LINK), resonance, DRIVE, SERIES or PARALLEL routing and a BLEND that reads MULTI, BOTH or TWIN.
 - A **SUB OSC** layer (sine, triangle, square or pulse, an octave or two down), **WAVE STEPS**, and a **CYCLE** envelope that can run as a modulation source.
+- **ANALOG DRIFT** (VOICE 3/3): each voice gets its own small differences in tuning, filter and envelope, and its pitch wanders slowly, like the voices of an analog polysynth.
 
 ### Patches, multis and patterns
 - **128 patches**, sorted by category (24 BASS, 19 LEAD, 21 PAD, 14 PLUCK, 16 KEYS, 7 PERC, 16 FX, 11 OTHER). The bank is levelled with each patch's TRIM. New in 1.0: **#25 DRIVEN SAW**, a driven lead that uses both filters in series. The list of numbers is [docs/PATCH_NUMBERS.md](docs/PATCH_NUMBERS.md).
@@ -71,7 +72,7 @@ ANALOG (with PULSE WIDTH for its PWM wave), PHASE, LOFI, VOICE, TRIO (its second
 A part has two levels, as on a hardware synth. The sound has a **TRIM** (its own loudness, saved with the patch) and the mixer has a **LEVEL** (your volume for the part: loading a sound does not change it, a multi remembers it). The MASTER's top is 0 dB.
 
 ### Effects
-Per part: distortion, INSERT (including TAPE, VINYL, FOLD, HARD, CRUSH), EQ, a ducker with sidechain from MIDI. Shared: chorus (stereo), a delay with four modes (DIGI, PING, RAND, OCT+), six reverbs (ROOM, SPRING, HALL, SHIMMER, RESONATOR, PLATE) with a low cut, BASS MONO, a master compressor and a stereo WIDTH on the GLO pages.
+Per part: distortion, INSERT (including TAPE, VINYL, FOLD, HARD, CRUSH), EQ, a ducker with sidechain from MIDI. Shared: a BBD chorus (stereo, its HISS on or off), a delay with four modes (DIGI, PING, RAND, OCT+), six reverbs (ROOM, SPRING, HALL, SHIMMER, RESONATOR, PLATE) with a low cut, BASS MONO, ANALOG WARMTH (a warm analog colour on the whole sound), a master compressor and a stereo WIDTH on the GLO pages.
 
 ### Keys
 Key velocity and aftertouch (KEY SENSE): SETTINGS > PLAYING has **AFTERTOUCH** (on by default) and **KEY VELOCITY** (on by default; a very hard press can come out quiet, and you can switch it off; the method is Velo's, see [NOTICE.md](NOTICE.md)). VELOCITY > FILTER ENV sets how much harder notes open the filter envelope.
@@ -80,7 +81,7 @@ Key velocity and aftertouch (KEY SENSE): SETTINGS > PLAYING has **AFTERTOUCH** (
 Both parts play from one shared pool of voices, spread over the chip's two cores: every voice goes to the core with more room. It starts at every power-on and needs nothing from you. If the second core does not answer, misreads or stalls, DUELL plays on **one core** for the rest of that session without a break in the music; after a crash or hang that involved the second core, the next start uses one core too and the one after tries two again. Each part's AVAILABLE VOICES in the header shows how many more notes that part can play right now, and that number is what really plays. There is no switch in SETTINGS or on-screen notice for the second core yet.
 
 ### MIDI
-A MIDI channel for each part. Clock in (AUTO, INT, USB or TRS), program change, bank select, pitch bend, mod wheel, sustain pedal and the CC map below. MIDI notes follow the part's TRANSPOSE, as the keys do. MIDI PRESET sets DUELL up for KEYS OR OTHER MIDI, Novation Circuit Tracks or Akai MPC / Force (the first start asks). MIDI LEARN (SETTINGS > MIDI) teaches a CC to any other parameter. Not tested with a wide range of devices.
+A MIDI channel for each part. Clock in (AUTO, INT, USB or TRS) and clock out over USB with Start and Stop, program change, bank select, pitch bend, mod wheel, sustain pedal and the CC map below. MIDI notes follow the part's TRANSPOSE, as the keys do. MIDI PRESET sets DUELL up for KEYS OR OTHER MIDI, Novation Circuit Tracks or Akai MPC / Force (the first start asks). MIDI LEARN (SETTINGS > MIDI) teaches a CC to any other parameter. The keys send their notes with velocity, the SMK-37's pitch bend and mod wheel and the FM-1's aftertouch over MIDI too. **USB HOST** (SETTINGS > MIDI): plug a USB MIDI keyboard or controller into DUELL through a powered USB hub and play it with no computer; while it is on, the computer has no USB connection to the unit. Not tested with a wide range of devices.
 
 ### USB, the editor and the backup
 The unit shows up as **DUELL** (USB-MIDI; USB audio input as set in SETTINGS). The web editor, <https://oscillr.github.io/DUELL/editor/> (Chrome or Edge, unit connected), edits both parts live: all parameters, the ENGINE selector, the patch library for the 128 slots (export, import, drag between slots, DX7 `.syx` import), the MULTIS, a piano roll for the patterns, wavetable files and a Backup page that saves and restores everything (patches, multis, patterns, wavetables, settings). The editor has **no MIDI MAP tab yet**; assignments are made on the unit with MIDI LEARN. The editor's SETTINGS follow the unit's sections. Try the editor without a unit with `?mock=1` on its address.
@@ -104,7 +105,7 @@ One map for the whole unit. A CC on a part's channel moves that part; "both part
 | 14 | SUB LEVEL | Undefined | the part of the channel |
 | 15 | SUB OCTAVE | Undefined | the part of the channel |
 | 16 | SUB WAVE | General Purpose Controller 1 | the part of the channel |
-| 17 | SUB HARMONICS (the HARM card is switched off for now: no effect) | General Purpose Controller 2 | the part of the channel |
+| 17 | ANALOG DRIFT | General Purpose Controller 2 | the part of the channel |
 | 18 | MULTI FILTER ENV AMT | General Purpose Controller 3 | the part of the channel |
 | 19 | MULTI FILTER KEY TRK | General Purpose Controller 4 | the part of the channel |
 | 20 | MULTI FILTER MODE | Undefined | the part of the channel |
@@ -183,8 +184,8 @@ One map for the whole unit. A CC on a part's channel moves that part; "both part
 
 **Learn-only parameters** have no CC of their own: the matrix choices and amounts, EQ, ARP and SEQ set-up, DUCK, the LFOs beyond the vibrato rows, the voice set-up, the master settings, UNDO, the four MORPH switches (TARGET, SMART, ARP, PITCH) and the settings that belong to both parts (BALANCE, XFADE, SPLIT, MODE). Teach a CC to one with SETTINGS > MIDI > MIDI LEARN on the unit.
 
-## What is not in 1.3.7
-The editor's MIDI MAP tab, switching multis with preset changes, the SUB HARMONICS card (switched off). The full list is in [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md).
+## What is not in 1.5
+The editor's MIDI MAP tab, switching multis with preset changes. The full list is in [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md).
 
 ## Build and test
 

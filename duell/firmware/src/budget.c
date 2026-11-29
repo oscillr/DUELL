@@ -117,6 +117,7 @@ static const uint16_t BD_SHM[2] = {390, 758};                                   
 #define BD_COMP 46u             /* bench master/COMP, WIDTH, BASSMONO (none runs in DUEL) */
 #define BD_WIDTH 48u
 #define BD_BMONO 55u
+#define BD_WARM 15u                     /* DUELL 1.4 ANALOG WARMTH (fx.c warm_stage): measured on the unit 2026-11-29 (COST-WARM-DRIFT, bench B1129A, 3 runs each): +0.47 % of a half both cores at 17 % and at 100 % = 15.4 (was the estimate 60) */
 
 /* ----------------------------------------------------------------- the parts --- */
 typedef struct {                /* one part's items, host instructions a sample (the ablations of budget_reason zero one) */
@@ -293,6 +294,7 @@ static void bd_global(uint32_t *idle, uint32_t *fx)     /* host instructions a s
         t += (cmp_cfg & 0xF00u) && !(byp_sh & BYS_CMP) ? (int32_t)BD_COMP : 0;   /* (item 116: the master and compressor BYPASS measured as skipping all three, -146) */
         t += wd_sel != 100u && !(byp_sh & BYS_MST) ? (int32_t)BD_WIDTH : 0;
         t += bm_sel && !(byp_sh & BYS_MST) ? (int32_t)BD_BMONO : 0;
+        t += aw_sel && !(byp_sh & BYS_MST) ? (int32_t)BD_WARM : 0;
     }
 #if DUELL_VELO
     t += sense_running() ? 57 : 0;                      /* KEY SENSE (after Velo's method; est.: the key scan is not on the CPU bar): a fixed core-0 load of 2 % after the margin, 57 host instructions a sample, not measured */

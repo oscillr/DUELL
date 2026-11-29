@@ -22,8 +22,27 @@
  * FELUCCA_UAC_48K=1 (the default with FELUCCA_UAC) offers 48 kHz too: the host picks the rate with
  * SET_CUR (UAC1 sampling frequency control, two discrete rates in the one alt setting). The engines stay
  * at 44.1 kHz; at 48 kHz uac_tap resamples (polyphase FIR 160 / 147, uac_fir.h) into the ring. 44.1 kHz,
- * the rate until a host asks for another, sends the samples as before, bit for bit. */
+ * the rate until a host asks for another, sends the samples as before, bit for bit.
+ * FELUCCA_USB_HOST=1 (DUELL 1.4, owner 2026-11-23: USB HOST; the app sets it, the update loader never has it): the port can be the
+ * host of a class-compliant USB-MIDI keyboard or controller (direct or behind one powered hub) instead of the computer's device.
+ * The host code is felucca-bsp's, an MPL-2.0 copy (usb_host.c with one marked change, usb_host_desc.h, hal/fm1_usb_host.h; LICENSING.md);
+ * the hooks are here (usb_poll, usb_retry, usb_detach) and in the app (main.c usb_host_task, seq.c midi_usb_lost, MENU > MIDI >
+ * USB HOST). Its MIDI in goes to the same ring as USB MIDI (source 1); MIDI out to the device is not wired yet (midi_out_event
+ * sends only to a computer). Every power-on starts as the computer's device. */
 #include "../hal/fm1_usb.h"   /* registers; relative, so the loader and the host tests find it too */
+#ifndef FELUCCA_USB_HOST
+#define FELUCCA_USB_HOST 0
+#endif
+#ifdef FELUCCA_LOADER                                   /* (the update loader is always the computer's device: the rescue path) */
+#undef FELUCCA_USB_HOST
+#define FELUCCA_USB_HOST 0
+#endif
+#ifndef FELUCCA_USB_HOST_NAME
+#define FELUCCA_USB_HOST_NAME FELUCCA_USB_HOST          /* (the device's product string: the notice says it) */
+#endif
+#if FELUCCA_USB_HOST
+#include "../hal/fm1_usb_host.h"
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 0
 #endif
@@ -180,6 +199,11 @@ static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
+#if FELUCCA_USB_HOST
+static volatile uint8_t midi_usb_lost;                  /* the host's device went away or was switched off: seq.c releases the notes it held */
+static volatile uint32_t midi_links;                    /* (usb_host.c counts its connections; nothing reads it here) */
+static uint32_t usb_retry_ms;                           /* (usb_host.c: switching host mode off makes usb_retry attach at once) */
+#endif
 
 static int midi_enqueue(uint32_t pkt, uint32_t source)
 {
@@ -875,6 +899,24 @@ static void ep1_rx(void)                                /* leaves the packet (NA
     sie_wr(S_RXCSR2, csr >> 8);
 }
 
+#if FELUCCA_USB_HOST
+/* felucca-bsp clears its SysEx frame queue with sx_taken = sx_made; DUELL's usb.c holds one frame (sx_ready): the same thing */
+#define sx_taken sx_ready
+#define sx_made 0
+#ifndef SMK_POOL
+#define SMK_POOL                                        /* (core.h's; a build of usb.c without it: ordinary RAM) */
+#endif
+#include "usb_host.c"
+#undef sx_taken
+#undef sx_made
+#else                                                   /* (the app's calls, when the build has no host: it is never on) */
+static void usb_host_switch(uint32_t on) { (void)on; }
+static uint32_t usb_host_active(void) { return 0; }
+static uint32_t usb_host_message(void) { return 0; }
+static void usb_host_task(uint32_t now) { (void)now; }
+static const char *usb_host_name(void) { return ""; }
+#endif
+
 #if FELUCCA_OTA
 /* ---- SysEx frames for the main loop (ota.c / editor.c hooks; felucca.c and the
  * update loader supply ota_now_ms / ota_idle) ---- */
@@ -1238,6 +1280,13 @@ static void uac_service(void)
 static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 {
     uint32_t iu, it, ir;
+#if FELUCCA_USB_HOST
+    if (uh.on) {                                        /* the host: the SIE is the main loop's until a device runs (usb_host.c) */
+        if (uh.run)
+            uh_poll();
+        return;
+    }
+#endif
     if (!usb.up)
         return;
     if (fm1_usb_sof_take()) {                           /* SOF pending: NOT a reliable "host is there" */
@@ -1350,10 +1399,16 @@ static void usb_start(void)                             /* boot, or main-loop re
  * later still enumerates. */
 static void usb_retry(uint32_t now_ms)
 {
-    static uint32_t t;
-    if (usb.up || usb.detached || now_ms - t < 1000u)
+#if FELUCCA_USB_HOST
+    uint32_t *t = &usb_retry_ms;                        /* (usb_host.c sets it back when host mode ends) */
+    if (uh.on)
         return;
-    t = now_ms;
+#else
+    static uint32_t t_ms, *t = &t_ms;
+#endif
+    if (usb.up || usb.detached || now_ms - *t < 1000u)
+        return;
+    *t = now_ms;
     usb.retries++;
     usb_start();
 }
@@ -1362,6 +1417,13 @@ static void usb_detach(void)
 {
     usb.detached = 1;
     usb.up = 0;
+#if FELUCCA_USB_HOST
+    RING_PUBLISH();
+    if (uh.on)
+        uh_session_end();
+    uh.want = uh.on = 0;
+    RING_PUBLISH();
+#endif
     fm1_usb_off();
 }
 

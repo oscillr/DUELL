@@ -42,6 +42,9 @@ enum { MI_MODE, MI_XFADE, MI_SPLIT, MI_MODERECALL,    /* PLAYING: MODE (was HOME
        MI_PERFLEAVE,                                   /* LEAVING PERFORM */
        MI_ARP, MI_SEQ, MI_SENDS, MI_PFX,               /* MODULES (core.h MODS_*; ui.c mods_*) */
        MI_P1CH, MI_P2CH, MI_MIDIIN,                    /* MIDI: the parts' channels (ui_input.c midi_ch_*), MIDI IN (the project's G_ROUTE), */
+#if FELUCCA_USB_HOST
+       MI_USBHOST,                                     /* (DUELL 1.4: USB HOST OFF / ON, the port the host of a USB-MIDI keyboard (usb.c); never saved: every power-on is OFF; no editor id) */
+#endif
        MI_MIDIPRE,                                     /* the MIDI PRESET (STANDARD, CIRCUIT TRACKS, MPC/FORCE: midi_control.c), */
        MI_MLEARN, MI_SCHAIN,                           /* MIDI LEARN (opens its screen, ui.menu 4) and SIDECHAIN (opens its four values, MTAB_SCHAIN; last: it hides with PART FX OFF) */
        MI_COLOR, MI_LEDS, MI_SCLLED, MI_ANIM, MI_SCROFF, MI_NOTESLEFT, MI_CPU,   /* SYSTEM, page 1: the look (was DISPLAY), */
@@ -89,7 +92,11 @@ static const char *const MI_NAME[MI_COUNT] = {"MODE", "XFADE", "SPLIT", "MULTI L
                                               "QUICK K1", "QUICK K2", "QUICK K3", "QUICK K4",   /* (DUELL 1.3: the editor's keys; the unit and the editor say them in full: MI_LABEL, labels.js MENU_LONG) */
                                               "PERF LEAVE",
                                               "ARP", "SEQ", "SENDS", "PART FX",
-                                              "PART 1 CHANNEL", "PART 2 CHANNEL", "MIDI IN", "MIDI PRESET", "MIDI LEARN", "SIDECHAIN",
+                                              "PART 1 CHANNEL", "PART 2 CHANNEL", "MIDI IN",
+#if FELUCCA_USB_HOST
+                                              "USB HOST",
+#endif
+                                              "MIDI PRESET", "MIDI LEARN", "SIDECHAIN",
                                               "COLOR", "LEDS", "SCALE LEDS", "ANIMATION", "SCREEN OFF", "NOTES LEFT", "CPU METER",
                                               "KNOB ACCEL", "BUTTON HOLD",
                                               "HOME OPENS", "RESTORE LAST", "BUTTON MAP",
@@ -165,7 +172,11 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_PERFORM, MTAB_PERFORM, MTAB_PERFORM, MTAB_PERFORM,                               /* QUICK MACRO KNOB 1 .. 4 */
     MTAB_PERFORM,                                                                         /* LEAVING PERFORM */
     MTAB_MODULES, MTAB_MODULES, MTAB_MODULES, MTAB_MODULES,                               /* ARP SEQ SENDS PART FX */
-    MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                     /* PART 1 CHANNEL PART 2 CHANNEL MIDI IN MIDI PRESET MIDI LEARN SIDECHAIN */
+    MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                                                      /* PART 1 CHANNEL PART 2 CHANNEL MIDI IN */
+#if FELUCCA_USB_HOST
+    MTAB_MIDI,                                                                            /* USB HOST */
+#endif
+    MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                                                      /* MIDI PRESET MIDI LEARN SIDECHAIN */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM, 0xFFu,   /* COLOR LEDS SCALE LEDS ANIMATION SCREEN OFF NOTES LEFT (CPU METER: no row, its bit and editor id 26 reserved) */
     MTAB_SYSTEM, MTAB_SYSTEM,                                                             /* KNOB ACCEL BUTTON HOLD */
     MTAB_SYSTEM, MTAB_SYSTEM, 0xFFu,                                                      /* HOME OPENS, RESTORE LAST, BUTTON MAP (no row since 1.3: OCT- and OCT+ held at power-on still open it, main.c) */
@@ -432,6 +443,9 @@ static uint32_t menu_get(uint32_t row)
     case MI_HOMEPG: return SMK_SCREEN ? (home_pg() == HP_PERF) : home_pg();   /* (SMK-37: 0 MORPH, 1 PERFORM) */
     case MI_P1CH: case MI_P2CH: return midi_ch_get(row - MI_P1CH);
     case MI_MIDIIN: return song.g[G_ROUTE] == 1;       /* (0 PART CHANNEL, 1 ANY CHANNEL: the project's G_ROUTE, as stored before) */
+#if FELUCCA_USB_HOST
+    case MI_USBHOST: return usb_host_active();         /* (the port's mode: usb.c's main-loop task switches it) */
+#endif
     case MI_ARP: case MI_SEQ: return mods_run_get(row - MI_ARP);
     case MI_SENDS: case MI_PFX: return !((mods_get() >> (row - MI_ARP)) & 1u);   /* (1 ON: the MODULES bit clear) */
     case MI_SC1CH: case MI_SC1NT: case MI_SC2CH: case MI_SC2NT: return sc_get(row - MI_SC1CH);
@@ -489,6 +503,9 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_ANIM: return ANIM_N[v % 3u];
     case MI_HOMEPG: return HOMEPG_N[SMK_SCREEN ? (v & 1u ? HP_PERF : HP_MORPH) : v % HP_COUNT];
     case MI_MIDIIN: return v & 1u ? "ANY CHANNEL" : "PART CHANNEL";
+#if FELUCCA_USB_HOST
+    case MI_USBHOST: return v & 1u ? "ON" : "OFF";
+#endif
     case MI_ARP: case MI_SEQ: return v == 0u ? "OFF" : v == 1u ? "ON" : "KEEPS RUNNING";   /* (the words GLO > MODULES showed) */
     case MI_SENDS: case MI_PFX: return v & 1u ? "ON" : "OFF";
     case MI_P1CH: case MI_P2CH: case MI_SC1CH: case MI_SC2CH: case MI_SC1NT: case MI_SC2NT: {   /* a channel 1..16; a note as the DUCK's (F_DKNOTE: ANY, C-1 ..) */
@@ -579,6 +596,9 @@ static void menu_put(uint32_t row, uint32_t v)
         ui_home_pg = (uint8_t)(v == HP_PERF ? HP_PERF_CODE : v == HP_MAC1 ? HP_MAC1_CODE : v == HP_MAC2 ? HP_MAC2_CODE : HP_MORPH); break;   /* (read where HOME opens: go_main) */
     case MI_P1CH: case MI_P2CH: midi_ch_put(row - MI_P1CH, v); break;   /* (seq.c midi_pch at once, the settings bytes saved ~2 s later) */
     case MI_MIDIIN: song.g[G_ROUTE] = (int16_t)(v & 1u); break;
+#if FELUCCA_USB_HOST
+    case MI_USBHOST: usb_host_switch(v & 1u); break;   /* (at once: the main loop's usb_host_task makes the change; not a setting, nothing saved) */
+#endif
     case MI_ARP: case MI_SEQ: mods_run_put(row - MI_ARP, v); break;   /* (as GLO > MODULES' knob did: ui.c) */
     case MI_SENDS: case MI_PFX: mods_put(1u << (row - MI_ARP), !v); break;
     case MI_SC1CH: case MI_SC1NT: case MI_SC2CH: case MI_SC2NT: sc_put(row - MI_SC1CH, v); break;   /* (fx.c sc_midi at once, saved ~2 s later) */

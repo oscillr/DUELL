@@ -13,7 +13,8 @@ DUELL 0.2.23: all sixteen slots hold a default multi in every build, M16 STRESS 
 unit; free to overwrite). The CPU TEST multis of developer builds (M13..M16 until 0.2.22) are test scenes now (tests/scenes/,
 tests/scenes.h), not default multis, so the release and the test mode hold the same records; DF_TEST_MULTIS only says which switch
 the header was made with (multi.c checks it against DUELL_TEST_MODE).
-Output: DF_N, DF_SLOT[] (the slot of each), DM_LEN[], DM_REC[] (one concatenated const array) and DM_AT[] (offsets).
+Output: DF_N, DF_SLOT[] (the slot of each), DM_LEN[], DM_REC[] (one concatenated const array, the host tests') and DM_AT[] (offsets);
+DUELL 1.4: DM_BITS / DM_BIT_AT / DM_H_* (the records packed, what the unit reads: multi.c dm_get) and DM_MAXLEN.
 """
 import importlib.util
 import os
@@ -21,6 +22,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_duell_sounds as gds   # (canon: the canonical Huffman code the firmware's hf_code reads)
 
 
 def die(msg):
@@ -56,14 +59,40 @@ def main(argv):
              "#define DF_N %du" % len(recs),
              "static const uint8_t DF_SLOT[DF_N] = {%s};" % ", ".join(str(m["slot"] - 1) for m in multis),
              "static const uint16_t DM_LEN[DF_N] = {%s};" % ", ".join(str(len(b)) for b in recs),
-             "static const uint16_t DM_AT[DF_N] = {%s};" % ", ".join(str(sum(len(x) for x in recs[:k])) for k in range(len(recs)))]
+             "static const uint16_t DM_AT[DF_N] __attribute__((unused)) = {%s};" % ", ".join(str(sum(len(x) for x in recs[:k])) for k in range(len(recs)))]
     flat = b"".join(recs)
-    lines.append("static const uint8_t DM_REC[%d] = {" % len(flat))
+    lines += ["/* DM_REC: the records as they are, for the host tests only (the unit reads DM_BITS: nothing of the firmware names DM_REC, so",
+              " * the compiler leaves it out) */",
+              "static const uint8_t DM_REC[%d] __attribute__((unused)) = {" % len(flat)]
     for i in range(0, len(flat), 24):
         lines.append("    " + ", ".join("%d" % c for c in flat[i:i + 24]) + ",")
     lines.append("};")
+    # DUELL 1.4 (to free flash for USB HOST): the records as one canonical Huffman code per byte, the same code as the default
+    # sounds' (tools/gen_duell_sounds.py canon; firmware/src/sounds.c hf_code); multi.c dm_get unpacks one into dm_buf
+    freq = {}
+    for c in flat:
+        freq[c] = freq.get(c, 0) + 1
+    code, (cnt, sym) = gds.canon(freq)
+    bits, at = [], []
+    for b in recs:
+        at.append(len(bits))
+        for c in b:
+            v, n = code[c]
+            bits += [(v >> (n - 1 - k)) & 1 for k in range(n)]
+    nb = (len(bits) + 7) // 8
+    data = bytes(sum(bits[8 * i + j] << j for j in range(8) if 8 * i + j < len(bits)) for i in range(nb))
+    lines += ["/* the records packed (DUELL 1.4): record k starts at bit DM_BIT_AT[k] of DM_BITS, DM_LEN[k] codes, one a byte (multi.c dm_get) */",
+              "#define DM_MAXLEN %du" % max(len(b) for b in recs),
+              "#define DM_H_MAXL %du" % (len(cnt) - 1),
+              "static const uint8_t DM_H_CNT[%d] = {%s};" % (len(cnt), ", ".join(map(str, cnt))),
+              "static const uint8_t DM_H_SYM[%d] = {%s};" % (len(sym), ", ".join(map(str, sym))),
+              "static const uint32_t DM_BIT_AT[DF_N] = {%s};" % ", ".join(map(str, at)),
+              "static const uint8_t DM_BITS[%d] = {" % max(nb, 1)]
+    for i in range(0, nb, 24):
+        lines.append("    " + ", ".join("%d" % c for c in data[i:i + 24]) + ",")
+    lines.append("};")
     out.write_text("\n".join(lines) + "\n")
-    print("duell_multis.h: %d default multis, %d bytes%s" % (len(recs), len(flat), " (test mode)" if test_mode else ""))
+    print("duell_multis.h: %d default multis, %d bytes, packed %d%s" % (len(recs), len(flat), nb, " (test mode)" if test_mode else ""))
 
 
 if __name__ == "__main__":

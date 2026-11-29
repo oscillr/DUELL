@@ -96,6 +96,8 @@ static const uint8_t PF_W[PF_N] = {
 static volatile uint32_t perf_rel;    /* ISR: effects the budget released while their key is still down (a bit each; cleared on the key's up or a new press) */
 static uint8_t perf_bw;               /* ISR: the points of the buffer effect that last started (it counts while the buffer is not BM_NONE, ramp-out too) */
 static volatile uint8_t perf_roll_n[2];   /* ISR: ROLL A / ROLL B presses, counted (main: morph_act once each) */
+static volatile uint8_t perf_roll_amt[2] = {0xFFu, 0xFFu};   /* the SMK-37's ROLL pads: the roll's step from the pad's pressure, 0..100 % (0xFF: the part's AMOUNT, the FM-1) */
+static volatile uint8_t perf_roll_down;  /* the SMK-37's ROLL pads held (bit 0 A, bit 1 B): they roll when let go (owner 2026-11-24) */
 static volatile uint8_t perf_kill;    /* main: every effect off until its keys are let go (the menu, a dialog over PERFORM) */
 static volatile uint32_t perf_act;    /* ISR: the effects running (PF_*) */
 static uint32_t perf_ord[PF_N], perf_seq;   /* ISR: press order (the last pressed buffer effect plays) */

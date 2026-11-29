@@ -35,7 +35,12 @@
 #define SC_VEL_WIN_US 6000u         /* [D] a driven reading later than this after the landing no longer measures the landing */
 #define SC_GATE_MAX_US 12000u       /* [D] a key the digital scan has closed waits at most this long for its velocity */
 #define SC_VEL_UNKNOWN 100u         /* [D] velocity when nothing could be measured (a gap, a late reading): today's fixed one */
-#define SC_TOP_VEL 100u             /* [D] the top 7 keys (notes 20 .. 26): fixed */
+#define SC_TOP_VEL 100u             /* [D] the top 7 keys (notes 20 .. 26) when nothing could be read */
+#define SC_NTOP 7u                  /* the top 7 keys, notes 20 .. 26: row PA6, no converter of their own; read through PA10 (sense_probe, owner 2026-11-25, after Velo) */
+#define SC_CH_PA10 2u               /* [G] converter channel 2: PA10, the LED line of row PA6 (Velo notes/01-lab.md: the AC79 SARADC map) */
+#define SC_TOP_LO 20u               /* [V] the probe's rise above its open baseline that means velocity 1 (Velo: any contact ~20) */
+#define SC_TOP_HI 48u               /* [V] .. and 127 (Velo: a light hold 25..34, a squeeze 40..46; TOP LOW 20 / TOP HIGH 48) */
+#define SC_TOP_N 3u                 /* [D] probe readings after the contact before a top key's note starts (one every 3 frames: ~10 ms, as Velo's wait for the debounce) */
 
 /* ---- readings that can mean something ---- */
 #define SC_D_MIN 250u               /* [G] a driven reading below this is the hardest press (clamped to it; the recording's lowest driven reading with a key down is 671, none below) */

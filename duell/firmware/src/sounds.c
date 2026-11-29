@@ -3,8 +3,8 @@
  * which stay compiled for the host tests' renders and nothing else of the product reads).
  *
  * Format (build/gen/duell_sounds.h, written by tools/gen_duell_sounds.py from tools/duell_sounds.py): a sound is a name
- * (<= 12 characters), its engine, category (category.c CAT_*), flags, and a SPARSE list of (P_ id, value) pairs, two bytes
- * each, on top of INIT: every sound parameter at its default (params.c TP; the engine's EDIT defaults for P_E0..P_E7).
+ * (<= 12 characters), its engine, category (category.c CAT_*), flags, and a SPARSE list of (P_ id, value) pairs (DUELL 1.4:
+ * packed as Huffman codes in DS_BITS, read one after another by ds_pair_next; the values are the same bit for bit), on top of INIT: every sound parameter at its default (params.c TP; the engine's EDIT defaults for P_E0..P_E7).
  * Arp settings and the trim are pairs like any other (ui.c apply_preset_to: a default sound sets its TRIM, its loudness
  * (0.2.19: the PATCH TRIM; the player's mixer LEVEL is not a sound's), and an arp sound lends the arp: ds_arp).
  *
@@ -20,14 +20,10 @@
  * picked by tests/sound_audit.c SOUND_BSEED=1 so B sits within a few dB of A's loudness and its brightness in both SPLIT and
  * STEREO); a sound without a 'bseed' uses a hash of (e, k). A stored sound keeps its saved B (or a fresh roll, as before). */
 typedef struct {
-    uint8_t id;                  /* P_* */
-    int8_t v;
-} ds_pair_t;
-typedef struct {
     const char *name;
     uint8_t eng, cat, flags, np; /* engine index, CAT_*, DSF_*, pairs */
     uint8_t bamt;                /* End B: the AMOUNT (%) */
-    uint16_t at;                 /* its first pair in DS_PAIR */
+    uint16_t at;                 /* the bit in DS_BITS where its pairs start (DUELL 1.4: the pairs packed, ds_pair_next) */
     uint16_t bseed;              /* End B: the seed (0: the hash of (engine, index)) */
 } ds_sound_t;
 #define DSF_MONO 1u              /* (informative: the generator wrote VOICE LEG) */
@@ -50,24 +46,51 @@ static uint32_t ds_cat_of(uint32_t e, uint32_t k)
 }
 static int ds_arp_id(uint32_t id) { return id >= P_AMODE && id <= P_AORDER; }
 static int ds_key_id(uint32_t id) { return id == P_CHRD || id == P_VOIC; }
+/* one canonical Huffman code from the bit stream bits at bit *pos (cnt: codes per length 1..maxl, sym: the symbols by length). DUELL 1.4:
+ * the default sounds' pairs (DS_BITS) and the default multis (multi.c dm_get, DM_BITS) are stored so (tools/gen_duell_sounds.py canon) */
+static uint32_t hf_code(const uint8_t *bits, uint32_t *pos, const uint8_t *cnt, const uint8_t *sym, uint32_t maxl)
+{
+    int32_t code = 0, first = 0, index = 0;
+    uint32_t l;
+    for (l = 1; l <= maxl; l++) {
+        code |= (int32_t)(bits[*pos >> 3] >> (*pos & 7u) & 1u);
+        (*pos)++;
+        if (code - first < (int32_t)cnt[l])
+            return sym[index + code - first];
+        index += cnt[l];
+        first = (first + cnt[l]) << 1;
+        code <<= 1;
+    }
+    return 0;                    /* (never: the generator's stream) */
+}
+/* the next pair of a sound: *id steps on from the pair before (start it at 0xFFFFFFFF), the value is returned */
+static int32_t ds_pair_next(uint32_t *pos, uint32_t *id)
+{
+    *id += hf_code(DS_BITS, pos, DS_HD_CNT, DS_HD_SYM, DS_HD_MAXL);
+    return (int8_t)hf_code(DS_BITS, pos, DS_HV_CNT, DS_HV_SYM, DS_HV_MAXL);
+}
 /* sound s's pairs into p (kind: 1 the arp's pairs only, 2 the scale / chord keys' only, 0 every other one) */
 static void ds_put(const ds_sound_t *s, int16_t *p, int kind)
 {
-    uint32_t i;
+    uint32_t i, pos = s->at, id = 0xFFFFFFFFu;
     for (i = 0; i < s->np; i++) {
-        const ds_pair_t *q = &DS_PAIR[s->at + i];
-        if (q->id < P_COUNT && (ds_arp_id(q->id) ? 1 : ds_key_id(q->id) ? 2 : 0) == kind)
-            p[q->id] = q->v;
-        else if (q->id >= XW_BASE && q->id < XW_BASE + NX && !kind)   /* an extension slot (ext.h XV): a pair of wide id 128 + k (cloud job B) */
-            p[q->id] = q->v;
+        int32_t v = ds_pair_next(&pos, &id);
+        if (id < P_COUNT && (ds_arp_id(id) ? 1 : ds_key_id(id) ? 2 : 0) == kind)
+            p[id] = (int16_t)v;
+        else if (id >= XW_BASE && id < XW_BASE + NX && !kind)   /* an extension slot (ext.h XV): a pair of wide id 128 + k (cloud job B) */
+            p[id] = (int16_t)v;
     }
 }
 static int32_t ds_value(const ds_sound_t *s, uint32_t id, int32_t def)   /* sound s's value of id, def if it has none */
 {
-    uint32_t i;
-    for (i = 0; s && i < s->np; i++)
-        if (DS_PAIR[s->at + i].id == id)
-            return DS_PAIR[s->at + i].v;
+    uint32_t i, pos, q = 0xFFFFFFFFu;
+    for (i = 0, pos = s ? s->at : 0u; s && i < s->np; i++) {
+        int32_t v = ds_pair_next(&pos, &q);
+        if (q == id)
+            return v;
+        if (q > id)              /* (ascending ids: past it) */
+            break;
+    }
     return def;
 }
 

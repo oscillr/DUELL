@@ -159,14 +159,14 @@ int main(void)
         int32_t d;
         for (j = 0, okall = 1; j < 10u; j++) {
             uint32_t e = scn_eng(RM[j].e), k;
-            okall &= mod_dst_removed(e, MD_EQLO) && mod_dst_removed(e, MD_EQMID) && mod_dst_removed(e, MD_EQHI) && mod_dst_removed(e, MD_RSIZE) && mod_dst_removed(e, MD_DEPTH) && mod_dst_removed(e, MD_DEPTH2);
+            okall &= mod_dst_removed(e, MD_EQLO) && mod_dst_removed(e, MD_EQMID) && mod_dst_removed(e, MD_EQHI) && mod_dst_removed(e, MD_RSIZE);
             for (k = 0; k < 8u; k++)
                 okall &= mod_dst_removed(e, MD_E1 + (int32_t)k) == (int)((RM[j].m >> k) & 1u);
             for (d = 1; d < MD_N; d++)
-                if (!MD_ENGINE(d) && d != MD_EQLO && d != MD_EQMID && d != MD_EQHI && d != MD_RSIZE && d != MD_DEPTH && d != MD_DEPTH2)
+                if (!MD_ENGINE(d) && d != MD_EQLO && d != MD_EQMID && d != MD_EQHI && d != MD_RSIZE)
                     okall &= !mod_dst_removed(e, d);
         }
-        expect("LIST: removed: the EQ gains, REVERB SIZE (T0229) and the LFO depths DEPTH / DEPTH2 (1.0) on every engine and exactly the list engine slots named (WHEEL REG and ROTR stay)", okall);
+        expect("LIST: removed: the EQ gains, REVERB SIZE (T0229) on every engine (the LFO depths DEPTH / DEPTH2, hidden in 1.0, are offered again in 1.4) and exactly the list engine slots named (WHEEL REG and ROTR stay)", okall);
         expect("LIST: the slots named are the ones the engines call so", str_eq(ENGINES[scn_eng("PHASE")]->edit[5].label, "LINE") && str_eq(ENGINES[scn_eng("LOFI")]->edit[6].label, "ARP") &&
                str_eq(ENGINES[scn_eng("TRIO")]->edit[0].label, "WAVE") && str_eq(ENGINES[scn_eng("FM6")]->edit[0].label, "ALG") && str_eq(ENGINES[scn_eng("WHEEL")]->edit[7].label, "ROTR"));
     }

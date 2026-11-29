@@ -64,11 +64,11 @@ def preset(name):
         return [("S", sb, 15, (32, 126), [0xFC, 0x2026], 0.0, PHASES),      # S: SemiBold 15, small text of every kind: capsule letters / numbers, footer, labels, hints, notes, legends, list rows (was S 12 and F 15)
                 ("M", md, 15, (32, 126), [0x2026], 0.0, PHASES),            # M: Medium 15: engine name, units, patch numbers, menu rows (the design's M 15 / M 16 / M 18 roles)
                 ("L", bd, 23, (32, 126), [], 0.0, PHASES_L),                # L: Bold 23: values and big headings (the design's S 20 / S 23 values, the guide's headings, the splash word)
-                ("T", bd, 15, (32, 90), [], 0.0, PHASES),                   # T: Bold 15, capitals: the header's page title (a lower case letter shows as its capital: gfx.c glyph)
+                ("T", bd, 15, (32, 90), [ord("x")], 0.0, PHASES),          # T: Bold 15, capitals: the header's page title, and since 1.5 every bold value too wide for L (owner 2026-11-13: bold stays bold when small); "x" for the wave names 2xSAW, RING+2xTRI (another lower case letter shows as its capital: gfx.c glyph)
                 ("D", sb, 12, (32, 32), dig, 0.0, PHASES),                  # D: SemiBold 12 digits only: the number inside a numbered dot (knob marks 1 .. 4; a 15 px digit does not fit the 11 px dot)
                 ("N", bd, 31, (32, 32), [ord(c) for c in "0123456789.-+%"], 0.0, PHASES_L),   # N: Bold 31 figures only: the design's big values (ENGINE page, FINAL_V1_02); text values use L
                 ("X", bd, 38, (32, 32), [ord(c) for c in "AB0123456789"], 0.0, PHASES_L),     # X: Bold 38: HOME's big MORPH value (A, B and figures)
-                ("B", bd, 64, (32, 32), [ord(c) for c in "+-0123"], 0.0, PHASES_L),           # B: Bold 64: the OCTAVE page's big figure
+                ("B", bd, 64, (32, 32), [ord(c) for c in "+-01234"], 0.0, PHASES_L),          # B: Bold 64: the OCTAVE page's big figure (4: owner 2026-11-29, OCTAVE -4 to +4)
                 ("P", bd, 20, (32, 32), [ord(c) for c in "+-/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"], 0.0, PHASES_L)]   # P: Bold 20, capitals, figures, + - / and the space (owner, 2026-10-29): the TOOLS page's names and the big names of the PERFORM and QUICK SEQ boxes (role AF_NAME, firmware/src/ui_tokens.h); last in the list, so the faces before it come out byte for byte as before
     if name == "inter-tight":
         v = str(FONTS.parent / "assets" / "fonts" / "InterTight[wght].ttf")   # SIL OFL 1.1, Google Fonts

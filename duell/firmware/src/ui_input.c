@@ -349,6 +349,9 @@ static void ui_leds(void)
      * stops). Two LEDs in the button, each lit or dark only (no dimmer in the hardware picture); in every LEDS mode, MAX too */
 #if BOARD_SMK37
     led_clear(nl, panel.btn[B_PLAY]);
+    if (oct_leds() & OCT_BREATH)                        /* (owner 2026-11-24: OCT+ blinks while it would confirm, a LOAD / SAVE picked with a knob, a dialog;
+                                                           the SMK-37's LEDs cannot breathe: on / off, ~2 Hz) */
+        led_put(nl, panel.btn[B_OCTUP], (int)((fm1_ms >> 8) & 1u));
     smk_leds(nl, song.playing || (seq_counting() && cin_pos < click_beat_len() / 4u));
     (void)nb; (void)nd; (void)nm; (void)sh; (void)sl; (void)rl; (void)nt;
     return;
@@ -617,14 +620,11 @@ static int32_t morph_pending(uint32_t g)
     return ui.mg.acc[g] < 0 ? -1 : 1;
 }
 static void morph_say_end(const char *a, uint32_t e) { ui_say(a, e ? "B" : "A"); }
-/* ALGORITHM's message: the multi's name, then the position ("REESE SWAMP PART 1"; owner 2026-11-18); no name: the position alone. pos 0 PART 1, 1 BOTH, 2 PART 2 */
+/* ALGORITHM's message: the position alone, as the title with its triangle (owner 2026-11-25: "it should just say part 1 or part 2" with the triangle
+ * towards the part; replaces the multi's name before it, 2026-11-18). pos 0 PART 1, 1 BOTH, 2 PART 2 */
 static void algo_say(uint32_t pos)
 {
-    char nm[16];
-    project_cur_name(nm);                               /* (the music's name: the multi it came from; "" none) */
-    if (nm[0])
-        str_cpy(nm + str_len(nm), " ", 2);
-    ui_say(nm, pos == 1u ? "BOTH" : pos ? "PART 2" : "PART 1");
+    ui_say(pos == 1u ? MSG_ALB : pos ? MSG_AL2 : MSG_AL1, pos == 1u ? "BOTH" : pos ? "PART 2" : "PART 1");
 }
 /* an action on the parts of mask its message; from the page or MIDI */
 static void morph_act(uint32_t kind, uint32_t mask, uint32_t v, uint32_t pi)
@@ -1531,12 +1531,12 @@ static void oct_rel(int blocked)
     } else {
         rel = oct_pend & ~now;
         if ((rel & 1u) && !oct_mod) {
-            song.octave += song.octave > -3 ? -1 : 0;
+            song.octave += song.octave > -4 ? -1 : 0;   /* (owner 2026-11-29: OCTAVE -4 to +4, as 37-key controllers do, so the keys reach the full MIDI range) */
             oct_show_t0 = fm1_ms ? fm1_ms : 1u;                  /* (DUELL 1.1: the OCTAVE page, ui_draw.c) */
             ui.force = 1;
         }
         if (rel & 2u) {
-            song.octave += song.octave < 3 ? 1 : 0;
+            song.octave += song.octave < 4 ? 1 : 0;
             oct_show_t0 = fm1_ms ? fm1_ms : 1u;
             ui.force = 1;
         }

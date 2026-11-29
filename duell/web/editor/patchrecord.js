@@ -11,11 +11,12 @@
 // (tests/editordump.c); tests/rangedump.c dumps the unit's table for the check in web/test_ranges.mjs. No DOM, no I/O.
 import { L, P_E0, descOf, valueText } from "./layout.js";
 
-export const PTF = { PAT: 1, TR: 2, FM6: 4, MB: 8, AK: 32, CB: 128, ALL: 175 };   // TR (0.2.19): the loudness is the pair of P_TRIM and the record carries no mixer level (P_LEVEL); a record without it held it as P_LEVEL: read as the trim. (PT_VER 3's XB 16 and BM 64 are gone: a record with them is refused)
+export const PTF = { PAT: 1, TR: 2, FM6: 4, MB: 8, DR: 16, AK: 32, CB: 128, ALL: 191 };   // DR (1.4): the slot X9 is ANALOG DRIFT; a record without it (1.3 or older) held SUB HARMONICS there: read as 0 (upreset.c PTF_DR)
+   // TR (0.2.19): the loudness is the pair of P_TRIM and the record carries no mixer level (P_LEVEL); a record without it held it as P_LEVEL: read as the trim. (PT_VER 3's XB 16 and BM 64 are gone: a record with them is refused)
 export const FIX = 20, VB = 20, WORST = 577;        // the fixed part; the values' bitmap; the biggest record there can be: the unit's PT_WORST (the firmware refuses a longer one)
-export const NX = 28, XW_BASE = 128;                // the extension slots (DUELL 1.1: NX 28)
+export const NX = 28, XW_BASE = 128, X_DRIFT = 9;   // the extension slots (DUELL 1.1: NX 28); X9 is ANALOG DRIFT since 1.4 (was SUB HARMONICS)
 export const XB_DEFS = [64, 65, 64, 64, 64, 64, 64, 65, 64, 64, 64, 74, 134, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 191, 191, 64];   // slot k's default is XB_DEFS[k] - 64 (up_xb.h XB_DEFS: TWIN LINK is ON, SUB OCTAVE is -1, the two LFO LEVELs are 127)
-export const XB_NAMES = ["TWIN ROUTE", "TWIN LINK", "TWIN KEY TRACK", "TWIN FILTER ENV DEPTH", "TWIN LFO 1 DEPTH", "TWIN LFO 2 DEPTH", "SUB LEVEL", "SUB OCTAVE", "SUB WAVE", "SUB HARMONICS",
+export const XB_NAMES = ["TWIN ROUTE", "TWIN LINK", "TWIN KEY TRACK", "TWIN FILTER ENV DEPTH", "TWIN LFO 1 DEPTH", "TWIN LFO 2 DEPTH", "SUB LEVEL", "SUB OCTAVE", "SUB WAVE", "ANALOG DRIFT",
   "CYCLE MODE", "CYCLE RISE", "CYCLE FALL", "CYCLE CURVE", "CYCLE SYNC",
   "AMP ENV SATURATION", "FILTER ENV FILTER BLEND", "FILTER ENV FILTER DRIVE", "FILTER ENV MULTI RES", "CYCLE TWIN CUTOFF", "CYCLE PAN", "CYCLE PITCH", "LFO 2 TWIN RES", "LFO 2 MULTI MODE", "LFO 2 FILTER BLEND", "LFO 1 LEVEL", "LFO 2 LEVEL", "SPARE"];
 export const CATEGORIES = ["-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "DRUM", "FX", "OTHER"];
@@ -147,6 +148,7 @@ export function parseRecord(bytes) {
     if (w < L.P_COUNT) { values[w] = v; pairs.set(w, v); } else xv[w - XW_BASE] = v;
   }
   if (n !== b[19]) return bad("The record's value count does not match its bitmap.");
+  if (!(flags & PTF.DR)) xv[X_DRIFT] = 0;             // (1.4: an older record's X9 was SUB HARMONICS, never ANALOG DRIFT)
   if (!(flags & PTF.TR)) { values[P_TRIM] = values[0]; pairs.set(P_TRIM, values[0]); values[0] = P_LEVEL_STORE_DEF; pairs.delete(0); }   // a record before 0.2.19: its LEVEL was the sound's loudness
   const out = { ok: true, len: b.length, slot: b[2], rev: b[3], flags, engine: eng, cat: b[6], name: nameOf(b, 7), values, pairs, xv,
     mb: flags & PTF.MB ? b.slice(at.mb, at.pat) : null,
@@ -212,7 +214,7 @@ export function buildRecord({ engine, name, cat = 0, values, mb = null, pat = nu
     }
     if (widCode(engine, w, v) !== widCode(engine, w, d)) { bm[w >> 3] |= 1 << (w & 7); bsPut(bits, at, widCode(engine, w, v), widBits(engine, w)); n++; }
   }
-  const f = (engine === engineIndex("FM6") && patch128 ? PTF.FM6 : 0) | PTF.TR | PTF.CB | (mbb ? PTF.MB : 0) | (pat && !(gm & 4) ? PTF.PAT : 0) | (hasAk ? PTF.AK : 0);
+  const f = (engine === engineIndex("FM6") && patch128 ? PTF.FM6 : 0) | PTF.TR | PTF.DR | PTF.CB | (mbb ? PTF.MB : 0) | (pat && !(gm & 4) ? PTF.PAT : 0) | (hasAk ? PTF.AK : 0);
   const head = new Uint8Array(FIX);
   head[4] = f; head[5] = engine; head[6] = cat; nm.forEach((c, i) => { head[7 + i] = c; }); head[19] = n;
   const parts = [head, bm, bits.subarray(0, at.n + 7 >> 3)];

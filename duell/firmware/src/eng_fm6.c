@@ -245,6 +245,26 @@ static void fm6_env_look(uint32_t tr, int mode)
     }
     fm6_dok |= (uint8_t)(1u << tr);
 }
+/* (2026-11-25) the AMP ENV knobs a default FM6 sound shows once loaded (fm6_load_slot: FM6_LOOK_NEW, the numbers its carriers give) into v, from v's SLOT's default patch;
+ * 0: a SLOT with no default patch (a bank voice, OWN: the load keeps v's own). The footer's EDITED mark (ui_draw.c snd_differs) */
+static int fm6_env_of_slot(int16_t *v)
+{
+    static const uint8_t ID[4] = {P_ATK, P_DEC, P_SUS, P_REL};
+    uint8_t p[FP_SIZE + 1u];
+    int32_t d[4], s = v[P_E7], x = fm6_xslot(s);
+    uint32_t e0 = (uint32_t)v[P_E0], k;
+    if (x >= 0)
+        fm6_unpack(FM6_XDEFAULT[x], p);
+    else if (s >= 0 && s < (int32_t)FM6_NDEFAULT)
+        fm6_unpack(FM6_DEFAULT[s], p);
+    else
+        return 0;
+    fm6_sanitize(p);
+    fm6_env_derive(p, e0 >= 1u && e0 <= 32u ? e0 - 1u : p[FP_ALG] & 31u, d);
+    for (k = 0; k < 4u; k++)
+        v[ID[k]] = (int16_t)d[k];
+    return 1;
+}
 /* a card is one of part t's four AMP ENV knobs on FM6: 0..3 (ATTACK .. RELEASE), else -1 (the reset puts such a knob on the number the patch gives, ui_input.c reset_desc) */
 static int32_t fm6_env_knob(const track_t *t, const int16_t *vp)
 {

@@ -245,9 +245,9 @@ int main(void)
         expect("DEFAULTS: SRC OFF (0.2.24; PUMP up to 0.2.23), RATE 1/4, DEPTH 0, ATK 5 ms, RLS 242 ms (step 36), CURVE EXP, THR 30", ok && str_eq(d->names[0], "1/4") && str_eq(N_DKSRC[3], "OFF"));
         for (k = 0; k < NPAGES; k++)
             for (uint32_t j = 0; j < 4u; j++)
-                if (PAGES[k].scope == SC_TRACK && PAGES[k].id[j] == P_TRIM && !str_eq(PAGES[k].title, "VOICE 2/2"))
+                if (PAGES[k].scope == SC_TRACK && PAGES[k].id[j] == P_TRIM && !str_eq(PAGES[k].title, "VOICE 2/3"))
                     nohold = 0;
-        expect("HOLD is gone (0.2.19: its id is the PATCH TRIM, on VOICE 2/2 only; DUCK 1/2: SRC, RATE, DEPTH, ATK; DUCK 2/2: RLS, CURVE)", nohold);
+        expect("HOLD is gone (0.2.19: its id is the PATCH TRIM, on VOICE 2/3 only; DUCK 1/2: SRC, RATE, DEPTH, ATK; DUCK 2/2: RLS, CURVE)", nohold);
     }
     printf("duck: %d checks, %d failed\n", ncheck, bad);
     return bad ? 1 : 0;

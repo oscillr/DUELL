@@ -125,8 +125,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(dryOk && b.state("dry").bypassed, "DRY: every part section of both parts and the master stages off (RATIO OFF, WIDTH 100 %, BASS MONO OFF)");
   await b.toggle("dry"); await u.idle();
   ok(m.parts[0].p[96] === 5 && m.parts[0].p[34] === 50 && m.parts[1].p[34] === 20 && m.parts[0].p[33] === 40 && m.parts[0].p[8] === 5 && m.parts[0].p[88] === -4 && m.menu.find((x) => x[0] === 35)[6] === 3 && m.menu.find((x) => x[0] === 42)[6] === 130, "DRY again: every value back");
-  ok(itemsOf("p1:eq").map((x) => `${x.id}:${x.off}`).join() === "8:0,88:0,103:0" && itemsOf("p1:duck")[0].off === 3 && itemsOf("m:stereo").map((x) => `${x.id}:${x.off}`).join() === "33:0,42:100" && itemsOf("m:comp")[0].off === 0,
-    "bypass: EQ is its three gains at 0 dB, DUCK SOURCE OFF is 3, STEREO MASTER is BASS MONO OFF and WIDTH 100 % (as it is), COMPRESSOR RATIO OFF");
+  ok(itemsOf("p1:eq").map((x) => `${x.id}:${x.off}`).join() === "8:0,88:0,103:0" && itemsOf("p1:duck")[0].off === 3 && itemsOf("m:stereo").map((x) => `${x.id}:${x.off}`).join() === "33:0,42:100,65:0" && itemsOf("m:comp")[0].off === 0,
+    "bypass: EQ is its three gains at 0 dB, DUCK SOURCE OFF is 3, STEREO MASTER is BASS MONO OFF, WIDTH 100 % (as it is) and ANALOG WARMTH 0 (1.4), COMPRESSOR RATIO OFF");
 }
 
 // ---- 20: INIT, 11 / E: both parts after a load on the unit

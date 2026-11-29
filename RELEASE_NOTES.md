@@ -1,27 +1,30 @@
-# DUELL 1.3.7
+# DUELL 1.5
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.3.7 runs on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5 runs on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
 
-**Changed in 1.3.7:** DUELL's source builds again on the Firmware Hub's VIBE FM converter. Nothing changes on the unit: if you run 1.3.5 or 1.3.6, you do not need to update.
+## New in 1.5
+- **ANALOG DRIFT.** Every voice gets its own small differences in tuning, filter and envelope, and its pitch wanders slowly, like the voices of an analog polysynth. It is set per patch, and many patches already use it. MIDI CC 17 controls it.
+- **ANALOG WARMTH.** A warm, rich analog colour on the whole sound. Every unit starts at 17 %.
+- **BBD CHORUS.** A new chorus modelled on the bucket-brigade choruses of the classic 80s polysynths: two sweeping delay lines, the soft top end and a faint hiss. HISS switches the hiss off if you want it clean. Your saved patches keep their chorus settings and now play with the new chorus.
+- **USB HOST.** Plug a USB MIDI keyboard or controller straight into DUELL, no computer needed. Turn USB HOST on and connect the device through a powered USB hub. Notes, controllers, pitch bend, program changes and clock come in as they do from a computer, and DUELL shows the name of the device it found.
+- **MIDI CLOCK OUT.** DUELL now sends its tempo over USB: start the sequencer and a second synth or a drum machine follows, Start and Stop included.
+- **MORPH in the editor.** Each part has its MORPH fader in the editor, with A and B at its ends, ROLL A, ROLL B and UNDO, and it follows the unit when you move it there.
 
-**New in 1.3.6: built on GitHub.** GitHub builds every package from the source at this release and signs it, so anyone can check that the file they install is exactly the public code. The Firmware Hub shows it as "Built from source on GitHub". Nothing changes on the unit: if you run 1.3.5, you do not need to update.
-
-## New in 1.3.5: DUELL on the SMK-37
-- **Both parts on one screen.** KNOB 1 to 4 set part 1 and KNOB 5 to 8 set part 2, on every page.
-- **The faders** set each part's LEVEL and MORPH.
-- **The 16 pads are PERFORM's effects**: hold one, press harder for more. The keys keep playing notes.
-- **The keys split at F#4** in STEREO and DUEL, and SPLIT moves the split point. GLOBE + CHN 1 or CHN 2 plays one part alone.
-- **A start-up guide** shows what the SMK-37's buttons do.
-- **One installer page for every unit:** it picks the right package for the keyboard you connect. The editor works with the SMK-37 too and opens the FM-1 Cheat Sheet or the SMK-37 Cheat Sheet, for the unit you connect.
-- **SMK-37 Cheat Sheet:** <https://oscillr.github.io/DUELL/cheatsheet/smk37/>
-
-## What has changed on both
-- **PAN shows L 100, CENTER, R 100.**
-- Small fix: PERFORM DRIVE is never louder than the dry sound.
+## Changed
+- FM-1: key velocity now works on all 27 keys, the top 7 included.
+- The editor sets SCALE, ROOT and OFF-SCALE (SETTINGS > PLAYING).
+- Long values on the screen stay bold when they get smaller.
+- ALGORITHM on a multi shows PART 1, BOTH or PART 2 as the page title, with an arrow pointing at the part.
+- The edited mark "*" shows only after you change something.
+- LFO 1 DEPTH and LFO 2 DEPTH are matrix destinations again.
+- OCTAVE goes from -4 to +4.
+- Pitch bend and the mod wheel on the SMK-37, and aftertouch on the FM-1, now also go out over MIDI.
+- SMK-37: the five keys at each end now play other synths over MIDI too.
+- SMK-37: on the ROLL A and ROLL B pads, how hard you press sets how far the roll goes.
 
 Everything since 1.3 is in the [changelog](https://github.com/oscillr/DUELL/blob/main/CHANGELOG.md).
 
@@ -34,10 +37,10 @@ Everything since 1.3 is in the [changelog](https://github.com/oscillr/DUELL/blob
 ## Assets
 | File | What |
 |---|---|
-| `duell-1.3.6.fwsc` | the FM-1 package (the installer page loads this one) |
-| `duell-1.3.6-smk37-pro.fwsc` | the SMK-37 Pro package |
-| `duell-1.3.6-smk37-elite.fwsc` | the SMK-37 Elite package |
-| `duell-1.3.6-smk37-mke.fwsc` | the MKE-P37 package |
+| `duell-1.5.fwsc` | the FM-1 package (the installer page loads this one) |
+| `duell-1.5-smk37-pro.fwsc` | the SMK-37 Pro package |
+| `duell-1.5-smk37-elite.fwsc` | the SMK-37 Elite package |
+| `duell-1.5-smk37-mke.fwsc` | the MKE-P37 package |
 | `SHA256SUMS` | checksums |
 
 `SHA256SUMS` on the release page lists the checksum of each package.
@@ -46,5 +49,7 @@ Everything since 1.3 is in the [changelog](https://github.com/oscillr/DUELL/blob
 - Installer: <https://oscillr.github.io/DUELL/install/>
 - Web editor: <https://oscillr.github.io/DUELL/editor/>
 - Emulator: <https://oscillr.github.io/DUELL/emu/>
+- FM-1 Cheat Sheet: <https://oscillr.github.io/DUELL/cheatsheet/>
+- SMK-37 Cheat Sheet: <https://oscillr.github.io/DUELL/cheatsheet/smk37/>
 
 Known limits: [docs/KNOWN_LIMITS.md](https://github.com/oscillr/DUELL/blob/main/docs/KNOWN_LIMITS.md). Bugs: the [report form](https://github.com/oscillr/DUELL/issues/new/choose).

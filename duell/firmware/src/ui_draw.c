@@ -661,11 +661,13 @@ static int32_t head_title_inkbox(const char *b, int32_t lb, int32_t rb, int32_t 
  * no ellipsis) a pixel at a time until it is, and the shortened text is placed as a title. MSG_TITLE: the title, white */
 static void head_title_msg(int glob)
 {
-    uint32_t k = ui.msg[0] == MSG_PC2[0] ? 1u : 0u;
-    int arrow = ui.msg[0] != MSG_TITLE[0];
-    uint16_t ink = arrow ? T_PTHEME(k) : T_TEXT;
-    int32_t ah = AF_T_CAP_H, aw = HEAD_ARROW_W, need = HEAD_ARROW_W + 2 * HEAD_ARROW_SP;
-    int32_t top = UT_TITLE_BASE - AF_T_CAP_H + 1 - Y_HEAD, tw, ax, i, f, w, bb[4];
+    uint8_t c = (uint8_t)ui.msg[0];
+    int arrow = c != (uint8_t)MSG_TITLE[0];
+    int tri = c >= (uint8_t)MSG_AL1[0];                 /* (owner 2026-11-25) ALGORITHM: a triangle, the arrow's head alone */
+    uint32_t sides = c == (uint8_t)MSG_PC2[0] || c == (uint8_t)MSG_AL2[0] ? 2u : c == (uint8_t)MSG_ALB[0] ? 3u : 1u;   /* bit 0: left (part 1), bit 1: right (part 2) */
+    uint16_t ink = !arrow || sides == 3u ? T_TEXT : T_PTHEME(sides >> 1);   /* (BOTH: the title's white, each triangle in its part's colour) */
+    int32_t ah = AF_T_CAP_H, aw = tri ? HEAD_ARROW_HEAD : HEAD_ARROW_W, need = aw + 2 * HEAD_ARROW_SP;
+    int32_t top = UT_TITLE_BASE - AF_T_CAP_H + 1 - Y_HEAD, tw, ax, i, s, fl, fr, w, bb[4];
     int32_t lb = glob ? UT_TITLE_GL : UT_TITLE_L, rb = glob ? UT_TITLE_GR : UT_TITLE_R;
     int32_t lo = glob ? 0 : CAP_X + CAP_W, hi = glob ? 239 : 240 - CAP_X - CAP_W - 1;   /* the arrow's room: between the capsules (their outlines excluded) */
     char b[48];
@@ -678,21 +680,26 @@ static void head_title_msg(int glob)
     if (w > rb - lb)                                    /* (wider than the title room in T: cut to it first) */
         text_fit(b, sizeof b, ui.msg + 1, &AF_T, rb - lb);
     w = text_w(&AF_T, b);
-    for (;;) {                                          /* the name shortened until the arrow has its 16 px */
+    for (;;) {                                          /* the name shortened until each arrow has its room */
         (void)head_title_inkbox(b, lb, rb, bb);
-        f = bb[2] <= bb[0] ? need : k ? hi - bb[2] + 1 : bb[0] - lo;
-        if (f >= need || w <= 0)
+        fl = bb[2] <= bb[0] ? need : bb[0] - lo;
+        fr = bb[2] <= bb[0] ? need : hi - bb[2] + 1;
+        if (((!(sides & 1u) || fl >= need) && (!(sides & 2u) || fr >= need)) || w <= 0)
             break;
         text_fit(b, sizeof b, ui.msg + 1, &AF_T, --w);
     }
     (void)head_title_ink(b, glob, ink, &tw);
-    ax = k ? bb[2] + (f - aw + 1) / 2                   /* part 2: halfway in bb[2] .. hi, an odd pixel to the text's side */
-           : lo + (f - aw) / 2;                         /* part 1: halfway in lo .. bb[0] - 1 */
-    for (i = 0; i < aw; i++) {                          /* column i from the tip: the head 2 i + 1 rows, then the shaft's 3, on the capitals' middle row */
-        int32_t h = i < HEAD_ARROW_HEAD ? 2 * i + 1 : 3;
-        if (h > ah)
-            h = ah;
-        cv_rect(k ? ax + aw - 1 - i : ax + i, top + (ah - h) / 2, 1, h, ink);
+    for (s = 0; s < 2; s++) {
+        if (!((sides >> s) & 1u))
+            continue;
+        ax = s ? bb[2] + (fr - aw + 1) / 2              /* part 2: halfway in bb[2] .. hi, an odd pixel to the text's side */
+               : lo + (fl - aw) / 2;                    /* part 1: halfway in lo .. bb[0] - 1 */
+        for (i = 0; i < aw; i++) {                      /* column i from the tip: the head 2 i + 1 rows, then the shaft's 3, on the capitals' middle row */
+            int32_t h = i < HEAD_ARROW_HEAD ? 2 * i + 1 : 3;
+            if (h > ah)
+                h = ah;
+            cv_rect(s ? ax + aw - 1 - i : ax + i, top + (ah - h) / 2, 1, h, arrow && sides == 3u ? T_PTHEME(s) : ink);
+        }
     }
 }
 static void draw_head(void)
@@ -736,7 +743,7 @@ static void draw_head(void)
         head_capsule(CAP_X, 0, lit & 1u, morph_fader_of(0) >= 127u, v0, v0 == 0 || (nv == 2u && head_notes_cpu(0)) || (nv == 1u && (head_notes_cpu(0) || head_notes_cpu(1))));
         head_capsule(240 - CAP_X - CAP_W, 1, (lit >> 1) & 1u, morph_fader_of(1) >= 127u, v1, v1 == 0 || (nv == 2u && head_notes_cpu(1)) || (nv == 1u && (head_notes_cpu(0) || head_notes_cpu(1))));
     }
-    if (ui.msg_t && (ui.msg[0] == MSG_PC1[0] || ui.msg[0] == MSG_PC2[0] || ui.msg[0] == MSG_TITLE[0])) {   /* item 157: a program change's load, as the title */
+    if (ui.msg_t && (uint8_t)ui.msg[0] >= (uint8_t)MSG_PC1[0] && (uint8_t)ui.msg[0] <= (uint8_t)MSG_ALB[0]) {   /* (and ALGORITHM's PART 1 / PART 2 / BOTH, owner 2026-11-25) */   /* item 157: a program change's load, as the title */
         head_title_msg(glob);
     } else if (msg) {                                  /* a message / a layer's label: centred, over the page name */
         head_msg(-1, HEAD_TITLE_R - HEAD_TITLE_L);
@@ -1187,26 +1194,23 @@ static void card_paint(const card_geo_t *g, uint32_t c, int32_t gx, int32_t gw, 
                 vf = &AF_T;
         } else {
             if (vf == &AF_L && text_w(vf, vb) + uw > room)
-                vf = &AF_T;                             /* item 164 (owner rule C2): the same weight, only smaller: Bold 15, never Medium */
-            uw = card_uw(g, vf, unit);
-            if (text_w(vf, vb) + uw > room)
-                vf = &AF_S;
-        }
+                vf = &AF_T;                             /* item 164 (owner rule C2): the same weight, only smaller: Bold 15, never Medium; owner 2026-11-13: "If it's bold, */
+        }                                               /* it should still be bold, even if it's small": no SemiBold S step any more, a long value takes two Bold lines */
         uw = card_uw(g, vf, unit);
         for (i = 0; val[i] && val[i] != '\n'; i++)
             ;
         if (kn >= 0) {                                  /* "[OCT+]": the action's key pill (accent: it would act; DIM: it would not), its last row on pill_base */
             cv_keycap(pad, g->pill_base - KC_H + 1, (uint32_t)kn, vc == T_ACCENT || vc == T_DIM ? vc : T_KEY, T_KINK, T_BG);
             ratio = -1;
-        } else if (vf == &AF_S && text_w(vf, vb) + uw > room && val[i]) {   /* "DOUBLE / SINE": two lines, no bar */
+        } else if (vf == &AF_T && text_w(vf, vb) + uw > room && val[i]) {   /* "DOUBLE / SINE": two lines in the Bold T, no bar */
             char v1[PV_LEN];
             str_cpy(v1, val, (uint32_t)i + 1u);
             if (g->cut) {
-                cv_text_on(pad, UT_TY(S, g->val2_b1), &AF_S, v1, col, T_BG);
-                cv_text_on(pad, UT_TY(S, g->val2_b2), &AF_S, val + i + 1, col, T_BG);
+                cv_text_on(pad, UT_TY(T, g->val2_b1), &AF_T, v1, col, T_BG);
+                cv_text_on(pad, UT_TY(T, g->val2_b2), &AF_T, val + i + 1, col, T_BG);
             } else {
-                cv_text_fit(pad, UT_TY(S, g->val2_b1), &AF_S, v1, col, T_BG, room);
-                cv_text_fit(pad, UT_TY(S, g->val2_b2), &AF_S, val + i + 1, col, T_BG, room);
+                cv_text_fit(pad, UT_TY(T, g->val2_b1), &AF_T, v1, col, T_BG, room);
+                cv_text_fit(pad, UT_TY(T, g->val2_b2), &AF_T, val + i + 1, col, T_BG, room);
             }
             two = 1;
         } else if (vb[0]) {
@@ -1248,9 +1252,7 @@ static void card_t4_paint(uint32_t c, int32_t gw, int32_t gh, const char *label,
     if (label[0])
         dot_label(c, pad, pad + UT_T4_LBL_DX, UT_T4_LBL_BASE, label, hot ? T_ACCENT : T_TEXT, hot ? T_ACCENT : grey, gw - pad - UT_T4_LBL_DX - 4, T_BG);
     if (text_w(vf, vb) + uw > room)
-        vf = &AF_M;
-    if (text_w(vf, vb) + uw > room)
-        vf = &AF_S;
+        vf = &AF_T;                                     /* (owner 2026-11-13: bold stays bold when small: the Bold T, never Medium M or SemiBold S) */
     if (vb[0]) {
         x = cv_text_on(pad, card_ty(vf, UT_T4_VAL_BASE), vf, vb, col, T_BG);
         if (unit[0])
@@ -1278,9 +1280,7 @@ static void card_t7_paint(uint32_t c, int32_t gw, int32_t gh, const char *label,
     if (label[0])
         card_label(c, UT_T7_DOT_X, UT_T7_LBL_DX, UT_T7_LBL_BASE, label, hot ? T_ACCENT : T_MID, gw - UT_T7_LBL_DX - 3);
     if (text_w(vf, vb) + uw > room)
-        vf = &AF_M;
-    if (text_w(vf, vb) + uw > room)
-        vf = &AF_S;
+        vf = &AF_T;                                     /* (owner 2026-11-13: bold stays bold when small: the Bold T, never Medium M or SemiBold S) */
     if (vb[0]) {
         x = cv_text_on(UT_T7_VAL_X, card_ty(vf, UT_T7_VAL_BASE), vf, vb, vt(vc, T_BG), T_BG);
         if (unit[0])
@@ -1471,24 +1471,22 @@ static void draw_card_grid(uint32_t c, const char *label, const char *val, const
                 cv_text_fit(19, ly, &AF_S, lb, lcol, T_BG, gw - 26);
         }
     }
-    if (text_w(vf, vb) + uw > gw - 14)
-        vf = &AF_M;
-    if (text_w(vf, vb) + uw > gw - 14)
-        vf = &AF_S;
+    if (text_w(vf, vb) + uw > gw - 14)                /* (owner 2026-11-13: "If it's bold, it should still be bold, even if it's small": the smaller step is */
+        vf = &AF_T;                                  /*  the Bold T 15, as the matrix names and the SMK-37 cells, never Medium M or SemiBold S) */
     for (i = 0; val[i] && val[i] != '\n'; i++)
         ;
-    if (vf == &AF_S && text_w(vf, vb) + uw > gw - 14 && val[i]) {   /* a two-line value ("DOUBLE / SINE") in two small lines */
+    if (vf == &AF_T && text_w(vf, vb) + uw > gw - 14 && val[i]) {   /* a two-line value ("DOUBLE / SINE") in two small Bold lines */
         char v1[PV_LEN];
         const char *v2 = val + i + 1;
         str_cpy(v1, val, i + 1u);
-        cv_text_fit(4, vcy - AF_S_CAP_Y - AF_S_CAP_H / 2 - 7, &AF_S, v1, vt(vc, T_BG), T_BG, gw - 14);
-        cv_text_fit(4, vcy - AF_S_CAP_Y - AF_S_CAP_H / 2 + 6, &AF_S, v2, vt(vc, T_BG), T_BG, gw - 14);
+        cv_text_fit(4, vcy - AF_T_CAP_Y - AF_T_CAP_H / 2 - 7, &AF_T, v1, vt(vc, T_BG), T_BG, gw - 8);
+        cv_text_fit(4, vcy - AF_T_CAP_Y - AF_T_CAP_H / 2 + 6, &AF_T, v2, vt(vc, T_BG), T_BG, gw - 8);
         vb[0] = 0;
     }
-    vy = vf == &AF_L ? vcy - AF_L_CAP_Y - AF_L_CAP_H / 2 : vf == &AF_M ? vcy - AF_M_CAP_Y - AF_M_CAP_H / 2 : vcy - AF_S_CAP_Y - AF_S_CAP_H / 2;
+    vy = vf == &AF_L ? vcy - AF_L_CAP_Y - AF_L_CAP_H / 2 : vcy - AF_T_CAP_Y - AF_T_CAP_H / 2;
     if (ux.glob && !ux.bw && vc == T_THEME)           /* a GLOBAL page: the value in the gradient's colour at this card */
         vc = grad_col(gx + gw / 2);
-    x = cv_text_fit(4, vy, vf, vb, vt(vc, T_BG), T_BG, vf == &AF_S && text_w(vf, vb) + uw <= gw - 8 ? gw - 8 - uw : gw - 14 - uw);   /* (the small face may use 6 px more of the margin before a word is cut) */
+    x = cv_text_fit(4, vy, vf, vb, vt(vc, T_BG), T_BG, vf == &AF_T && text_w(vf, vb) + uw <= gw - 8 ? gw - 8 - uw : gw - 14 - uw);   /* (the small face may use 6 px more of the margin before a word is cut) */
     if (unit[0])
         cv_text_on(x, vy + vf->asc - AF_S.asc, &AF_S, unit, T_MID, T_BG);
     if (desc && desc[0])
@@ -1883,7 +1881,7 @@ static int card_hidden_vp(const int16_t *vp)
         return 1;
     if (vp >= song.cp && vp < song.cp + 4 && (duell_mode == DM_SPLIT || (vp != &song.cp[1] && !song.cp[1])))   /* COMP (0.2.21): the stage does not run in DUEL; at RATIO 1:1 (off) THRESH, ATTACK and RELEASE have nothing to act on */
         return 1;
-    if (vp == &song.ms[0] && duell_mode == DM_SPLIT)   /* WIDTH (0.2.23): the stage does not run in DUEL (the panel says why: ui_graph.c graph_mstg) */
+    if ((vp == &song.ms[0] || vp == &song.ms[1]) && duell_mode == DM_SPLIT)   /* WIDTH (0.2.23), ANALOG WARMTH (1.4): the stages do not run in DUEL (the panel says why: ui_graph.c graph_mstg) */
         return 1;
     if (duell_mode_req == DM_SPLIT && (vp == &t->p[P_PAN] || vp == &t->p[P_SPRD] || vp == &XV(t, X_CYPAN)))   /* (DUELL 1.1: CYCLE's PAN card too) */
         return 1;
@@ -2070,6 +2068,11 @@ static uint32_t snd_differs(const track_t *t, uint32_t ext)
     if ((sl = slot_of(t)) >= UP_SLOTS)
         return 2u;
     sl_values(sl, v);
+    (void)mod_legacy_move_p(v);                         /* (2026-11-25) the slot's values as a load leaves them (ui.c load_end): the retired cards' routes in the matrix, */
+    mod_preselect_p(v);                                 /* the empty rows' preselected pairs, the rows packed; without it every patch just loaded showed "*" */
+    (void)mod_compact_p(v);
+    if (!up_used(sl) && sl_engine(sl) == ENGI_FM6)        /* (a default FM6 sound: its AMP ENV knobs are what its carriers give, eng_fm6.c fm6_track_loaded) */
+        (void)fm6_env_of_slot(v);
     for (i = 0; i < (ext ? EXT_P_LEN : P_COUNT); i++)
         if (i < P_COUNT ? !param_kept(i) && t->p[i] != v[i] : i >= XW_BASE && t->p[i] != v[i])
             return 1u;
@@ -2335,7 +2338,7 @@ static uint32_t knob_slot(const page_t *pg, uint32_t k)
     return k < n ? vis[k] : 0xFFu;
 }
 /* item 156 (owner, UI_REVIEW_TEST9 B): the CELL pages (TEMPLATE 8, grid_on 14): the pages whose picture was only the calm curve, the graph GR_NONE: CHORUS, DELAY 1/2, DELAY 2/2, REVERB, SHIMMER, DUCK 1/2,
- * DUCK 2/2, VOICE 1/2, VOICE 2/2, EDIT 1, EDIT 2. Not EDIT 1 / EDIT 2 of WHEEL and FM6: they keep their picture (ui_graph.c draw_graph, the drawbars and the operator chart).
+ * DUCK 2/2, VOICE 1/3, VOICE 2/3, EDIT 1, EDIT 2. Not EDIT 1 / EDIT 2 of WHEEL and FM6: they keep their picture (ui_graph.c draw_graph, the drawbars and the operator chart).
  * ARP 3/3 is a CELL page now (LAYOUT_IMPLEMENTATION_PLAN.md block E, ARP_3of3_new_layout.png: one wide cell, TARGET; the live output scope is gone). Item 162 (owner, test10: "it doesn't show anything"): TEMPO too (its picture was the
  * same calm curve, reacting to nothing): K1 CLOCK a choice cell, TEMPO and SWING value cells, TAP its own card (no bar) */
 static int cells_page(const page_t *pg)
@@ -3120,7 +3123,7 @@ static void notice_draw(void)
     }
     notice_drawn = 1;
     notice_t0 = fm1_ms;
-    f = text_w(&AF_L, notice_l1) <= 224 ? &AF_L : &AF_M;
+    f = text_w(&AF_L, notice_l1) <= 224 ? &AF_L : &AF_T;   /* (owner 2026-11-13: bold stays bold when small: the Bold T, not Medium M) */
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_line(0, 92, 240, f, notice_l1, T_TEXT, T_BG, 1);
     draw_text_line(0, 132, 240, &AF_M, notice_l2, T_MID, T_BG, 1);
@@ -3434,7 +3437,7 @@ static void draw_oct_page(void)
             cv_blit(0, H_HEAD + (uint32_t)cv_by);
         }
         cv_begin(240, (uint32_t)(Y_FOOT - H_HEAD - 124), T_BG);
-        for (i = -3; i <= 3; i++) {                     /* the seven octaves, the one now larger and white */
+        for (i = -4; i <= 4; i++) {                     /* the nine octaves, the one now larger and white (owner 2026-11-29: OCTAVE -4 to +4, as 37-key controllers do, so the keys reach the full MIDI range) */
             int32_t cx = 120 + i * 18, cy = 28;
             if (i == o)
                 cv_rrect(cx - 5, cy - 5, 10, 10, 5, T_TEXT, T_BG);

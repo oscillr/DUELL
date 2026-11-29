@@ -227,11 +227,13 @@ static void up_values(const up_rec_t *r, int16_t *v)   /* the record's values cl
                                                   * WITHOUT it (0.2.14 .. 0.2.18) stored the loudness as P_LEVEL: up_rec reads that as the trim. Always set in a record written now */
 #define PTF_FM6 4u
 #define PTF_MB 8u                                /* PT_VER 4: End B as values, morph.c's MBV block (was the 7-byte seed block) */
+#define PTF_DR 16u                               /* DUELL 1.4 (owner 2026-11-24): always set in a record written now: its slot X9 is ANALOG DRIFT (ext.h X_DRIFT). A record without it
+                                                  * is of 1.3 or older, where X9 was SUB HARMONICS (no card, but MORPH ROLL and MIDI LEARN could set it in 1.0): up_rec and up_load read X9 as 0 */
 #define PTF_AK 32u                               /* DUELL: the ARP / KEYS / SEQUENCER block (ak_* below), the record's last part */
 #define PTF_CB 128u                              /* 0.2.14: always set in a record written now (its CRUSH BITS, INS A, is the curve of ins_bits.h); a record without it is
                                                   * of firmware before 0.2.14 and no record (pt_rec_ok). Bit 2 (2) was the drum grid, never set: 0.2.19 uses it as PTF_TR. Bits 16 (the extension
                                                   * block) and 64 (the values' bitmap form) were PT_VER 3's: not in a record now */
-#define PTF_ALL (PTF_PAT | PTF_TR | PTF_FM6 | PTF_MB | PTF_AK | PTF_CB)
+#define PTF_ALL (PTF_PAT | PTF_TR | PTF_FM6 | PTF_MB | PTF_DR | PTF_AK | PTF_CB)
 #define UPF_PK 112u                              /* an FM6 patch, FM6_PACKED 7-bit bytes packed 8 to 7 (112 bytes) */
 #define AK_MAX 190u                              /* the AK block's most bytes with its length (ak_build) */
 #define AK_NS 16u
@@ -758,6 +760,8 @@ static up_rec_t *up_rec(uint32_t k)
         up_set_value(r, P_TRIM, up_value(r, P_LEVEL));
         up_set_value(r, P_LEVEL, (int16_t)up_def(r->engine, P_LEVEL));
     }
+    if (!(p[4] & PTF_DR))                            /* DUELL 1.4: a record of 1.3 or older: its X9 was SUB HARMONICS, never ANALOG DRIFT */
+        up_set_xval(r, X_DRIFT, 0);
     r->packed[UP_CAT_AT] = p[6];
     /* (End B, PTF_MB: not decoded here; up_load hands the raw block to the morph) */
     if (p[4] & PTF_PAT) {
@@ -803,7 +807,7 @@ static uint32_t pt_encode(uint32_t k, uint32_t rev, const up_rec_t *r, const uin
     memset(o, 0, PT_FIX + PT_VB + PT_VMAX);
     o[2] = (uint8_t)k;
     o[3] = (uint8_t)rev;
-    o[4] = f | PTF_CB | PTF_TR;
+    o[4] = f | PTF_CB | PTF_TR | PTF_DR;
     o[5] = r->engine;
     o[6] = r->np <= UP_CAT_AT ? r->packed[UP_CAT_AT] : 0u;
     memcpy(o + 7, r->name, 12);
@@ -1289,8 +1293,10 @@ static int up_load(uint32_t k)
                 morph_ldv = bv;
             }
         }
+        morph_ld_old = p && !(p[4] & PTF_DR);           /* (1.4: End B of a record of 1.3 or older: its X9 at End A's, 0) */
         load_end(t);
         morph_ldv = 0;
+        morph_ld_old = 0;
     }
     sync_reload = 1;
     ui.force = 1;
@@ -1429,6 +1435,8 @@ static void sl_values(uint32_t k, int16_t *v)
     uint32_t e, fk, i;
     if (up_used(k)) {
         up_values(up_rec(k), v);
+        for (i = 0; i < NX; i++)                   /* (2026-11-25: the extension slots as up_load sets them; unset, the footer's EDITED mark compared them with */
+            v[XW_BASE + i] = up_xval(up_rec(k), i);  /* whatever was on the stack and showed "*" on a patch just loaded) */
         return;
     }
     if (!sl_fac(k, &e, &fk)) {
@@ -1437,6 +1445,8 @@ static void sl_values(uint32_t k, int16_t *v)
     }
     for (i = 0; i < P_COUNT; i++)
         v[i] = (int16_t)(i < P_E0 ? TP[i].def : ENGINES[e]->edit[i - P_E0].def);
+    for (i = 0; i < NX; i++)                       /* (the extension slots' defaults as apply_preset_to's ext_defaults; the sound's pairs on top below) */
+        v[XW_BASE + i] = XTP[i].def;
     if (ds_get(e, fk)) {
         ds_put(ds_get(e, fk), v, 0);
         ds_put(ds_get(e, fk), v, 1);

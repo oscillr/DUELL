@@ -211,7 +211,9 @@ static struct {
     uint32_t drawn;             /* when the screen was last drawn during a run (fm1_ms) */
 } bench BENCH_BSS;
 /* the session put back at the end */
+#if !BENCH_NOSESS                                      /* BENCH_NOSESS (2026-11-28, owner: "Bench without USB HOST", DUELL 1.5): no session copy, the music is not put back after a run (the unit is erased after the check) */
 static project_t bench_saved __attribute__((section(".pool.zbench")));
+#endif
 static struct {                                        /* the audio side's words the rows set (the UI's own syncs do not run while the BENCH screen is up) */
     uint32_t cmp;
     uint8_t wd, bm, mods, mode, xf, split;   /* (item 160: no BALANCE word: the parts' levels are in the project restored with the session) */
@@ -807,8 +809,10 @@ static BENCH_FN void bench_extras_back(void)
 /* ------------------------------------------------------------------ the run --- */
 static BENCH_FN void bench_keep_session(void)
 {
+#if !BENCH_NOSESS
     project_capture(&proj_scratch);                    /* (through proj_scratch, as every other caller: a new pointer here would change */
     memcpy(&bench_saved, &proj_scratch, sizeof bench_saved);   /* how the compiler builds project.c's functions for the normal code) */
+#endif
     bench_keep.cmp = cmp_cfg;
     bench_keep.wd = wd_sel, bench_keep.bm = bm_sel, bench_keep.mods = mods_off;
     bench_keep.mode = duell_mode_req;
@@ -819,8 +823,10 @@ static BENCH_FN void bench_keep_session(void)
 static BENCH_FN void bench_restore_session(void)
 {
     transport_req = 4;                                 /* STOP ALL first */
+#if !BENCH_NOSESS
     memcpy(&proj_scratch, &bench_saved, sizeof proj_scratch);
     (void)project_restore_runtime(&proj_scratch);
+#endif
     cmp_cfg = bench_keep.cmp;
     wd_sel = bench_keep.wd, bm_sel = bench_keep.bm, mods_off = bench_keep.mods;
     duell_mode_req = bench_keep.mode;
@@ -2121,7 +2127,7 @@ static BENCH_FN void bench_con_sound(const char *p)    /* sound PART ENGINE DEAR
     for (i = 0; i < NMSLOT; i++)
         t->p[MSLOT_ID(i)] = t->p[MSLOT_ID(i) + 1] = t->p[MSLOT_ID(i) + 2] = 0;
     t->p[P_TWTYPE] = TT_OFF, t->p[P_DRV2] = 0, t->p[P_RES2] = 0;
-    XV(t, X_SUBLVL) = 0, XV(t, X_SUBHARM) = 0;
+    XV(t, X_SUBLVL) = 0, XV(t, X_DRIFT) = 0;
     t->p[P_KTRK] = 0, t->p[P_FREEA] = UF_STEPS, t->p[P_FREEB] = 40, t->p[P_FREEC] = 0, t->p[P_FREED] = 1;   /* (the filter bypassed: the budget's "MULTI off") */
     t->p[P_LD_FLT] = t->p[P_E2FLT] = t->p[P_ED_FLT] = t->p[P_L2FLT] = 0;
     t->p[P_SUS] = 127, t->p[P_CHRD] = 0, t->p[P_VOICE] = V_POLY, t->p[P_AMODE] = 0;
@@ -2187,8 +2193,10 @@ static BENCH_FN void bench_con_cal(const char *w, const char *p)   /* mods, bypa
             song.ms[0] = (int16_t)n;
         else if (bench_ieq(x, "BM") && n >= 0 && n <= (int32_t)BM_N)
             song.bm = (int16_t)n;
+        else if (bench_ieq(x, "WARM") && n >= 0 && n <= 100)   /* (2026-11-29, owner "Yes, measure": ANALOG WARMTH 0..100 %, song.ms[1], ui.c ms_sync -> aw_sel) */
+            song.ms[1] = (int16_t)n;
         else {
-            bench_err("usage: master COMP 0..8 | WIDTH 0..200 | BM 0..11");
+            bench_err("usage: master COMP 0..8 | WIDTH 0..200 | BM 0..11 | WARM 0..100");
             return;
         }
         bench_say("OK master", x, 0);

@@ -1,10 +1,10 @@
-# Known limits: DUELL 1.3.7
+# Known limits: DUELL 1.5
 
 **DUELL**
 MultiMorphing Bitimbral Synthesizer
 by OSCILL/R
 
-What you can meet in 1.3.7, in plain words. More detail in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+What you can meet in 1.5, in plain words. More detail in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 - **Units tested.** DUELL has run on two FM-1 units, the author's, and more than 100 people have installed it through the Firmware Hub. Cables and hubs are untested.
 - **The way back (V15 or V16)** has worked for the author. There is no known rollback beyond it. See [RECOVERY.md](RECOVERY.md).
@@ -12,7 +12,6 @@ What you can meet in 1.3.7, in plain words. More detail in [KNOWN_ISSUES.md](KNO
 - **Hidden destinations.** LFO DEPTH and DEPTH 2 do not show as matrix destinations (the depth cards of the pages move them). Two patches, #28 TORCH SONG and #108 YO YA, still carry an aftertouch route to the hidden DEPTH 2, so their LFO 2 does nothing without aftertouch.
 - **KEY VELOCITY is on by default.** A very hard press can come out quiet; the feel has not been measured. You can switch it off in SETTINGS > PLAYING. AFTERTOUCH is on by default too.
 - **The editor has no MIDI MAP tab.** Assign CCs with SETTINGS > MIDI > MIDI LEARN on the unit.
-- **SUB HARMONICS is switched off.** The HARM card is not on the SUB OSC page; CC17 has no effect.
 - **No switch in SETTINGS and no notice for the second core.** The fallback to one core is automatic and silent.
 - **No error screen in the update loader.** The update screen shows progress only; if a write fails the installer page tells you.
 - **MIDI** is not tested with many devices.

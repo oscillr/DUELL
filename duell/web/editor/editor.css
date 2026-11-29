@@ -70,7 +70,7 @@ html:not([data-scheme=dark]) #top .hdr { filter: invert(1); }
 .card > h3, .block > h3 { margin: -1px 0 var(--lv) -1px; height: var(--ttlh); display: flex; align-items: stretch; gap: 6px; font-size: var(--ttlfs); font-weight: 700; letter-spacing: .08em; min-width: 0; }
 .ttl { display: inline-flex; align-items: center; padding: 0 8px; background: color-mix(in srgb, var(--acc) 16%, var(--bg)); color: var(--fg); border: 1px solid var(--line); border-top-left-radius: 2px; border-bottom-right-radius: 3px; white-space: nowrap; flex: none; cursor: default; }
 .cardtools { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; flex: none; padding-top: 2px; }
-.cardtools button.small, .tabs .byp { font-size: 10px; padding: 0 7px; height: calc(var(--ttlh) - 3px); line-height: 1; font-weight: 600; letter-spacing: .04em; }
+.cardtools button.small, .tabs .byp { font-size: 12px; padding: 0 7px; height: calc(var(--ttlh) - 1px); line-height: 1; font-weight: 600; letter-spacing: .04em; }
 .byp.on { background: var(--warn); border-color: var(--warn); color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--rg) var(--cg); }
 .card.five .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* CYCLE ENV: five controls in one row (cloud job F) */
@@ -301,9 +301,22 @@ dialog.ask .row > label.row { margin: 0; }
 .engline { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; padding: 10px 4px 8px; }   /* (the ENGINE selector's own full-width line, the tab's first element) */
 .engline .lab { white-space: nowrap; font-weight: 700; letter-spacing: .06em; }
 .engline select { width: 100%; min-width: 0; font-size: 1.15em; padding: 6px 10px; }
-.col.glob .tab { padding: 3px 7px; letter-spacing: .02em; }
+.col.glob .tab { padding: 3px 5px; letter-spacing: .02em; }   /* (2026-11-26: DRY inside the column) */
 .hgrid .cell .lab { min-width: max-content; }
 .seg { padding: 0 2px; letter-spacing: 0; }
 /* (from 700 px high the MIXER line has a row of its own under PART n and Undo; at 720 they share one row: the tabs need the room) */
 @media (min-height: 700px) { .rowhead { flex-wrap: wrap; row-gap: 5px; } .rowhead > .block { order: 3; flex-basis: 100%; } .rowhead > .grow-u { margin-left: auto; } }
 .hgrid .cell .right { min-width: 40px; }
+
+/* MORPH in the PATCH box (owner 2026-11-26: as L/RRY's), on its own full row: the slider takes the room, "edits: A / B" shown at every width (review 2026-11-26) */
+.patchblock .hgrid .cell.morphcell { grid-column: 1 / -1; display: grid; grid-template-columns: auto 22px minmax(0, 1fr) 22px 32px auto auto; column-gap: 8px; align-items: center; }
+.morphcell .mrolls { display: inline-flex; gap: 4px; } .morphcell .mrolls[hidden] { display: none; }
+.morphcell .mroll { font-size: 12px; padding: 0 6px; height: 20px; }
+.hgrid .cell.morphcell[hidden] { display: none; }
+.hgrid .cell.morphcell > * { order: 0; }
+.morphcell .lab { color: var(--acc); }
+.morphcell .mend { width: 22px; height: 18px; padding: 0; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--fg); cursor: pointer; }
+.morphcell .mend.on { background: var(--acc); border-color: var(--acc); color: var(--accfg); }
+.hgrid .cell.morphcell .right { min-width: 0; text-align: right; }
+.morphcell .where { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.morphcell .where em { font-style: normal; font-weight: 700; color: var(--acc); }

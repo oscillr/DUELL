@@ -75,7 +75,7 @@ export function checkObject(id, b) {
     if (n < REC_FIX || n > PATCH_MAX) return "not a patch record (its size)";
     if (b[2] || b[3]) return "not a patch record as it is backed up (the slot and revision bytes are not 0)";
     const why = recordProblem(b);
-    if (why && (b[4] & (16 | 64))) return "a patch record of an older DUELL version, which this firmware does not load; make a new backup with this version";   // (PT_VER 3: the extension block and bitmap flags, 16 and 64)
+    if (why && (b[4] & 64)) return "a patch record of an older DUELL version, which this firmware does not load; make a new backup with this version";   // (PT_VER 3: the bitmap flag 64; 16 is ANALOG DRIFT's mark since 1.4, upreset.c PTF_DR)
     return why ? `damaged patch record (${why})` : null;
   }
   if (groupOf(id)?.key === "multis") {

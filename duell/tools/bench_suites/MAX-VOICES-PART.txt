@@ -1,4 +1,4 @@
-# MAX-VOICES-PART (owner, 2026-11-08): ONE part plays alone (the other part has the same sound loaded and is silent), keys added one at a time
+# MAX-VOICES-PART (owner, 2026-11-08; 2026-11-28 DUELL 1.5: ANALOG DRIFT 64 on both parts in every test, slot 137; ANALOG WARMTH runs at the unit's 17 %): ONE part plays alone (the other part has the same sound loaded and is silent), keys added one at a time
 # every 0.25 s up to 12 (PHYSICAL 3): how many voices that part gets from the two cores. Part 1 alone and part 2 alone, MORPH A and B.
 suite MAX-VOICES-PART
 
@@ -6,6 +6,8 @@ test MP_LOFI_A_P1  LOFI, everything on and moving, MORPH A, part 1 ALONE, keys a
 mode STEREO
 sound 1 LOFI DEAR
 sound 2 LOFI DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -170,6 +172,8 @@ test MP_LOFI_A_P2  LOFI, everything on and moving, MORPH A, part 2 ALONE, keys a
 mode STEREO
 sound 1 LOFI DEAR
 sound 2 LOFI DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -334,6 +338,8 @@ test MP_LOFI_B_P1  LOFI, everything on and moving, MORPH B, part 1 ALONE, keys a
 mode STEREO
 sound 1 LOFI DEAR
 sound 2 LOFI DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -498,6 +504,8 @@ test MP_LOFI_B_P2  LOFI, everything on and moving, MORPH B, part 2 ALONE, keys a
 mode STEREO
 sound 1 LOFI DEAR
 sound 2 LOFI DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -662,6 +670,8 @@ test MP_ANALOG_A_P1  ANALOG, everything on and moving, MORPH A, part 1 ALONE, ke
 mode STEREO
 sound 1 ANALOG DEAR
 sound 2 ANALOG DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -826,6 +836,8 @@ test MP_ANALOG_A_P2  ANALOG, everything on and moving, MORPH A, part 2 ALONE, ke
 mode STEREO
 sound 1 ANALOG DEAR
 sound 2 ANALOG DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -990,6 +1002,8 @@ test MP_ANALOG_B_P1  ANALOG, everything on and moving, MORPH B, part 1 ALONE, ke
 mode STEREO
 sound 1 ANALOG DEAR
 sound 2 ANALOG DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1154,6 +1168,8 @@ test MP_ANALOG_B_P2  ANALOG, everything on and moving, MORPH B, part 2 ALONE, ke
 mode STEREO
 sound 1 ANALOG DEAR
 sound 2 ANALOG DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1318,6 +1334,8 @@ test MP_WAVE_A_P1  WAVE, everything on and moving, MORPH A, part 1 ALONE, keys a
 mode STEREO
 sound 1 WAVE DEAR
 sound 2 WAVE DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1482,6 +1500,8 @@ test MP_WAVE_A_P2  WAVE, everything on and moving, MORPH A, part 2 ALONE, keys a
 mode STEREO
 sound 1 WAVE DEAR
 sound 2 WAVE DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1646,6 +1666,8 @@ test MP_WAVE_B_P1  WAVE, everything on and moving, MORPH B, part 1 ALONE, keys a
 mode STEREO
 sound 1 WAVE DEAR
 sound 2 WAVE DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1810,6 +1832,8 @@ test MP_WAVE_B_P2  WAVE, everything on and moving, MORPH B, part 2 ALONE, keys a
 mode STEREO
 sound 1 WAVE DEAR
 sound 2 WAVE DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -1974,6 +1998,8 @@ test MP_PHYSICAL_A_P1  PHYSICAL, everything on and moving, MORPH A, part 1 ALONE
 mode STEREO
 sound 1 PHYS DEAR
 sound 2 PHYS DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -2129,6 +2155,8 @@ test MP_PHYSICAL_A_P2  PHYSICAL, everything on and moving, MORPH A, part 2 ALONE
 mode STEREO
 sound 1 PHYS DEAR
 sound 2 PHYS DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -2284,6 +2312,8 @@ test MP_PHYSICAL_B_P1  PHYSICAL, everything on and moving, MORPH B, part 1 ALONE
 mode STEREO
 sound 1 PHYS DEAR
 sound 2 PHYS DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4
@@ -2439,6 +2469,8 @@ test MP_PHYSICAL_B_P2  PHYSICAL, everything on and moving, MORPH B, part 2 ALONE
 mode STEREO
 sound 1 PHYS DEAR
 sound 2 PHYS DEAR
+set 1 137 64
+set 2 137 64
 mods ALL ON
 mods SENDS ON
 master COMP 4

@@ -175,7 +175,7 @@ export const GLOBAL = {
   25: ["SPREAD", "How far the PING-PONG repeats go left and right."],
   26: ["PITCH", "Pitch of the shimmered return: an octave up or down."],
 };
-// the MASTER stages and the SIDECHAIN setup (MENU settings, layout.json L.MASTER / L.COMP / L.MSTG / L.SIDECH)
+// the MASTER stages and the SIDECHAIN setup (MENU settings, layout.json L.MASTER / L.COMP / L.MSTG / L.SIDECH; 1.4: the CHORUS box's HISS, L.CHS)
 export const MASTER = {
   BMONO: ["BASS MONO", "Below this frequency both channels play the same (a tight, centred bass). OFF passes the stereo as it is."],
   THRESH: ["THRESHOLD", "Level above which the compressor turns the mix down."],
@@ -183,6 +183,7 @@ export const MASTER = {
   ATTACK: ["ATTACK", "How fast the compressor reacts."],
   RELEASE: ["RELEASE", "How fast the compressor lets go."],
   WIDTH: ["WIDTH", "100 % is the mix as it is; less narrows it towards mono, more widens it (only above 125 Hz)."],
+  HISS: ["HISS", "The faint hiss of an old bucket-brigade chorus chip, heard only while something plays. OFF leaves the chorus clean."],
   CH: ["CHANNEL", "MIDI channel that starts this part's ducking when its DUCK SOURCE is MIDI NOTE."],
   NOTE: ["NOTE", "MIDI note that starts this part's ducking when its DUCK SOURCE is MIDI NOTE."],
 };
@@ -244,11 +245,11 @@ export const VALUE_NAMES = {
   111: { PART: "OTHER PART", MIDI: "MIDI NOTE", PUMP: "TEMPO PUMP" },
   // the matrix lists (owner, T0229: working docs/MATRIX_LIST_PREVIEW.md, word for word; the groups: MATRIX_GROUPS below)
   src: { LFO1: "LFO 1", AENV: "AMP ENV", VEL: "VELOCITY", KEY: "KEY TRACK", RAND: "RANDOM", MODW: "MOD WHEEL", AT: "AFTERTOUCH", EXPR: "EXPRESSION", "S&H": "SAMPLE AND HOLD", SLEW: "SMOOTH RANDOM", ENV2: "FILTER ENV", LFO2: "LFO 2", MORPH: "MORPH", DUCK: "DUCK", CYCLE: "CYCLE", BREATH: "BREATH", FOOT: "FOOT" },   // (owner 2026-10-25: "we don't need to say controller; breath and foot is enough")
-  dst: { PITCH: "PITCH", VIB: "LFO 1 DEPTH", CUT: "MULTI CUTOFF", FRES: "MULTI RES", FMODE: "MULTI MODE", E2FLT: "FILTER ENV MULTI CUTOFF", AMP: "AMP LEVEL", TRIM: "PATCH LEVEL", PAN: "PAN",
+  dst: { PITCH: "PITCH", VIB: "LFO 1 PITCH DEPTH", CUT: "MULTI CUTOFF", FRES: "MULTI RES", FMODE: "MULTI MODE", E2FLT: "FILTER ENV MULTI CUTOFF", AMP: "AMP LEVEL", TRIM: "PATCH LEVEL", PAN: "PAN",
     SHP: "TIMBRE", E2SHP: "FILTER ENV TIMBRE", SAT: "SATURATION", "INS A": "INSERT A", "INS B": "INSERT B", "INS C": "INSERT C", IMIX: "INSERT MIX", DUCK: "DUCK DEPTH",
     EQLOW: "EQ LOW GAIN", EQMID: "EQ MID GAIN", EQHI: "EQ HIGH GAIN", CHO: "CHORUS SEND", DLY: "DELAY SEND", REV: "REVERB SEND", CRT: "CHORUS RATE", CDP: "CHORUS DEPTH",
-    FDBK: "DELAY FEEDBACK", DMDEP: "DELAY MOD DEPTH", DMRAT: "DELAY MOD RATE", RSIZE: "REVERB SIZE", RDAMP: "REVERB DAMPING", RAT1: "LFO 1 RATE", DEP1: "LFO 1 LEVEL",
-    RAT2: "LFO 2 RATE", DEP2: "LFO 2 LEVEL", AATK: "AMP ENV ATTACK", ADEC: "AMP ENV DECAY", ASUS: "AMP ENV SUSTAIN", AREL: "AMP ENV RELEASE", ATK2: "FILTER ENV ATTACK", DEC2: "FILTER ENV DECAY", SUS2: "FILTER ENV SUSTAIN", REL2: "FILTER ENV RELEASE",
+    FDBK: "DELAY FEEDBACK", DMDEP: "DELAY MOD DEPTH", DMRAT: "DELAY MOD RATE", RSIZE: "REVERB SIZE", RDAMP: "REVERB DAMPING", RAT1: "LFO 1 RATE", DEP1: "LFO 1 DEPTH",
+    RAT2: "LFO 2 RATE", DEP2: "LFO 2 DEPTH", AATK: "AMP ENV ATTACK", ADEC: "AMP ENV DECAY", ASUS: "AMP ENV SUSTAIN", AREL: "AMP ENV RELEASE", ATK2: "FILTER ENV ATTACK", DEC2: "FILTER ENV DECAY", SUS2: "FILTER ENV SUSTAIN", REL2: "FILTER ENV RELEASE",
     CUT2: "TWIN CUTOFF", FRES2: "TWIN RES", FDRV: "FILTER DRIVE", FBLND: "FILTER BLEND", SUBLV: "SUB LEVEL" },
   g2: { INT: "INTERNAL", TRS: "TRS MIDI" },
   g14: { "OWN CH": "PART CHANNEL", SELECTED: "ANY CHANNEL" },

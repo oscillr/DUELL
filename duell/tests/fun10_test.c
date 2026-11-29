@@ -101,7 +101,7 @@ static int lfo(void)
     trk_note_on(t, 60, 100);
     ok = t->lfo_ph == 32u << 25 && t->lfo_fade == 0;
     trk_all_off(t);
-    for (b = 0; b < 2000u; b++) env_tick(t, &t->v[0]);
+    for (b = 0; b < 2000u; b++) env_tick(t, &t->v[0], 4096);   /* (1.4: 4096 = no ANALOG DRIFT) */
     for (i = 0; i < NVOICE_PLAY; i++) t->v[i].gate = 0;
     t->p[P_LTRIG] = 1;
     t->lfo_ph = 0x55555555u;

@@ -2941,9 +2941,9 @@ static int engine_cycle(const char *const *want, uint32_t n)   /* EDIT tapped fr
 }
 static int test_edit_cycle(void)
 {
-    static const char *const CYC_A[] = {"ENGINE", "EDIT 1", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "VOICE 1/2", "VOICE 2/2", "ENGINE"};   /* (0.2.21, signal order; cloud job H: SUB OSC before filter 1, TWIN FILTER after it, TWIN MOD and CHAIN only while filter 2 runs; cloud job J: ANALOG has no EDIT 2 and no VCF page any more) */
+    static const char *const CYC_A[] = {"ENGINE", "EDIT 1", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "VOICE 1/3", "VOICE 2/3", "ENGINE"};   /* (0.2.21, signal order; cloud job H: SUB OSC before filter 1, TWIN FILTER after it, TWIN MOD and CHAIN only while filter 2 runs; cloud job J: ANALOG has no EDIT 2 and no VCF page any more) */
     static const char *const CYC_D[] = {"ENGINE", "EDIT 1", "EDIT 2", "OP1 ENV", "OP2 ENV", "OP3 ENV", "OP4 ENV",
-                                        "OP LEVEL", "VOICE 1/2", "VOICE 2/2", "ENGINE"};
+                                        "OP LEVEL", "VOICE 1/3", "VOICE 2/3", "ENGINE"};
     int bad = 0, ok;
     uint32_t i;
     ui_power_on();
@@ -2956,7 +2956,7 @@ static int test_edit_cycle(void)
     bad += check("one ENGINE page, EDIT's (DUELL 3.6)", ok == 1);
     set_engine_of(TSEL, 0);
     TSEL->p[P_TWTYPE] = 0;                              /* (0.2.31: ANALOG's first default sound runs filter 2, which adds TWIN MOD and TWIN CHAIN; the order is tested with filter 2 off) */
-    bad += check("EDIT cycle (ANALOG): EDIT 1 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER VOICE 1/2 VOICE 2/2 ENGINE (no EDIT 2: its eighth card is unused)", engine_cycle(CYC_A, NELEM(CYC_A)));
+    bad += check("EDIT cycle (ANALOG): EDIT 1 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER VOICE 1/3 VOICE 2/3 ENGINE (no EDIT 2: its eighth card is unused)", engine_cycle(CYC_A, NELEM(CYC_A)));
     set_engine_of(TSEL, 1);
     bad += check("EDIT cycle (engine 1 asked for: DIGITAL retired in 0.2.14): ANALOG's", TSEL->eng_req == 0u && engine_cycle(CYC_A, NELEM(CYC_A)));
     for (i = 0, ok = 1; i < NPAGES; i++)
@@ -3134,7 +3134,7 @@ static int test_quick_layers(void)
         btn_up(LB[i]); frame();
         ok &= !flash && !at_home() && (LB[i] == B_GLO ? str_eq(cur_page()->title, "SONG") :
                                      LB[i] == B_SCL ? cur_page()->fam == FAM_SCL : str_eq(cur_page()->title, "ENGINE"));
-        hint &= msg_is(HINT[i]);
+        hint &= !msg_is(HINT[i]);                      /* (owner 2026-11-24: no hint after a tap, the header shows) */
         go_main_to(HP_MORPH); frame();
         btn_down(LB[i]); frames(368);
         ok &= !ui.layer;
@@ -3152,7 +3152,7 @@ static int test_quick_layers(void)
         ok &= at_home() && !ui.layer;
     }
     bad += check("GLO SCL EDIT: a tap opens the page, held past HOLD the map (no page), a key: the map at once", ok);
-    bad += check("  after a tap \"HOLD [BTN] QUICK\" until the layer has been opened once", hint);
+    bad += check("  a tap shows no \"HOLD [BTN] QUICK\" hint (owner 2026-11-24)", hint);
     {
         persist_t p = {0};
         p.magic = PERSIST_MAGIC; p.panel = panel;
@@ -3502,8 +3502,8 @@ static int test_bughunt_ui(void)
     ui_power_on();
     layer_seen = 0;
     press(B_EDIT);
-    bad += check("EDIT tap = RENAME on USER: no layer hint over NAME (elsewhere the hint as before)",
-                 ok && msg_is("HOLD [EDIT] QUICK"));
+    bad += check("EDIT tap = RENAME on USER: no layer hint over NAME (and none elsewhere, owner 2026-11-24)",
+                 ok && !msg_is("HOLD [EDIT] QUICK"));
     return bad;
 }
 
@@ -3540,20 +3540,20 @@ static int test_chord_page(void)
     ok = str_eq(cur_page()->title, "CHORD") && cur_page()->graph == GR_CHORD && cur_page()->fam == FAM_SCL && !page_global(cur_page());
     ok &= badge_lit() == 1u;
     song.sel = 1; ok &= badge_lit() == 2u; song.sel = 0;
-    bad += check("SCL tapped again: the CHORD page (CHRD VOIC: the selected part's, its badge alone lit; K3 K4 no card: TRANSPOSE is the patch's, on VOICE 1/2)", ok && cur_page()->id[0] == P_CHRD &&
+    bad += check("SCL tapped again: the CHORD page (CHRD VOIC: the selected part's, its badge alone lit; K3 K4 no card: TRANSPOSE is the patch's, on VOICE 1/3)", ok && cur_page()->id[0] == P_CHRD &&
                  cur_page()->id[1] == P_VOIC && cur_page()->id[2] == 0xFFu && cur_page()->id[3] == 0xFFu);
-    for (i = 0, ok = 0; i < NPAGES; i++)                   /* TRANSPOSE: one page, VOICE 1/2 K4 (a patch page: EDIT, the part's sound) */
-        if (str_eq(PAGES[i].title, "VOICE 1/2"))
+    for (i = 0, ok = 0; i < NPAGES; i++)                   /* TRANSPOSE: one page, VOICE 1/3 K4 (a patch page: EDIT, the part's sound) */
+        if (str_eq(PAGES[i].title, "VOICE 1/3"))
             ok = PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_VOICE && PAGES[i].id[1] == P_PRIO && PAGES[i].id[2] == P_DETUNE &&
                  PAGES[i].id[3] == P_TRANS;
     for (i = 0; i < NPAGES; i++) {
         uint32_t k;
         for (k = 0; k < 4u; k++)
-            ok &= PAGES[i].id[k] != P_TRANS || str_eq(PAGES[i].title, "VOICE 1/2");
+            ok &= PAGES[i].id[k] != P_TRANS || str_eq(PAGES[i].title, "VOICE 1/3");
     }
-    bad += check("  TRANSPOSE (TRN, -24..+24 semitones) is VOICE 1/2's K4 (MODE PRIORITY DETUNE TRANSPOSE) and on no other page", ok &&
+    bad += check("  TRANSPOSE (TRN, -24..+24 semitones) is VOICE 1/3's K4 (MODE PRIORITY DETUNE TRANSPOSE) and on no other page", ok &&
                  TP[P_TRANS].min == -24 && TP[P_TRANS].max == 24 && TP[P_TRANS].def == 0);
-    go_title("VOICE 1/2"); frame();
+    go_title("VOICE 1/3"); frame();
     t->p[P_TRANS] = 0;
     turn(EN_K4, -40); frame();
     ok = t->p[P_TRANS] == -24;
@@ -3561,7 +3561,7 @@ static int test_chord_page(void)
     ok &= card_match(3, "TRANSPOSE");                      /* (the card's text: only where the text hook is built) */
 #endif
     t->p[P_TRANS] = 0;
-    bad += check("  VOICE 1/2: K4 turns TRANSPOSE (held at -24 at the end), the card says TRANSPOSE", ok);
+    bad += check("  VOICE 1/3: K4 turns TRANSPOSE (held at -24 at the end), the card says TRANSPOSE", ok);
     go_title("CHORD"); frame();
     for (i = 0, ok = 1; i < NPAGES; i++)                   /* no page of the family mixes global and part controls */
         if (PAGES[i].fam == FAM_SCL) {
@@ -5508,7 +5508,7 @@ static int test_seq_tools(void)
     ui_power_on();
     go_page(GR_ROLL); frame();
     press(B_SEQ); frames(320);
-    ok = cur_page()->graph == GR_EVENTS && str_eq(cur_page()->title, "AUTOMATION") && msg_is("HOLD [SEQ] QUICK");
+    ok = cur_page()->graph == GR_EVENTS && str_eq(cur_page()->title, "AUTOMATION") && !msg_is("HOLD [SEQ] QUICK");
     press(B_SEQ); frames(320);
     ok &= cur_page()->graph == GR_ROLL;
     press(B_SEQ); frames(320);
@@ -6018,7 +6018,7 @@ static int test_rec_layer(void)
     go_title("AMP ENV"); frame();
     n = ui.page;
     press(B_REC);
-    ok = song.rec == 1u && transport_req == 1u && msg_is("HOLD [REC] QUICK");   /* (until it has been opened once) */
+    ok = song.rec == 1u && transport_req == 1u && !msg_is("HOLD [REC] QUICK");   /* (no hint, owner 2026-11-24) */
     frames(64);
     press(B_REC);
     frames(500);
@@ -6183,7 +6183,7 @@ static int test_patch_accel(void)
     return bad;
 }
 
-/* DUELL 1.1 (owner 2026-10-27, HANDOFF_V2 item 141): ONE pitch setting, TRANSPOSE (TRN, P_TRANS, -24..+24 semitones), STORED WITH THE PATCH: VOICE 1/2 K4; the CHORD page is
+/* DUELL 1.1 (owner 2026-10-27, HANDOFF_V2 item 141): ONE pitch setting, TRANSPOSE (TRN, P_TRANS, -24..+24 semitones), STORED WITH THE PATCH: VOICE 1/3 K4; the CHORD page is
  * K1 CHRD, K2 VOIC, K3 STRUM (item 144), K4 free; the KEY OFFSET is gone (ext.h X27 is STRUM now). A default sound sets 0, a saved patch its own, undo swaps it, the keys follow it */
 static int test_transpose_patch(void)
 {
@@ -6196,23 +6196,23 @@ static int test_transpose_patch(void)
     for (i = 0, ok = 0; i < NPAGES; i++) {
         for (k = 0; k < 4u && PAGES[i].scope == SC_TRACK; k++)       /* (the part pages: a GLOBAL page's ids are G_ ids, COMPRESSOR's 28 is G_CT) */
             n += PAGES[i].id[k] == P_TRANS;
-        if (str_eq(PAGES[i].title, "VOICE 1/2"))
+        if (str_eq(PAGES[i].title, "VOICE 1/3"))
             ok = PAGES[i].fam == FAM_EDIT && PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_VOICE && PAGES[i].id[1] == P_PRIO && PAGES[i].id[2] == P_DETUNE &&
                  PAGES[i].id[3] == P_TRANS;
         if (str_eq(PAGES[i].title, "CHORD"))
             ok2 = PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_CHRD && PAGES[i].id[1] == P_VOIC && PAGES[i].id[2] == XW_BASE + X_STRUM && PAGES[i].id[3] == 0xFFu;
     }
-    bad += check("TRANSPOSE: VOICE 1/2's K4 (MODE PRIORITY DETUNE TRANSPOSE), on no other part page; -24..+24 semitones, default 0", ok && n == 1u &&
+    bad += check("TRANSPOSE: VOICE 1/3's K4 (MODE PRIORITY DETUNE TRANSPOSE), on no other part page; -24..+24 semitones, default 0", ok && n == 1u &&
                  TP[P_TRANS].min == -24 && TP[P_TRANS].max == 24 && TP[P_TRANS].def == 0 && TP[P_TRANS].fmt == F_SEMI);
     bad += check("  the CHORD page: K1 CHRD, K2 VOIC, K3 STRUM (item 144), K4 no control (TRANSPOSE left it, the KEY OFFSET is gone)", ok2);
     bad += check("  the KEY OFFSET is gone: slot 27 is STRUM now (0..100 ms, learnable; item 144), no label KOFF", X_STRUM == NX - 1 && str_eq(XTP[X_STRUM].label, "STRUM") &&
                  XTP[X_STRUM].min == 0 && XTP[X_STRUM].max == 100 && map_code_ok(XW_BASE + X_STRUM) && str_eq(label_shown("TRN"), "TRANSPOSE") && str_eq(label_shown("KOFF"), "KOFF"));
     t->p[P_VOICE] = V_UNISON;                                                   /* (all four cards: PRIORITY and DETUNE act) */
-    go_title("VOICE 1/2"); frame();
+    go_title("VOICE 1/3"); frame();
     t->p[P_TRANS] = 0;
     turn(EN_K4, -40); frame();
     ok = t->p[P_TRANS] == -24 && card_match(3, "TRANSPOSE") && card_match(2, "DETUNE");
-    bad += check("  VOICE 1/2 in UNISON: K4 turns TRANSPOSE down to -24 (held there), the card says TRANSPOSE", ok);
+    bad += check("  VOICE 1/3 in UNISON: K4 turns TRANSPOSE down to -24 (held there), the card says TRANSPOSE", ok);
     t->p[P_VOICE] = V_POLY; frame();                                            /* (POLY: PRIORITY and DETUNE hide, the cards after them move left: ui_draw.c) */
     turn(EN_K2, 3); frame();
     ok = card_match(1, "TRANSPOSE") && card_hidden(2) && card_hidden(3) && t->p[P_TRANS] > -24 && t->p[P_TRANS] <= -21;
@@ -6678,10 +6678,10 @@ static int test_menu_prefs(void)
     ui_idle = 0;
     ui_power_on(); roll_settle();
     turn(EN_K4, 1);
-    ok = song.g[G_CDEPTH] == 61 && ui.roll[3].from[0];           /* ON: CDP 60 -> 61 rolls */
+    ok = song.g[G_CDEPTH] == 85 && ui.roll[3].from[0];           /* ON: CDP 84 -> 85 rolls (default 84 since 2026-11-24) */
     ui_power_on(); ui_prefs = PREF_ANIM_OFF; roll_settle();      /* (ui_power_on clears the favorites record) */
     turn(EN_K4, 1);
-    ok &= song.g[G_CDEPTH] == 61 && !ui.roll[3].from[0] && roll_static_now();   /* OFF: the value at once, static */
+    ok &= song.g[G_CDEPTH] == 85 && !ui.roll[3].from[0] && roll_static_now();   /* OFF: the value at once, static */
     bpm_nudge(1);
     ok &= !ui.roll[ROLL_BPM].from[0];
     bad += check("#46 ANIM OFF: the card values and the header BPM snap (no rolling digits), the frame is static", ok);
@@ -7113,7 +7113,7 @@ static void fop_pick(uint32_t opn)                   /* KNOB 1: OP opn (1..6) */
 static int slot_own(void) { return TSEL->p[P_E7] == FM6_OWN && fm6_slot[song.sel] == FM6_OWN; }
 static int test_fm6_ops(void)
 {
-    static const char *const CYC_F[] = {"ENGINE", "EDIT 1", "EDIT 2", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "OP TUNE", "OP ENV", "OP MODE", "VOICE 1/2", "VOICE 2/2", "ENGINE"};
+    static const char *const CYC_F[] = {"ENGINE", "EDIT 1", "EDIT 2", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "OP TUNE", "OP ENV", "OP MODE", "VOICE 1/3", "VOICE 2/3", "ENGINE"};
     static const struct { const char *page; uint32_t k, off; } F[] = {
         {"OP TUNE", EN_K2, FP_FC}, {"OP TUNE", EN_K3, FP_FF}, {"OP TUNE", EN_K4, FP_OL},
         {"OP MODE", EN_K2, FP_MODE}, {"OP MODE", EN_K3, FP_DET}, {"OP MODE", EN_K4, FP_KVS},
@@ -7946,6 +7946,69 @@ static int test_item158_pc(void)
     ui.msg_t = 0;
     return bad;
 }
+/* owner 2026-11-25: ALGORITHM's message is PART 1 / PART 2 / BOTH alone, drawn as the title (face T, MORPH's rows exactly), with a triangle (the arrow's head:
+ * columns of 1, 3 .. 11 rows from the tip) pointing at the part, BOTH white with a triangle each side in its part's colour; and the footer's EDITED mark is off
+ * on every patch just loaded (sl_values left the extension slots unset: the mark lit on a fresh load) */
+static int test_algo_head(void)
+{
+    static const char *const W[3] = {"PART 1", "BOTH", "PART 2"};
+    int bad = 0, ok = 1, okt = 1, oke = 1, okd;
+    uint32_t pos, at, ta, i;
+    int32_t ty0 = -1, ty1 = -1, l, r, c, j;
+    ui_power_on();
+    settings.palette = 0; palette_set(0);
+    go_main_to(HP_MORPH);
+    frames(160);
+    screen_read();
+    if (i157_find("MORPH", &ta)) { ty0 = txt_log[ta].y0; ty1 = txt_log[ta].y1; }
+    for (pos = 0; pos < 3u; pos++) {
+        ui.msg_t = 0;
+        algo_say(pos);
+        screen_read();
+        if (!i157_find(W[pos], &at)) { printf("    algo head: '%s' not in the header\n", W[pos]); ok = okt = 0; continue; }
+        ok &= ui.msg_t && txt_log[at].f == (const void *)&AF_T && txt_log[at].y0 == ty0 && ty0 >= 0;   /* (the capitals' top row and the face: the baseline; MORPH's O dips a row lower) */
+        if (!(ui.msg_t && txt_log[at].f == (const void *)&AF_T && txt_log[at].y0 == ty0)) printf("    algo head: '%s' face %s rows %d .. %d, MORPH %d .. %d\n", W[pos], txt_log[at].f == (const void *)&AF_T ? "T" : "other", txt_log[at].y0, txt_log[at].y1, ty0, ty1);
+        for (c = 0; c < 2; c++) {                     /* c 0: the left triangle (part 1's colour), 1: the right one (part 2's) */
+            int want = pos == 1u || (int32_t)(pos >> 1) == c, ok1 = 1;
+            int32_t x0 = c ? txt_log[at].x1 + 1 : UT_CAP_X + UT_CAP_W, x1 = c ? 240 - UT_CAP_X - UT_CAP_W - 1 : txt_log[at].x0 - 1;
+            i157_ink(T_PTHEME(c), x0, x1, &l, &r);
+            if (!want) { okt &= r < 0; continue; }
+            ok1 = r - l + 1 == HEAD_ARROW_HEAD;
+            for (j = 0; j < HEAD_ARROW_HEAD && ok1; j++)   /* column j from the tip */
+                ok1 &= i157_col(T_PTHEME(c), c ? r - j : l + j) == (2 * j + 1 > AF_T_CAP_H ? AF_T_CAP_H : 2 * j + 1);
+            ok1 &= c ? l - txt_log[at].x1 >= HEAD_ARROW_SP : txt_log[at].x0 - r >= HEAD_ARROW_SP;
+            if (!ok1) printf("    algo head: '%s' triangle %s: columns %d .. %d, word %d .. %d\n", W[pos], c ? "right" : "left", l, r, txt_log[at].x0, txt_log[at].x1);
+            okt &= ok1;
+        }
+        okt &= pos == 1u ? i157_ink_white_some() : i157_ink_white_none();
+    }
+    ui.msg_t = 0;
+    bad += check("owner 2026-11-25: ALGORITHM says PART 1 / BOTH / PART 2 alone, in the title's face on MORPH's rows exactly", ok);
+    bad += check("owner 2026-11-25:   .. a triangle pointing at the part (BOTH: one each side, each in its part's colour, the word white), 3 px or more from the word", okt);
+    for (i = 0; i < UP_SLOTS; i++) {                 /* every patch just loaded: no EDITED mark */
+        volatile int16_t junk[EXT_P_LEN * 4];       /* (the stack left dirty, as on the unit) */
+        for (j = 0; j < (int32_t)(EXT_P_LEN * 4); j++) junk[j] = (int16_t)(0x5A5A + j);
+        ui_power_on();
+        pc_recall(song.sel, i, 0);                  /* (the selected part: the one the footer shows) */
+        frames(4);
+        if (snd_differs(TSEL, 1u) == 1u) {
+            int16_t v[EXT_P_LEN];
+            uint32_t q;
+            if (oke) {
+                sl_values(slot_of(TSEL), v);
+                for (q = 0; q < EXT_P_LEN; q++)
+                    if (q < P_COUNT ? !param_kept(q) && TSEL->p[q] != v[q] : q >= XW_BASE && TSEL->p[q] != v[q])
+                        printf("    edited mark: slot %u: id %u %s part %d saved %d (slot_of %u, user %u)\n", i + 1u, q, q < P_COUNT ? param_desc_of(TSEL->eng_req, q)->label : "ext", TSEL->p[q], v[q], slot_of(TSEL), TSEL->user);
+            }
+            oke = 0;
+        }
+    }
+    TSEL->p[P_E0] = (int16_t)(TSEL->p[P_E0] == 0 ? 1 : 0);
+    okd = snd_differs(TSEL, 1u) == 1u;
+    bad += check("owner 2026-11-25: the footer's EDITED mark is off on each of the 128 patches just loaded", oke);
+    bad += check("owner 2026-11-25:   .. and on at a changed value", okd);
+    return bad;
+}
 static int test_item152_matrix(void)
 {
     int bad = 0, ok_face = 1, ok_fit = 1, seen_t = 0, seen_l = 0, ok_view = 1;
@@ -8009,7 +8072,7 @@ static int test_item152_matrix(void)
 }
 
 /* ---------------------------------------------------------------- item 156 (owner-approved design: the CELL pages, TEMPLATE 8) --- */
-/* The pages whose picture was only the calm curve (CHORUS, DELAY 1/2, DELAY 2/2, REVERB, SHIMMER, DUCK 1/2, DUCK 2/2, VOICE 1/2, VOICE 2/2, EDIT 1, EDIT 2; not ARP 3/3: it keeps its old layout and live scope) have no picture: the cards that show are big cells,
+/* The pages whose picture was only the calm curve (CHORUS, DELAY 1/2, DELAY 2/2, REVERB, SHIMMER, DUCK 1/2, DUCK 2/2, VOICE 1/3, VOICE 2/3, EDIT 1, EDIT 2; not ARP 3/3: it keeps its old layout and live scope) have no picture: the cards that show are big cells,
  * placed by their number (4: 2 x 2 of 116 x 92 at x 3 / 121, y 27 / 124; 3: one 234 wide on top, two under it; 2: two wide rows; 1: one wide on top). The expected rectangles are written here from the design,
  * not taken from the firmware. A CHOICE has a segment bar: 1/N of the track at the option's place in the knob's order (a switch: a half); a value keeps its bar from the left */
 static void c156_rect(uint32_t n, uint32_t k, int32_t r[4])
@@ -8067,8 +8130,8 @@ static int test_item156_cells(void)
         {"DELAY 2/2", -1, -1, -1, 0, -1, 1, 3}, {"DELAY 2/2", -1, -1, -1, 2, -1, 1, 2},
         {"DUCK 1/2", -1, -1, 3, -1, -1, 0, 1}, {"DUCK 1/2", -1, -1, 0, -1, -1, 0, 3}, {"DUCK 1/2", -1, -1, 1, -1, -1, 0, 3}, {"DUCK 1/2", -1, -1, 2, -1, -1, 0, 3},
         {"DUCK 2/2", -1, -1, 0, -1, -1, 0, 3},          /* (item 158: DUCK 2/2 with SOURCE OFF has no card: it is out of the page order, test_item158_pages) */
-        {"VOICE 1/2", -1, V_POLY, -1, -1, -1, 0, 2}, {"VOICE 1/2", -1, V_MONO, -1, -1, -1, 0, 3}, {"VOICE 1/2", -1, V_LEGATO, -1, -1, -1, 0, 3}, {"VOICE 1/2", -1, V_UNISON, -1, -1, -1, 0, 4},
-        {"VOICE 2/2", -1, V_POLY, -1, -1, -1, 0, 4}, {"VOICE 2/2", -1, V_MONO, -1, -1, -1, 0, 3}, {"VOICE 2/2", -1, V_UNISON, -1, -1, -1, 0, 4}, {"VOICE 2/2", -1, V_POLY, -1, -1, -1, 1, 3},
+        {"VOICE 1/3", -1, V_POLY, -1, -1, -1, 0, 2}, {"VOICE 1/3", -1, V_MONO, -1, -1, -1, 0, 3}, {"VOICE 1/3", -1, V_LEGATO, -1, -1, -1, 0, 3}, {"VOICE 1/3", -1, V_UNISON, -1, -1, -1, 0, 4},
+        {"VOICE 2/3", -1, V_POLY, -1, -1, -1, 0, 4}, {"VOICE 2/3", -1, V_MONO, -1, -1, -1, 0, 3}, {"VOICE 2/3", -1, V_UNISON, -1, -1, -1, 0, 4}, {"VOICE 2/3", -1, V_POLY, -1, -1, -1, 1, 3},
         {"EDIT 1", 0, -1, -1, -1, -1, 0, 2}, {"EDIT 1", 2, -1, -1, -1, -1, 0, 3}, {"EDIT 1", 3, -1, -1, -1, -1, 0, 4}, {"EDIT 1", 5, -1, -1, -1, -1, 0, 4}, {"EDIT 1", 6, -1, -1, -1, -1, 0, 2},
         {"EDIT 1", 9, -1, -1, -1, -1, 0, 4}, {"EDIT 1", 11, -1, -1, -1, -1, 0, 2}, {"EDIT 1", 14, -1, -1, -1, -1, 0, 3},
         {"EDIT 2", 3, -1, -1, -1, -1, 0, 1}, {"EDIT 2", 5, -1, -1, -1, -1, 0, 1}, {"EDIT 2", 9, -1, -1, -1, -1, 0, 1},
@@ -8154,7 +8217,7 @@ static int test_item156_cells(void)
                 }
             }
     }
-    bad += check("item 156: the CELL pages (CHORUS, DELAY 1/2, 2/2, REVERB, SHIMMER, DUCK 1/2, 2/2, VOICE 1/2, 2/2, EDIT 1, EDIT 2): template 8, as many cells as cards show in every state (modes, SOURCE, engines, DUEL)", ok_n);
+    bad += check("item 156: the CELL pages (CHORUS, DELAY 1/2, 2/2, REVERB, SHIMMER, DUCK 1/2, 2/2, VOICE 1/3, 2/2, EDIT 1, EDIT 2): template 8, as many cells as cards show in every state (modes, SOURCE, engines, DUEL)", ok_n);
     bad += check("item 156:   .. each cell where the design puts it (4: 2 x 2 of 116 x 92; 3: a wide one over two; 2: two wide rows; 1: one wide on top), in the columns' order", ok_geo);
     bad += check("item 156:   .. the label and the value on their rows; every text inside one cell, whole, none overlapping", ok_txt);
     bad += check("item 156:   .. nothing drawn outside the cells (no calm curve, no picture, nothing left of a card that hid)", ok_px);
@@ -8169,8 +8232,8 @@ static int test_item156_cells(void)
     bad += check("item 156:   .. the pages with a picture keep their template (EDIT 1 / 2 of WHEEL and FM6, ENGINE, SUB OSC, AMP ENV, LFO 1, ARP 1/3, ARP 3/3 (old layout), STEREO MASTER)", ok_keep);
     /* the CHOICE segments */
     {
-        static const c156_case_t RV = {"REVERB", -1, -1, -1, -1, 0, 0, 4}, DL = {"DELAY 1/2", -1, -1, -1, 0, -1, 0, 4}, VO = {"VOICE 1/2", -1, V_POLY, -1, -1, -1, 0, 2},
-                                 V2 = {"VOICE 2/2", -1, V_POLY, -1, -1, -1, 0, 4}, SH = {"SHIMMER", -1, -1, -1, -1, 3, 0, 2}, D2 = {"DUCK 2/2", -1, -1, 0, -1, -1, 0, 3};
+        static const c156_case_t RV = {"REVERB", -1, -1, -1, -1, 0, 0, 4}, DL = {"DELAY 1/2", -1, -1, -1, 0, -1, 0, 4}, VO = {"VOICE 1/3", -1, V_POLY, -1, -1, -1, 0, 2},
+                                 V2 = {"VOICE 2/3", -1, V_POLY, -1, -1, -1, 0, 4}, SH = {"SHIMMER", -1, -1, -1, -1, 3, 0, 2}, D2 = {"DUCK 2/2", -1, -1, 0, -1, -1, 0, 3};
         static const int8_t DIV_V[5] = {9, 0, 1, 12, 7}, DIV_R[5] = {0, 7, 10, 16, 2};   /* N_DIV stored -> its place by length: 4BAR first, 1/4 8th, 1/8 11th, 32T last, 1/1 3rd */
         static const int8_t SRC_V[4] = {3, 0, 1, 2};                                       /* DUCK SOURCE as the knob shows it: OFF, TEMPO PUMP, OTHER PART, MIDI NOTE */
         c156_state(&RV);
@@ -8241,7 +8304,7 @@ static int test_item156_cells(void)
     bad += check("item 156:   .. a value (REVERB SIZE) keeps its bar from the left", ok_val);
     /* a card that shows or hides moves the cells: the screen equals a hard redraw (nothing stale), turning the knob as the owner does */
     {
-        c156_case_t d = {"DUCK 1/2", -1, -1, 0, -1, -1, 0, 3}, v = {"VOICE 1/2", -1, V_POLY, -1, -1, -1, 0, 2};
+        c156_case_t d = {"DUCK 1/2", -1, -1, 0, -1, -1, 0, 3}, v = {"VOICE 1/3", -1, V_POLY, -1, -1, -1, 0, 2};
         c156_state(&d);
         turn(EN_K1, -1);                                 /* PUMP -> OFF: 3 cells -> 1 */
         ok_redraw &= TSEL->p[P_DKSRC] == 3 && cell_n == 1u && forced_equals_now("DUCK 1/2 PUMP -> OFF");
@@ -8249,9 +8312,9 @@ static int test_item156_cells(void)
         ok_redraw &= TSEL->p[P_DKSRC] == 0 && cell_n == 3u && forced_equals_now("DUCK 1/2 OFF -> PUMP");
         c156_state(&v);
         turn(EN_K1, 3);                                  /* POLY -> UNISON: 2 -> 4 */
-        ok_redraw &= TSEL->p[P_VOICE] == V_UNISON && cell_n == 4u && forced_equals_now("VOICE 1/2 POLY -> UNISON");
+        ok_redraw &= TSEL->p[P_VOICE] == V_UNISON && cell_n == 4u && forced_equals_now("VOICE 1/3 POLY -> UNISON");
         turn(EN_K1, -2);                                 /* -> MONO: 3 */
-        ok_redraw &= TSEL->p[P_VOICE] == V_MONO && cell_n == 3u && forced_equals_now("VOICE 1/2 UNISON -> MONO");
+        ok_redraw &= TSEL->p[P_VOICE] == V_MONO && cell_n == 3u && forced_equals_now("VOICE 1/3 UNISON -> MONO");
     }
     bad += check("item 156:   .. a card showing or hiding (DUCK SOURCE, VOICE MODE turned) moves the cells: the screen equals a hard redraw, nothing stale", ok_redraw);
     ui_mode_set = DM_SPLIT; duell_mode_req = DM_SPLIT;
@@ -8547,7 +8610,7 @@ static void c158_sweep(const page_t *pg, uint32_t s, const char *nm)
 }
 static int test_item158_cells(void)
 {
-    static const char *const PG[] = {"CHORUS", "DELAY 1/2", "DELAY 2/2", "REVERB", "SHIMMER", "DUCK 1/2", "DUCK 2/2", "VOICE 1/2", "VOICE 2/2", "EDIT 1", "EDIT 2", "TEMPO"};   /* (item 162: + TEMPO) */
+    static const char *const PG[] = {"CHORUS", "DELAY 1/2", "DELAY 2/2", "REVERB", "SHIMMER", "DUCK 1/2", "DUCK 2/2", "VOICE 1/3", "VOICE 2/3", "EDIT 1", "EDIT 2", "TEMPO"};   /* (item 162: + TEMPO) */
     int bad = 0;
     uint32_t k, e, duel, pages = 0;
     c158_n = c158_t = c158_bad_in = c158_bad_face = c158_formant = c158_tn = 0;
@@ -9586,7 +9649,7 @@ int main(void)
     bad += test_head_ab_fit();                      /* (cloud job G: the A / B letter's room)
     bad += test_head_rec_foot();                    /* (DUELL 0.2.10: no number / REC mark in the header; the footer's armed mark) */
     bad += test_patch_accel();                      /* (DUELL 0.2.16: PATCHES' K1 with KNOB ACCEL ON) */
-    bad += test_transpose_patch();                  /* (DUELL 1.1, item 141: TRANSPOSE is the patch's, VOICE 1/2 K4; no KEY OFFSET) */
+    bad += test_transpose_patch();                  /* (DUELL 1.1, item 141: TRANSPOSE is the patch's, VOICE 1/3 K4; no KEY OFFSET) */
     bad += test_item152_flicker();                  /* (item 152: no blank frame on a change, PATCHES' title) */
     bad += test_item153_capsule();                  /* (item 153: M / L / U in the capsule's third cell) */
     bad += test_item152_matrix();                   /* (item 152: the MATRIX rows' Bold steps, the amounts as the fader sounds them) */
@@ -9594,6 +9657,7 @@ int main(void)
     bad += test_item162_tempo();                    /* (item 162: TEMPO a CELL page, the calm curve gone) */
     bad += test_item162_boot();                     /* (item 162: no blank frame between the splash and the page) */
     bad += test_item157_pc();                       /* (item 157: no ENGINE message; a program change's '#NN NAME' as the title, the part's colour and arrow) */
+    bad += test_algo_head();                        /* (owner 2026-11-25: ALGORITHM's PART 1 / BOTH / PART 2 with triangles on the title's rows; no EDITED mark on a fresh load) */
     bad += test_item158_pc();                       /* (item 158 S1: that text the title exactly, the arrow at its end, never cropped) */
     bad += test_item158_cells();                    /* (item 158 S2: the CELL pages' Bold fallback, nothing cut at a cell's edge) */
     bad += test_item164();                          /* (item 164: no Medium values on the cards, WHEEL's ENGINE page the bars alone) */

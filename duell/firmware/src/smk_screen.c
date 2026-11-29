@@ -410,7 +410,7 @@ static int smk_has_nl(const char *s)
     return 0;
 }
 static int32_t smk_uw(const char *u) { return u[0] ? text_w(&AF_M, u) : 0; }
-/* the face a value takes in room px: N for figures (big), L, the Bold T, else S; -> its width with the unit */
+/* the face a value takes in room px: N for figures (big), L, else the Bold T; -> its width with the unit */
 static const aafont_t *smk_vface(const char *v, const char *u, int32_t room, int big, int32_t *w)
 {
     const aafont_t *f = big && card_figure(v) && u[0] != '/' ? &AF_N : &AF_L;
@@ -419,8 +419,7 @@ static const aafont_t *smk_vface(const char *v, const char *u, int32_t room, int
         f = &AF_L;
     if (f == &AF_L && text_w(f, v) + uw > room)
         f = &AF_T;
-    if (f == &AF_T && text_w(f, v) + uw > room)
-        f = &AF_S;
+    /* (owner 2026-11-13: "If it's bold, it should still be bold, even if it's small": T is the last step, never the SemiBold S) */
     *w = text_w(f, v) + uw;
     return f;
 }
@@ -434,7 +433,7 @@ static void smk_val_draw(int32_t x, int right, int32_t base, const aafont_t *f, 
     if (u[0])
         cv_text_on(x, card_ty(&AF_M, base), &AF_M, u, col == T_DIM ? T_DIM : T_MID, T_BG);
 }
-/* a two-line value in S (a long name: "DIMINISHED / HALF-WHOLE"), its second line on base */
+/* a two-line value in the Bold T (a long name: "DIMINISHED / HALF-WHOLE"), its second line on base (owner 2026-11-13: bold stays bold) */
 static void smk_val2_draw(int32_t x, int right, int32_t base, const char *v, uint16_t col)
 {
     char a[PV_LEN];
@@ -443,11 +442,11 @@ static void smk_val2_draw(int32_t x, int right, int32_t base, const char *v, uin
         a[i] = v[i];
     a[i] = 0;
     if (right) {
-        cv_text_r(x, UT_TY(S, base - 14), &AF_S, a, col, T_BG);
-        cv_text_r(x, UT_TY(S, base), &AF_S, v[i] ? v + i + 1 : "", col, T_BG);
+        cv_text_r(x, UT_TY(T, base - 14), &AF_T, a, col, T_BG);
+        cv_text_r(x, UT_TY(T, base), &AF_T, v[i] ? v + i + 1 : "", col, T_BG);
     } else {
-        cv_text_on(x, UT_TY(S, base - 14), &AF_S, a, col, T_BG);
-        cv_text_on(x, UT_TY(S, base), &AF_S, v[i] ? v + i + 1 : "", col, T_BG);
+        cv_text_on(x, UT_TY(T, base - 14), &AF_T, a, col, T_BG);
+        cv_text_on(x, UT_TY(T, base), &AF_T, v[i] ? v + i + 1 : "", col, T_BG);
     }
 }
 static void smk_dot(int32_t x, int32_t top, uint32_t n, uint16_t col)
@@ -620,9 +619,9 @@ static void smk_row(uint32_t k, int32_t y, int32_t h, const smk_cell_t *c)
                     for (j = 0; c[p].val[j] && c[p].val[j] != '\n'; j++)
                         a[j] = c[p].val[j];
                     a[j] = 0;
-                    w[p] = text_w(&AF_S, a);
-                    if (text_w(&AF_S, c[p].val + j + 1) > w[p])
-                        w[p] = text_w(&AF_S, c[p].val + j + 1);
+                    w[p] = text_w(&AF_T, a);
+                    if (text_w(&AF_T, c[p].val + j + 1) > w[p])
+                        w[p] = text_w(&AF_T, c[p].val + j + 1);
                     two[p] = 1;
                 }
             }
@@ -897,6 +896,9 @@ static void smk_strip(const page_t *pg)
     uint32_t kind = smk_strip_kind(pg), n[2], p, i, sig = kind * 7919u + ux.gen * 31u + (uint32_t)song.g[G_BPM] * 131u + beat_samples(), win = 0;
     int32_t base[2] = {SMK_STRIP_H - 4, SMK_STRIP_H - 4};
     uint16_t guide = ux_mix(T_BASE, T_TEXT, UT_GR_GUIDE_PCT);
+    if (ui.force)                                      /* (owner's photo 2026-11-29: rows 86 and 87, between the strip and the table, are nobody's: a fader's or the pads' picture left
+                                                        * the bottom of its text there. Cleared on every full draw) */
+        lcd_fill(0, SMK_STRIP_Y + SMK_STRIP_H, 240, SMK_SROW_Y - SMK_STRIP_Y - SMK_STRIP_H, T_BG);
     for (p = 0; p < 2u; p++)
         for (i = 0; i < EXT_P_LEN; i++)
             sig = (sig ^ (uint16_t)trk[p].p[i]) * 16777619u + p;
@@ -1063,12 +1065,12 @@ static uint16_t smk_gcol(void)                         /* the GLOBAL colour (own
 }
 static int16_t *smk_gvp(uint32_t id)                   /* (params.c page_desc's SC_GLOBAL places) */
 {
-    return id == G_BM ? &song.bm : id >= G_WD ? &song.ms[0] : id > G_BM ? &song.cp[(id - G_CT) & 3u] : &song.g[id];
+    return id == G_CHS ? &song.chs : id == G_AW ? &song.ms[1] : id == G_BM ? &song.bm : id >= G_WD ? &song.ms[0] : id > G_BM ? &song.cp[(id - G_CT) & 3u] : &song.g[id];
 }
 static const struct { uint8_t id; const char *lb; } SMK_G1_LB[] = {
-    {G_WD, "STEREO WIDTH"}, {G_BM, "BASS MONO"}, {G_CR, "RATIO"}, {G_CT, "THRESHOLD"}, {G_CA, "ATTACK"}, {G_CL, "RELEASE"}, {SG_VOL, "MASTER VOLUME"}, {G_TUNE, "TUNE"},
+    {G_WD, "STEREO WIDTH"}, {G_BM, "BASS MONO"}, {G_CR, "COMPRESSION"}, {G_CT, "THRESHOLD"}, {G_CA, "ATTACK"}, {G_CL, "RELEASE"}, {SG_VOL, "MASTER VOLUME"}, {G_AW, "ANALOG WARMTH"},
     {G_CLOCK, "CLOCK"}, {G_BPM, "TEMPO"}, {G_SWING, "SWING"}, {SG_CLICK, "CLICK"}, {SG_CIN, "COUNT-IN"}, {SG_CLVL, "CLICK LEVEL"},
-    {G_CRATE, "CHORUS RATE"}, {G_CDEPTH, "CHORUS DEPTH"}, {G_DMODE, "MODE"}, {G_DTIME, "TIME"}, {G_DFDBK, "FEEDBACK"}, {G_DCOLOR, "COLOR"}, {G_PINGSPREAD, "SPREAD"}, {G_DMIX, "MIX"},
+    {G_CRATE, "CHORUS RATE"}, {G_CDEPTH, "CHORUS DEPTH"}, {G_CHS, "CHORUS HISS"}, {G_DMODE, "MODE"}, {G_DTIME, "TIME"}, {G_DFDBK, "FEEDBACK"}, {G_DCOLOR, "COLOR"}, {G_PINGSPREAD, "SPREAD"}, {G_DMIX, "MIX"},
     {G_DMRATE, "DELAY MOD RATE"}, {G_DMDEP, "DELAY MOD DEPTH"}, {G_RTYPE, "TYPE"}, {G_RSIZE, "SIZE"}, {G_RDAMP, "DAMP"}, {G_RLOCUT, "LOW CUT"}, {G_SHPITCH, "SHIMMER PITCH"}, {G_SHMOD, "SHIMMER MOD"}};
 static const char *smk_g1_label(uint32_t id)
 {
@@ -1082,7 +1084,7 @@ static const char *smk_g1_label(uint32_t id)
 }
 static int smk_g1_byp(uint32_t id)                     /* (BYPASS of the shared effects, as ui_draw.c byp_card by the page) */
 {
-    uint32_t b = id == G_CRATE || id == G_CDEPTH ? BYS_CHO : id == G_BM || id == G_WD ? BYS_MST : id >= G_CT && id <= G_CL ? BYS_CMP
+    uint32_t b = id == G_CRATE || id == G_CDEPTH || id == G_CHS ? BYS_CHO : id == G_BM || id == G_WD || id == G_AW ? BYS_MST : id >= G_CT && id <= G_CL ? BYS_CMP
                : id == G_RTYPE || id == G_RSIZE || id == G_RDAMP || id == G_RLOCUT || id == G_SHPITCH || id == G_SHMOD ? BYS_REV
                : id == G_DMODE || id == G_DTIME || id == G_DFDBK || id == G_DCOLOR || id == G_PINGSPREAD || id == G_DMRATE || id == G_DMDEP || id == G_DMIX ? BYS_DLY : 0u;
     return (byp_sh & b) != 0u;
@@ -1444,13 +1446,13 @@ static int smk_fd_busy(void)
 {
     return smk_fdm_ms && fm1_ms - smk_fdm_ms <= SMK_OV_MS;
 }
-/* the pads' picture (owner 2026-11-18): on any page while a pad is held (ROLL A / B, which only fire: for SMK_OV_MS), a 4 x 4 grid with every name and DEPTH;
+/* the pads' picture (owner 2026-11-18): on any page while a pad is held (ROLL A / B too, and for SMK_OV_MS after they rolled), a 4 x 4 grid with every name and DEPTH;
  * a knob turned ends it until the next pad press */
 static uint32_t smk_pad_lit, smk_pad_ms;
 static uint8_t smk_pad_block;
 static uint32_t smk_pads_on(void)
 {
-    uint32_t lit = perf_held & ~PF_ROLL;
+    uint32_t lit = (perf_held & ~PF_ROLL) | (uint32_t)perf_roll_down << PF_ROLLA;
     if (smk_pad_lit && fm1_ms - smk_pad_ms <= SMK_OV_MS)
         lit |= smk_pad_lit & PF_ROLL;
     return smk_pad_block ? 0u : lit;
@@ -1525,7 +1527,7 @@ static void smk_morph_draw(const page_t *mp)
 }
 static void smk_pads_draw(uint32_t held)
 {
-    uint32_t p, sig = held * 2654435761u ^ (uint32_t)(uint8_t)perf_depth * 40503u ^ ux.gen * 101u;
+    uint32_t p, sig = held * 2654435761u ^ (uint32_t)(uint8_t)perf_depth * 40503u ^ ux.gen * 101u ^ (uint32_t)perf_roll_amt[0] * 7919u ^ (uint32_t)perf_roll_amt[1] * 104729u;
     if (ui.force) {                                    /* (the rows and edges no canvas covers) */
         lcd_fill(0, H_HEAD, 240, SMK_PF_PAD_Y - H_HEAD, T_BG);
         lcd_fill(0, SMK_PF_PAD_Y, SMK_PF_PAD_X, 4 * SMK_PF_PAD_H, T_BG);
@@ -1539,10 +1541,11 @@ static void smk_pads_draw(uint32_t held)
         return;
     smk_pf_top_sig = sig;
     smk_pf_pads(held);
-    cv_begin(240, 240 - SMK_PF_DEPTH_Y, T_BG);         /* DEPTH: the label, the bar, the number (ROLL alone: no pressure, empty) */
+    cv_begin(240, 240 - SMK_PF_DEPTH_Y, T_BG);         /* DEPTH: the label, the bar, the number (a ROLL pad: its pressure while held, then the step it rolled) */
     {
         char v[8];
-        int32_t dp = held & ~PF_ROLL ? perf_depth : 0;
+        int32_t dp = held & ~PF_ROLL || perf_roll_down ? perf_depth
+                   : held & PF_ROLL ? perf_roll_amt[held & PF_BIT(PF_ROLLB) ? 1 : 0] % 101 : 0;
         int32_t bx = 8 + text_w(&AF_S, "DEPTH") + 10, bw = 232 - 48 - bx, fx = dp * bw / 100;
         fmt_int(v, dp);
         cv_text_on(8, UT_TY(S, 15), &AF_S, "DEPTH", T_TEXT, T_BG);

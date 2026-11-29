@@ -113,7 +113,7 @@ __attribute__((noinline)) void chain_sub(track_t *t, voice_t *v, int32_t *tmp, u
         return;
     }
     st = sub_step(t, v, m);
-    h1 = h2 = 0;                                        /* SUB HARMONICS is disabled (owner, 2026-10-21): the stored X_SUBHARM (id reserved) is never read, so no octave copies and no glitch */
+    h1 = h2 = 0;                                        /* SUB HARMONICS is disabled (owner, 2026-10-21): no octave copies and no glitch (its slot X9 is ANALOG DRIFT since 1.4: voice.c) */
     if (c) {                                            /* the old one's share falls c / SUB_XFB -> (c - 1) / SUB_XFB, the new one's rises to match */
         sub_pass(tmp, old, sub_ph[ti][vi], st, g0 * (int32_t)c / (int32_t)SUB_XFB, g1 * ((int32_t)c - 1) / (int32_t)SUB_XFB, h1, h2, n);
         sub_pass(tmp, last, sub_ph[ti][vi], st, g0 * ((int32_t)SUB_XFB - (int32_t)c) / (int32_t)SUB_XFB, g1 * ((int32_t)SUB_XFB + 1 - (int32_t)c) / (int32_t)SUB_XFB, h1, h2, n);

@@ -237,6 +237,10 @@ int main(void)
     js_descs(&GP[G_CT], 4);
     printf(",\n\"MSTG\":");                      /* 0.2.23: the WIDTH page's card (pseudo id G_WD: the editor reaches it as MENU setting 42; 0.2.25: the saturator's DRIVE is gone) */
     js_descs(&GP[G_WD], 1);
+    printf(",\n\"AW\":");                        /* 1.4: STEREO MASTER's ANALOG WARMTH (pseudo id G_AW: the editor reaches it as MENU setting 65) */
+    js_desc(&GP[G_AW]);
+    printf(",\n\"CHS\":");                       /* 1.4: the CHORUS page's HISS (pseudo id G_CHS: the editor reaches it as MENU setting 64) */
+    js_desc(&GP[G_CHS]);
     {                                                   /* 0.2.22: the SIDECHAIN page's cards (the editor reaches them as MENU settings 38..41: P1 CH, P1 NOTE, P2 CH, P2 NOTE): the channel 1..16 and the note (0 = ANY) */
         static const param_desc_t SC_CH_D = PD("CH", F_INT, 1, 16, SC_CH_DEF + 1);
         printf(",\n\"SIDECH\":[");
@@ -396,7 +400,7 @@ int main(void)
     {   /* cloud job I: the extension slots (ext.h, params.c XTP: wide id XW_BASE + k, protocol scope 2). XID: the slot numbers by name; XTP: their descriptors (the stored range; X15 is the spare, label "-");
          * XSYNC: CYCLE RISE and FALL with SYNC on (note values, as ESYNC); TW: the TWIN FILTER's one-value-two-meanings (params.c tw_desc): CUTOFF 2 is OFFSET (LINK on), CUTOFF (LINK off) or TUNE (COMB),
          * RES 2 is RES or FEEDBACK (COMB, label FDBK) */
-        static const char *const XN[] = {"X_ROUTE", "X_LINK", "X_KTRK2", "X_ENV2", "X_LFO1", "X_LFO2", "X_SUBLVL", "X_SUBOCT", "X_SUBWAVE", "X_SUBHARM",
+        static const char *const XN[] = {"X_ROUTE", "X_LINK", "X_KTRK2", "X_ENV2", "X_LFO1", "X_LFO2", "X_SUBLVL", "X_SUBOCT", "X_SUBWAVE", "X_DRIFT",
                                          "X_CYMODE", "X_CYRISE", "X_CYFALL", "X_CYCURVE", "X_CYSYNC"};
         _Static_assert(sizeof XN / sizeof XN[0] == X_CYSYNC + 1u, "editordump: a name for every extension slot");
         printf(",\n\"NX\":%d,\"XW_BASE\":%d,\"XID\":{", NX, XW_BASE);

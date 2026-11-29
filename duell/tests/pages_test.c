@@ -216,12 +216,12 @@ static void test_pages(void)
         ui.fam_last[FAM_EDIT] = ui.page;
         press(B_EDIT); frames(320);
         nxt = cur_page()->title;
-        expect("(b) TYPE OFF: the EDIT button from TWIN FILTER goes to VOICE 1/2", str_eq(nxt, "VOICE 1/2"));
+        expect("(b) TYPE OFF: the EDIT button from TWIN FILTER goes to VOICE 1/3", str_eq(nxt, "VOICE 1/3"));
         goto_page("TWIN FILTER");
         turn(EN_SELECT, 1); frame();
-        expect("(b) TYPE OFF: SELECT right from TWIN FILTER goes to VOICE 1/2", str_eq(cur_page()->title, "VOICE 1/2"));
+        expect("(b) TYPE OFF: SELECT right from TWIN FILTER goes to VOICE 1/3", str_eq(cur_page()->title, "VOICE 1/3"));
         turn(EN_SELECT, -1); frame();
-        expect("(b) TYPE OFF: SELECT left from VOICE 1/2 goes to TWIN FILTER", str_eq(cur_page()->title, "TWIN FILTER"));
+        expect("(b) TYPE OFF: SELECT left from VOICE 1/3 goes to TWIN FILTER", str_eq(cur_page()->title, "TWIN FILTER"));
         set_twin(TT_LP, 1);
         goto_page("TWIN FILTER");
         turn(EN_SELECT, 1); frame();
@@ -229,10 +229,10 @@ static void test_pages(void)
         turn(EN_SELECT, 1); frame();
         ok &= str_eq(cur_page()->title, "TWIN CHAIN");
         turn(EN_SELECT, 1); frame();
-        ok &= str_eq(cur_page()->title, "VOICE 1/2");
+        ok &= str_eq(cur_page()->title, "VOICE 1/3");
         turn(EN_SELECT, -1); frame();
         ok &= str_eq(cur_page()->title, "TWIN CHAIN");
-        expect("(b) TYPE LP: SELECT goes TWIN FILTER, TWIN MOD, TWIN CHAIN, VOICE 1/2 and back", ok);
+        expect("(b) TYPE LP: SELECT goes TWIN FILTER, TWIN MOD, TWIN CHAIN, VOICE 1/3 and back", ok);
     }
     {   /* the page vanishes under the cursor: TYPE set to OFF by a direct write (MIDI, the editor), a multi load, INIT SOUND, the knob */
         static const char *const HOW[4] = {"a direct write (MIDI, the editor)", "a multi load", "INIT SOUND", "the TYPE knob"};
@@ -617,17 +617,16 @@ static void test_graphs(void)
 
     goto_page("SUB OSC");
     XV(TSEL, X_SUBLVL) = 0;
-    XV(TSEL, X_SUBHARM) = 0;
+    XV(TSEL, X_DRIFT) = 0;
     frames(64);
     h0 = graph_hash();
     expect("(f) SUB OSC at LEVEL 0: the flat line and 'NOT RUN AT LEVEL 0'", ink_rows(Y_GRAPH + 108, Y_GRAPH + 120) > 20);
     XV(TSEL, X_SUBLVL) = 100;
     frames(64);
     h1 = graph_hash();
-    XV(TSEL, X_SUBHARM) = 100;
     frames(64);
     h2 = graph_hash();
-    ok = h0 != h1 && h1 == h2;                  /* (HARM is disabled since 0.2.31: a stored value draws no octave copies) */
+    ok = h0 != h1 && h1 == h2;                  /* (HARM is disabled since 0.2.31; its slot X9 is ANALOG DRIFT since 1.4, on VOICE 3/3: nothing of it on this page) */
     XV(TSEL, X_SUBWAVE) = 2;
     frames(64);
     ok &= graph_hash() != h2;
@@ -667,7 +666,7 @@ static void test_sub_cycle_cards(void)
     goto_page("SUB OSC");
     XV(TSEL, X_SUBWAVE) = 0;
     XV(TSEL, X_SUBOCT) = 1;
-    XV(TSEL, X_SUBHARM) = 0;
+    XV(TSEL, X_DRIFT) = 0;
     XV(TSEL, X_SUBLVL) = 0;
     frames(64);
     expect("(g) SUB OSC: WAVE SINE, OCTAVE -1, LEVEL, no fourth card (HARM is disabled since 0.2.31; none hides: a value of 0 is a value)", card_is(0, "WAVE|SINE") && card_is(1, "OCTAVE|-1") && card_is(2, "LEVEL|0") && blank_col(3));
@@ -675,7 +674,7 @@ static void test_sub_cycle_cards(void)
     turn(EN_K2, -1);
     turn(EN_K3, 5);
     frames(64);
-    expect("(g) .. the knobs turn the extension values", XV(TSEL, X_SUBWAVE) == 2 && XV(TSEL, X_SUBOCT) == 0 && XV(TSEL, X_SUBHARM) == 0 && XV(TSEL, X_SUBLVL) > 0);
+    expect("(g) .. the knobs turn the extension values", XV(TSEL, X_SUBWAVE) == 2 && XV(TSEL, X_SUBOCT) == 0 && XV(TSEL, X_DRIFT) == 0 && XV(TSEL, X_SUBLVL) > 0);
     goto_page("CYCLE ENV 1/2");
     XV(TSEL, X_CYMODE) = 0;
     XV(TSEL, X_CYSYNC) = 0;

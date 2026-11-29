@@ -198,8 +198,10 @@ export function buildSettings(app, wrap, sidechain) {
     const tabs = new Map();
     let midiTab = null;
     const layer = (items.find((x) => x.id === 58)?.value ?? 0) === 0;   // (2026-11-15: MODE, LAYER first: XFADE and SPLIT show only in LAYER, as on the unit)
-    for (const m of items) { if (m.id >= 33 && m.id <= 43) continue;
-      if ((m.id === 62 || m.id === 63) && !layer) continue;   // BASS MONO (0.2.19, id 33), COMP (0.2.21, ids 34..37), WIDTH (0.2.23, id 42; id 43, DRIVE, is gone): the GLOBAL tab's MASTER cards; SIDECHAIN (ids 38..41): the card after MIDI
+    for (const m of items) { if ((m.id >= 33 && m.id <= 43) || m.id === 64) continue;   // (1.4: id 64, the chorus's HISS, is the CHORUS box's)
+     
+      if ((m.id === 62 || m.id === 63) && !layer) continue;
+      if (m.id === 68 && !(items.find((x) => x.id === 66)?.value ?? 0)) continue;   // (1.5: OFF-SCALE only with a scale set, as the unit's SCALE page: CHROMATIC has nothing to snap)   // BASS MONO (0.2.19, id 33), COMP (0.2.21, ids 34..37), WIDTH (0.2.23, id 42; id 43, DRIVE, is gone): the GLOBAL tab's MASTER cards; SIDECHAIN (ids 38..41): the card after MIDI
       if (m.id === 55) midiTab = m.tab;   // (PART 1 CHANNEL: the MIDI section)
       if (!tabs.has(m.tab)) tabs.set(m.tab, { name: m.tabName, items: [] }); tabs.get(m.tab).items.push(m); }
     for (const [k, t] of [...tabs].sort((a, b) => a[0] - b[0])) {
@@ -217,7 +219,7 @@ export function buildSettings(app, wrap, sidechain) {
     const show = () => { val.textContent = m.id === 63 ? (m.value ? NN[(m.value - 1) % 12] + (Math.floor((m.value - 1) / 12) - 1) : "OFF") : m.kind === 0 ? m.names[m.value - m.min] ?? m.value : m.kind === 2 ? (m.value / 10).toFixed(1) : String(m.value); unit.textContent = m.kind !== 0 ? m.unit : ""; };   // kind 2 (0.2.22): tenths of the unit, one decimal
     const apply = async (v) => {
       if (m.id === 11 && !(await ask("USB SERIAL", ["Changing USB SERIAL makes the unit disconnect from USB and come back (USB-MIDI and USB audio go away for about a second). This page loses the connection: press Connect again afterwards."], "Change", true))) { input.value = m.value; return; }
-      try { m.value = await u.setMenu(m.id, v); show(); if (m.id === 58) load(); /* (MODE: XFADE and SPLIT appear or go) */ if (m.id === 11) app.say("The unit re-enumerates: press Connect again in a moment.", "warn"); } catch (e) { app.fail(e); input.value = m.value; }
+      try { m.value = await u.setMenu(m.id, v); show(); if (m.id === 58 || m.id === 66) load(); /* (MODE: XFADE and SPLIT appear or go) */ if (m.id === 11) app.say("The unit re-enumerates: press Connect again in a moment.", "warn"); } catch (e) { app.fail(e); input.value = m.value; }
     };
     const input = m.kind === 0
       ? h("select", { "aria-label": m.name, onchange: (e) => apply(+e.target.value) }, m.names.map((n, i) => h("option", { value: m.min + i, text: n })))
@@ -233,7 +235,7 @@ export function buildSettings(app, wrap, sidechain) {
 const BOX_OF = { "AMP ENV": [1, 2, 3, 4, 6, 7, 102], "FILTER ENV": [73, 74, 75, 76, 114], "LFO 1": [10, 9, 91, 12, 92, 11, 93, 13, 14, 15, 16], "LFO 2": [78, 77, 83, 80, 84, 79, 85],
   "MULTI FILTER": [45, 46, 47, 48, 27], "TWIN FILTER": [43, 25, 26, 101, 106], "SATURATOR": [33], "SENDS": [34, 35, 36], MIXER: [0, 39] };
 const DEST_LABEL = { 6: "PITCH", 7: "TIMBRE", 102: "ENV SYNC", 114: "MULTI CUTOFF", 13: "PITCH", 14: "MULTI CUTOFF", 15: "TIMBRE", 16: "AMP", 33: "SATURATION" };
-const TITLE_BOX = { "INSERT 1/2": "INSERT", "INSERT 2/2": "INSERT", "EQ 1/2": "EQUALIZER", "EQ 2/2": "EQUALIZER", "DUCK 1/2": "DUCKING", "DUCK 2/2": "DUCKING", "VOICE 1/2": "VOICE", "VOICE 2/2": "VOICE",
+const TITLE_BOX = { "INSERT 1/2": "INSERT", "INSERT 2/2": "INSERT", "EQ 1/2": "EQUALIZER", "EQ 2/2": "EQUALIZER", "DUCK 1/2": "DUCKING", "DUCK 2/2": "DUCKING", "VOICE 1/3": "VOICE", "VOICE 2/3": "VOICE",
   "ARP 1/3": "ARPEGGIATOR", "ARP 2/3": "ARPEGGIATOR", "ARP 3/3": "ARPEGGIATOR", CHORD: "CHORD", "MULTI FILTER 1/2": "MULTI FILTER", "MULTI FILTER 2/2": "MULTI FILTER", "AMP DEST": "AMP ENV", "ENV 2": "FILTER ENV", "ENV 2 DEST": "FILTER ENV" };
 export function buildMidiMap(app, wrap, card) {
   const u = app.unit;

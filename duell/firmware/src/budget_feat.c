@@ -11,6 +11,8 @@
 #define BD_SUB_H1_Q 18u
 #define BD_SUB_H2_Q 36u
 #define BD_SUB_BLK 1u           /* the per-block work (the step, the unison rule, the FM6 follow): under 1 */
+#define BD_DRIFT_V 34u          /* ANALOG DRIFT (1.4, voice.c drift_voice), a voice: measured on the unit 2026-11-29 (COST-WARM-DRIFT, bench B1129A: ANALOG, DRIFT 127 against 0 at 2, 4, 8 voices, +4.77, +5.56, +10.77 %; slope 1.04 % = 34.2) */
+#define BD_DRIFT_P 35u          /* .. and the part's fixed work while DRIFT is on (the line's intercept 2.16 % for two parts = 35.4 a part) */
 /* CYCLE (job F): est.: 15 to 30 host instructions a block and voice while an active slot reads it (the tick, the curve, one multiply-add) = 0.5 to 0.9 a sample, rounded up */
 #define BD_CYCLE 6u              /* COST-CAL item 116: a slot reading CYCLE 5.7 a voice (GOOD) */
 /* WAVE STEPS (job F): est. +0.3 a sample and voice (5 to 10 instructions a block): 2 for the part's 8 voices (the table's unit is the whole instruction) */
@@ -78,6 +80,10 @@ static void bd_feat(const track_t *t, bd_part_t *r, const bd_tw_t *wm)
         else
             r->ext += c, r->sub = c;
     }
+
+    /* ANALOG DRIFT (1.4): a voice's drift and the part's fixed work, whenever the slot is above 0 (any amount costs the same work) */
+    if (XV(t, X_DRIFT) > 0)
+        r->ext += BD_DRIFT_V, r->misc += BD_DRIFT_P;
 
     /* CYCLE (job F): the CYCLE envelope while an active slot reads it (t->cy) */
     for (i = 0; i < NMSLOT; i++) {

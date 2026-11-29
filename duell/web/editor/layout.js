@@ -248,7 +248,7 @@ export const pageVisible = (pg, eng) => pg.engines.includes(eng);
 // NOT_EDITABLE (with the reason). test_editor.mjs fails when PAGES holds a page that is in none of them, so a new page cannot slip by.
 // Each part column has its own tab strip (PART_TABS); the global column (the middle one, or the third) has GLOBAL_TABS.
 export const PART_TABS = [
-  { key: "engine", label: "ENGINE", pages: ["ENGINE", "EDIT 1", "EDIT 2", "VOICE 1/2", "VOICE 2/2"] },   // 0.2.21: the signal order; the multimode filter moved to FILTER (cloud job I); no engine has a filter of its own since cloud job J
+  { key: "engine", label: "ENGINE", pages: ["ENGINE", "EDIT 1", "EDIT 2", "VOICE 1/3", "VOICE 2/3", "VOICE 3/3"] },   // 0.2.21: the signal order; the multimode filter moved to FILTER (cloud job I); no engine has a filter of its own since cloud job J
   // cloud job I (FILTER_PAGES_PROPOSAL 3): filter 1 (MULTI FILTER, CUTOFF MOD) and filter 2 (TWIN FILTER, TWIN MOD, TWIN CHAIN: extension slots and ids 25, 26, 43, 101, 106 that have no unit page in this base) on one tab, in the order the sound flows
   { key: "filter", label: "FILTER", pages: ["MULTI FILTER 1/2", "MULTI FILTER 2/2"] },
   { key: "envelope", label: "ENV", pages: ["AMP ENV", "AMP DEST", "ENV 2", "ENV 2 DEST"] },

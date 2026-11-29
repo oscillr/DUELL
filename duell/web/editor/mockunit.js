@@ -65,7 +65,7 @@ const filler = (n, seed, magic) => { const b = Uint8Array.from({ length: n }, (_
 
 const MENU = [   // MENU_DESC items (EDITOR_PROTOCOL.md "MENU settings"): [id, name, kind, names|unit, min, max, value, tab]. Owner 2026-11-15: the unit's order and sections,
   // tabs 0 PLAYING, 1 RECORDING, 2 MORPH, 3 PERFORM, 4 MODULES, 5 MIDI, 6 SYSTEM, 7 SIDECHAIN, 9 MASTER (editor_menu.c ED_MENU)
-  [58, "MODE", 0, ["LAYER", "STEREO", "DUEL"], 0, 2, 2, 0], [62, "XFADE", 1, "%", 0, 100, 50, 0], [63, "SPLIT", 1, "", 0, 128, 0, 0],   [27, "MULTI LOAD", 0, ["KEEPS MODE", "SETS MODE"], 0, 1, 0, 0],   // PLAYING (MODE: was HOME's MODE page)
+  [58, "MODE", 0, ["LAYER", "STEREO", "DUEL"], 0, 2, 2, 0], [62, "XFADE", 1, "%", 0, 100, 50, 0], [63, "SPLIT", 1, "", 0, 128, 0, 0], [66, "SCALE", 0, ["CHROMATIC", "MAJOR", "MINOR", "DORIAN", "MIXOLYDIAN", "MAJOR PENTATONIC", "MINOR PENTATONIC", "HARMONIC MINOR", "PHRYGIAN", "LYDIAN", "LOCRIAN", "MELODIC MINOR", "BLUES", "WHOLE TONE", "DIMINISHED HALF-WHOLE", "DIMINISHED WHOLE-HALF"], 0, 15, 0, 0], [67, "ROOT", 0, ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], 0, 11, 0, 0], [68, "OFF-SCALE", 0, ["SNAP", "PLAY"], 0, 1, 0, 0],   // (1.5: the SCALE page's rows)   [27, "MULTI LOAD", 0, ["KEEPS MODE", "SETS MODE"], 0, 1, 0, 0],   // PLAYING (MODE: was HOME's MODE page)
   [44, "KEY VELOCITY", 0, ["OFF", "SOFTER", "SOFT", "NORMAL", "HARD", "HARDER"], 0, 5, 3, 0], [45, "AFTERTOUCH", 0, ["OFF", "SOFTER", "SOFT", "NORMAL", "HARD", "HARDER"], 0, 5, 3, 0],
   [22, "TUNE", 2, "Hz", 4153, 4662, 4400, 0],   // 0.2.22: kind 2, A4 in 0.1 Hz (415.3 .. 466.2 Hz)
   [12, "CLICK", 0, ["OFF", "REC", "ON"], 0, 2, 1, 1], [13, "CLICK LEVEL", 0, ["LOW", "MID", "HIGH"], 0, 2, 1, 1],   // RECORDING
@@ -87,6 +87,8 @@ const MENU = [   // MENU_DESC items (EDITOR_PROTOCOL.md "MENU settings"): [id, n
   [34, "THRESH", 1, "dB", -40, 0, -17, 9], [35, "RATIO", 0, ["OFF", "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "12:1", "INF"], 0, 8, 0, 9],
   [36, "ATTACK", 1, "", 0, 120, 80, 9], [37, "RELEASE", 1, "", 0, 80, 40, 9],
   [42, "WIDTH", 1, "%", 0, 200, 100, 9],
+  [64, "HISS", 0, ["OFF", "ON"], 0, 1, 1, 9],   // 1.4: the chorus's HISS (the GLOBAL tab's CHORUS box)
+  [65, "ANALOG WARMTH", 1, "%", 0, 100, 17, 9],   // 1.4: STEREO MASTER K3 (the GLOBAL tab's STEREO MASTER box)
 ];
 
 const TABS = ["PLAYING", "RECORDING", "MORPH", "PERFORM", "MODULES", "MIDI", "SYSTEM", "SIDECHAIN", "", "MASTER"];   // DUELL 1.3: the unit's MENU sections (editor_menu.c: MTAB_*; SIDECHAIN MIDI's sub-section; MASTER MTAB_COUNT + 1)
@@ -127,7 +129,8 @@ const BROWSE = defaultBrowse();
 
 const twRound = (x) => (x < 0 ? -Math.floor(-x + 0.5) : Math.floor(x + 0.5));   // C's (x * m + 2048) / 4096 for the sign-symmetric rounding
 export class MockUnit {
-  constructor({ caps = 63, playing = false, version = "FELUCCA DUELL 0.2.25 bet", seed = true, savedFlags = true, patchRaw = true, scope2 = true, pat32 = false, bypassCap = true, locksCap = true, morphView = false } = {}) {
+  constructor({ caps = 63, playing = false, version = "FELUCCA DUELL 0.2.25 bet", seed = true, savedFlags = true, patchRaw = true, scope2 = true, pat32 = false, bypassCap = true, locksCap = true, morphView = false, morphFader = true } = {}) {
+    this.morphFader = morphFader; this.faders = [0, 0]; this.faderOn = false;   // the MORPH faders (INFO 5C 01, cmds 90 / 91): faderOn once the editor has sent MORPH
     this.morphView = morphView; this.shift = [new Map(), new Map()];   // item 159 (INFO 4F 01): the values read AS SHOWN at the MORPH fader; shift: a part's fader offset per id (shown = stored + offset)
     this.locksCap = locksCap; this.motion = []; this.bypassCap = bypassCap; this.pat32 = pat32; this.scope2 = scope2; this.savedFlags = savedFlags; this.patchRaw = patchRaw; this.prStage = null; this.version = version; this.caps = caps; this.playing = playing;
     this.tables = [null, null, null]; this.wtStage = null;    // the user wavetables {name, data} (caps bit 3, cmds 81..83)
@@ -193,10 +196,11 @@ export class MockUnit {
   info() {
     const s = (t) => [...t].map((c) => c.charCodeAt(0)).concat(0);
     return [...s(this.version), MOCK_ENGINES.length, L.P_COUNT, L.G_COUNT, L.NSTEP, L.P_E0, ...MOCK_ENGINES.flatMap(s), 4, 0, 0x55, 1, 9, 0x4d, 1, 64, 1, 0x42, 1, this.caps,
-      0x46, 1, 8, 0, 0x53, 1, 3, 0x50, 1, 3, 0x4e, 1, this.menu.length, 0x43, 1, 16, ...(this.caps & 16 ? [0x58, 1, this.capacity & 127, this.capacity >> 7] : []), ...(this.patchRaw ? [0x5a, 1, 1] : []), ...(this.scope2 ? [0x59, 1, NX] : []), ...(this.locksCap ? [0x4c, 1, 3, 0x41, 1, 0, 1] : []), ...(this.bypassCap ? [0x5b, 1, 1] : []), ...(this.morphView ? [0x4f, 1, 1] : [])];
+      0x46, 1, 8, 0, 0x53, 1, 3, 0x50, 1, 3, 0x4e, 1, this.menu.length, 0x43, 1, 16, ...(this.caps & 16 ? [0x58, 1, this.capacity & 127, this.capacity >> 7] : []), ...(this.patchRaw ? [0x5a, 1, 1] : []), ...(this.scope2 ? [0x59, 1, NX] : []), ...(this.locksCap ? [0x4c, 1, 3, 0x41, 1, 0, 1] : []), ...(this.bypassCap ? [0x5b, 1, 1] : []), ...(this.morphView ? [0x4f, 1, 1] : []), ...(this.morphFader ? [0x5c, 1, 3] : [])];
   }
   shown(t, id) { return this.parts[t].p[id] + (this.morphView ? this.shift[t].get(id) ?? 0 : 0); }   // part t's value as its card shows it (item 159)
   // the unit's MORPH fader moved (item 159): part t's shown values are its stored ones + offs ({id: offset}); pushed as the unit does (CHANGED for the selected part, TRACK_CHANGED with WATCH bit 2 for the other)
+  deviceMorph(t, f) { this.faders[t] = f; if (this.faderOn) this.push(CMD.MORPH_CHANGED, [t, f]); }   // a part's fader moved on the unit (the knob, MIDI, a load)
   deviceFader(t, offs) {
     const ids = new Set([...this.shift[t].keys(), ...Object.keys(offs).map(Number)]);
     this.shift[t] = new Map(Object.entries(offs).map(([k, v]) => [+k, v]));
@@ -398,6 +402,15 @@ export class MockUnit {
       case CMD.MENU_SET: {
         const m = this.menu.find((x) => x[0] === a[0]); if (!m) return [1, a[0], ...v14(rv14(a, 1))];
         m[6] = Math.min(m[5], Math.max(m[4], rv14(a, 1))); return [0, m[0], ...v14(m[6])];
+      }
+      case CMD.MORPH_ROLL: {                           // part, op 0..3 -> part, op, done (ROLL A / B, UNDO A / B; the simulated unit changes nothing it cannot show)
+        if (!this.morphFader || a.length !== 2 || a[0] > 1 || a[1] > 3) return undefined;
+        return [a[0], a[1], 1];
+      }
+      case CMD.MORPH: {                                // part -> part, fader; part, fader 0..127 -> part, fader as held; else no reply
+        if (!this.morphFader || a.length < 1 || a.length > 2 || a[0] > 1 || (a.length === 2 && a[1] > 127)) return undefined;
+        if (a.length === 2) this.faders[a[0]] = a[1];
+        this.faderOn = true; return [a[0], this.faders[a[0]]];
       }
       case CMD.BYPASS: {                               // a proposal (EDITOR_PROTOCOL.md "BYPASS (proposal)"): op 0 GET: 0 -> 0, lo1, hi1, lo2, hi2, shared; op 1 SET: 1, part, lo, hi -> 1, part, lo, hi; op 2 SET shared: 2, mask -> 2, mask.
         if (!this.bypassCap) return undefined;   // Volatile: part.byp (cleared by every load of a sound into that part) and this.bypG (the shared effect mask: NOT cleared by a sound load, owner 2026-10-25)

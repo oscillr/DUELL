@@ -18,7 +18,7 @@ export const BUS_SECTIONS = {
   chorus: { label: "CHORUS", send: 34 }, delay: { label: "DELAY", send: 35 }, reverb: { label: "REVERB", send: 36 },
 };
 export const MASTER_SECTIONS = {                          // MENU setting ids (editor_menu.c): BASS MONO OFF, WIDTH 100 % = as it is; RATIO OFF (the stored 1:1)
-  stereo: { label: "STEREO MASTER", items: [[33, 0], [42, 100]] }, comp: { label: "COMPRESSOR", items: [[35, 0]] },   // (0.2.25 layout round: one card each, in the order of the sound)
+  stereo: { label: "STEREO MASTER", items: [[33, 0], [42, 100], [65, 0]] }, comp: { label: "COMPRESSOR", items: [[35, 0]] },   // (0.2.25 layout round: one card each, in the order of the sound)
 };
 // the (where, id, off) list of a key: "p0:sat", "bus:delay", "m:comp", "dry"
 export function itemsOf(key) {

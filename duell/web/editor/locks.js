@@ -26,7 +26,7 @@ export const orderOfTarget = (tid) => { const i = DST_ORDER.indexOf(dstOfTarget(
 export const offeredDsts = (part, g, wide) => DST_ORDER.filter((d) => dstOffered(part, d, g) && (wide || targetOfDst(d) < 128));
 
 // the destination names in full, as the unit's DEST line says them (mod.c mod_dst_line FULL)
-const FULL = ["NONE", "PITCH", "MULTI CUTOFF", "TIMBRE", "AMP LEVEL", "PAN", "SATURATION", "CHORUS SEND", "DELAY SEND", "REVERB SEND", "LFO 1 RATE", "LFO 1 DEPTH", "", "", "", "", "", "", "", "",
+const FULL = ["NONE", "PITCH", "MULTI CUTOFF", "TIMBRE", "AMP LEVEL", "PAN", "SATURATION", "CHORUS SEND", "DELAY SEND", "REVERB SEND", "LFO 1 RATE", "LFO 1 PITCH DEPTH", "", "", "", "", "", "", "", "",
   "LFO 1 DEPTH", "LFO 2 RATE", "LFO 2 DEPTH", "PATCH LEVEL", "", "", "", "INSERT MIX", "EQ LOW GAIN", "EQ MID GAIN", "EQ HIGH GAIN", "DUCK DEPTH", "FILTER ENV ATTACK", "FILTER ENV DECAY", "FILTER ENV SUSTAIN",
   "FILTER ENV RELEASE", "FILTER ENV MULTI CUTOFF", "FILTER ENV TIMBRE", "MULTI RES", "CHORUS RATE", "CHORUS DEPTH", "DELAY FEEDBACK", "DELAY MOD DEPTH", "DELAY MOD RATE", "REVERB SIZE", "REVERB DAMPING", "MULTI MODE",
   "AMP ENV ATTACK", "AMP ENV DECAY", "AMP ENV SUSTAIN", "AMP ENV RELEASE", "TWIN CUTOFF", "TWIN RES", "FILTER DRIVE", "FILTER BLEND", "SUB LEVEL", "SPACE"];

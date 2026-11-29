@@ -1041,23 +1041,54 @@ static void env2_tick(const track_t *t, voice_t *v)
 }
 
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
-static int32_t env_tick(track_t *t, voice_t *v)
+/* ANALOG DRIFT (DUELL 1.4, owner 2026-11-24; research/analog-warmth-study_2026-11-24.html, A): VOICE 3/3 K1, the part's slot X9 (ext.h X_DRIFT), 0..127; 0 = not run (every
+ * path as before, bit for bit). Each voice its own small tuning, filter cutoff and envelope times, fixed for the note (from the note's random v->mrnd, the voice's slot and the
+ * part), like the voice cards of the old polysynths, and a slow wander of the tuning (value noise per voice: a new target every 0.74 .. 1.1 s, a smoothstep between). At 127:
+ * tuning +-6 cents fixed and +-6 cents wandering, cutoff +-10 % (+-320 in the Q8 dial), envelope times +-16 %; the study's sound is about 64. No state per voice (no RAM):
+ * the part's block clock drift_clk and hashes. The tuning goes into the voice's fine factor (m.fine, as UNISON's DETUNE: the SUB follows it), the cutoff into m.cutoff
+ * (filter 1's routes), the times into env_tick (the AMP ENV's ATTACK step, DECAY and RELEASE coefficients scaled by about 1 / factor) */
+static uint32_t drift_clk[NTRK];
+static inline uint32_t dr_hash(uint32_t x)
+{
+    x ^= x >> 16;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15;
+    x *= 0x846CA68Bu;
+    x ^= x >> 16;
+    return x;
+}
+static inline int32_t dr_s(uint32_t x) { return (int32_t)(dr_hash(x) >> 16) - 32768; }   /* -32768 .. 32767 */
+static inline uint32_t dr_sc(uint32_t a, uint32_t k) { return (a >> 12) * k + (((a & 4095u) * k) >> 12); }   /* a x k / 4096 without overflow (k < 8192) */
+/* voice v (slot `slot` of part ti) this block at DRIFT amt (1..127): *fine (1/4096 of the increment), *cut (Q8 dial), *ef (the envelope times' factor, Q12) */
+static __attribute__((noinline)) void drift_voice(uint32_t ti, const voice_t *v, uint32_t slot, int32_t amt, int32_t *fine, int32_t *cut, int32_t *ef)
+{
+    uint32_t s = ((uint32_t)(uint16_t)v->mrnd << 8 | slot << 1 | ti) * 0x9E3779B9u, vs = slot * 2u + ti;
+    uint32_t len = 1024u + (dr_hash(vs + 7u) & 511u), tt = drift_clk[ti] + (dr_hash(vs + 101u) & 1023u);
+    uint32_t k = tt / len, x = ((tt - k * len) << 12) / len, sm = (((x * x) >> 12) * (3u * 4096u - 2u * x)) >> 12;
+    int32_t a = dr_s(vs * 0x85EBCA6Bu + k * 0xC2B2AE35u), b = dr_s(vs * 0x85EBCA6Bu + (k + 1u) * 0xC2B2AE35u);
+    int32_t w = a + (((b - a) * (int32_t)sm) >> 12);
+    *fine = (dr_s(s + 1u) + w) * amt * 14 / 4161536;    /* (+-65536 x 127 x 14 / (32768 x 127): +-28, 1 cent = 2.367) */
+    *cut = dr_s(s + 2u) * amt * 320 / 4161536;
+    *ef = 4096 + (dr_s(s + 3u) >> 2) * amt * 655 / 1040384;   /* (+-0.16 x 4096) */
+}
+
+static int32_t env_tick(track_t *t, voice_t *v, int32_t ef)   /* ef: ANALOG DRIFT's factor of the times (Q12; 4096: none, the steps as ever) */
 {
     const int16_t *p = t->p;
     int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
     switch (v->stage) {
     case 1:
-        v->env += (int32_t)t->esk[0];                  /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
+        v->env += (int32_t)(ef == 4096 ? t->esk[0] : dr_sc(t->esk[0], (uint32_t)(8192 - ef)));   /* ATK's step (esync_coef: the table's, or ENV SYNC's; ANALOG DRIFT: about / ef) */
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;
             v->stage = 2;
         }
         break;
     case 2:
-        v->env += mulq16(sus - v->env, t->esk[1]);
+        v->env += mulq16(sus - v->env, ef == 4096 ? t->esk[1] : dr_sc(t->esk[1], (uint32_t)(8192 - ef)));
         break;
     case 3:
-        v->env -= mulq16(v->env, t->esk[2]);
+        v->env -= mulq16(v->env, ef == 4096 ? t->esk[2] : dr_sc(t->esk[2], (uint32_t)(8192 - ef)));
         if (v->env < (1 << 12)) {
             v->env = 0;
             v->stage = 0;
@@ -1454,6 +1485,7 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     int32_t tune, tune_fine;                           /* MASTER TUNE (tune_get above): whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
     int32_t bend, bend16, bend_fine;
     uint32_t ti = (uint32_t)(t - trk);
+    int32_t damt = ti < NTRK ? clamp(XV(t, X_DRIFT), 0, 127) : 0;   /* ANALOG DRIFT (1.4; drift_voice): 0 = not run */
     tune_get(&tune, &tune_fine);
     if (ti >= NLIVE)                                   /* DUELL: a hidden part never renders (no engine memory) */
         return 0;
@@ -1489,6 +1521,8 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     if (l2on)                                           /* DUELL: LFO 2, read by the matrix or LFO 2 DEST */
         lfo_tick(t, &t->lfo2, P_L2RATE, P_L2SYNC, 0);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+    if (damt)                                           /* ANALOG DRIFT's clock: the part's blocks while it is on */
+        drift_clk[ti]++;
     if (e2on)                                           /* DUELL: ENV 2, read by the matrix or ENV 2 DEST */
         esync2_coef(t);
     if (fm6_comb[ti] || p[P_TWTYPE] == (int16_t)TT_COMB)   /* FM6's upper records and the COMB's lines are the same memory: whose it is this block */
@@ -1498,11 +1532,13 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
-        int32_t env, pitch;
+        int32_t env, pitch, dfine = 0, dcut = 0, def = 4096;
         if (!v->active || VS_FROZEN(t, i))              /* (a frozen voice is core 1's, half written: no control, no render, no sound this block) */
             continue;
         {
-            env = env_tick(t, v);
+            if (damt)                                   /* ANALOG DRIFT (1.4): this voice's tuning, cutoff and times */
+                drift_voice(ti, v, i, damt, &dfine, &dcut, &def);
+            env = env_tick(t, v, def);
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
                 if (e->done(t, v)) {
                     v->active = v->gate = 0;
@@ -1544,9 +1580,9 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
         pitch = v->pitch_cur + tune + bend16 + ((lfo * DEP_AMT(p[P_LD_PIT]) * 3) >> 15) + ((m.envq15 * DEP_AMT(p[P_ED_PIT]) * 3) >> 15);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        m.fine = v->fine + tune_fine + bend_fine;
-        if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
-            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
+        m.fine = v->fine + tune_fine + bend_fine + dfine;   /* (ANALOG DRIFT's tuning with the rest: dfine 0 when off) */
+        if (m.fine)                                      /* residual below 1/16 semitone */
+            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         {
             int32_t ed = DEP_AMT(p[P_E2FLT]);           /* DUELL 1.3: a VELOCITY > FILTER ENV MULTI CUTOFF slot scales this note's depth around velocity 100 (core.h vel_env_q8) */
             if (mod->on && mod->vfe)
@@ -1556,6 +1592,7 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
         } /* (DUELL 1.1: AMP ENV's and LFO 2's cutoff depths no longer act; FILTER ENV's MULTI CUTOFF and LFO 1's stay) */
         if (e == &ENG_NOISE)                            /* NOISE's DRFT wander of the cutoff, worked out by the block before (eng_noise.c): filter 1's, one block late */
             m.cutoff += v->s[0];
+        m.cutoff += dcut;                               /* ANALOG DRIFT's cutoff (0 when off) */
         m.acc1 = 0;
         /* (DUELL 1.3: the hidden ACCENT LIFT is gone; velocity reaches the filter only through the matrix, above) */
         m.shape = (64 << 8) + ((lfo * DEP_AMT(p[P_LD_SHP])) >> 7) + ((m.envq15 * DEP_AMT(p[P_ED_SHP])) >> 7);   /* (DUELL 1.1: FILTER ENV's and LFO 2's TIMBRE depths no longer act) */
@@ -1563,9 +1600,9 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
         if (abits)
             atg_voice(t, v, &m);
         if (mod->on) {                                   /* the modulation matrix (mod.c) */
-            mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
+            mod_voice(t, v, &m, m.fine);
             if (t->cy)                                   /* its second list (cloud job B, mod.c): CYCLE's per-note routes, after mod_voice .. */
-                mod_cycle_voice(t, v, &m, v->fine + tune_fine + bend_fine);
+                mod_cycle_voice(t, v, &m, m.fine);
             /* (B1 of the voice share: the voice's ENV for filter 2's sum is its own m.envq15, read by mod_f2_voice through the chain's vmod_t: no part scalar t->venv written here any more) */
         }
         if (e == &ENG_WAVE && p[P_E6])                  /* WAVE STEPS (eng_wave.c): POS lands on one of STEPS places; the block ramp is the cross-fade between two steps */

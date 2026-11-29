@@ -36,7 +36,7 @@
  * the other page buttons are swallowed. In SET layers OCT± do not shift the octave: OCT- (on release, not with OCT+)
  * puts back what the layer changed since it opened. A HOLD key's effect lasts until the key is let go, the map with
  * it. No layer in the menu, a dialog, NAME or the UPDATE MODE countdown. After a tap, until the layer has been opened
- * once: "HOLD [GLO] QUICK" (the seen bits are kept with the settings, favorites.c spare byte).
+ * once: no hint any more (owner 2026-11-24: "HOLD [GLO] QUICK" hid the page's header; the seen bits stay with the settings).
  * The lock (Discussion #83): a double tap (the second press within LY_DTAP_MS of the first tap, both let go before
  * HOLD, nothing else touched) opens the map and keeps it open with no button held (ui.lock): ly_down() counts the lock
  * as the button held, so the keys (seq.c keyboard_block: kb_lock), KNOB 1..4, OCT- act exactly as held (PLAY starts
@@ -353,8 +353,7 @@ static void layer_show(void)
     }
 }
 
-/* a tap: the button's page; the hint until its layer has been opened once (unless the tap said something, or
- * opened NAME: EDIT on USER / PROJECT renames; never over a dialog or the menu) */
+/* a tap: the button's page (no hint: the page's header shows at once, owner 2026-11-24) */
 static void layer_tap(uint32_t l)
 {
     uint8_t m = ui.msg_t;
@@ -371,13 +370,8 @@ static void layer_tap(uint32_t l)
     } else {
         acted = page_tap(LAYERS[l].btn);
     }
-    lys.dt_hint = 0;
-    if (!(layer_seen & ly_seen(l)) && ui.msg_t == m && !name_on() && !ui.confirm && !ui.menu) {
-        ui_say("HOLD [", KC[LY_KC[l]].label);
-        str_cpy(ui.msg + str_len(ui.msg), "] QUICK", sizeof ui.msg - str_len(ui.msg));
-        ui.msg_t = 90;                                  /* ~1.5 s */
-        lys.dt_hint = 1;
-    }
+    lys.dt_hint = 0;                                    /* (owner 2026-11-24: no "HOLD [..] QUICK" hint after a tap any more: it hid the page's header) */
+    (void)m;
     if (!acted && !name_on() && !ui.confirm && !ui.menu && ly_lock(l)) {   /* a page opened: a second tap soon locks the layer (not a */
                                                     /* QUICK EDIT layer's: its second tap is the next page, as before) */
         lys.dt_l = (uint8_t)l;

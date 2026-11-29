@@ -27,6 +27,8 @@
 #define PROJ_REV 8u                            /* byte 67: 8 = ROLL CHAINED storage (2026-10-29): per part, after the extension slots, End B as values (a length byte, 0 = none, then morph.c's MBV block: the hand-set marks in it), then engine, preset and the steps; the edit list and the 7-byte seed block are gone. 7 (editable B: the edit list and the 7-byte block) and before are refused */
 #define PROJ_MB_N 7u                           /* End B's seed block: morph.c MB_N (a MULTI keeps it: multi.c; the project file does not since PROJ_REV 8) */
 #define PROJ_BV_MAX 195u                       /* End B as values: morph.c MBV_MAX (the _Static_assert at project_capture) */
+#define PROJ_DR 2u                             /* byte 65 bit 1 (DUELL 1.4, owner 2026-11-24): always set when written: the slot X9 is ANALOG DRIFT (ext.h X_DRIFT). Without it (1.3 or older, where X9 was
+                                                * SUB HARMONICS) X9 loads as 0, End B's too (morph.c morph_ld_old). A multi carries it in its byte 5 (multi.c MUF_DR) */
 #define PROJ_NAME_LEN 12u                      /* the name: the reserved tail's end */
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
@@ -40,7 +42,7 @@ typedef struct {
     uint8_t sel;                               /* the selected track */
     uint8_t parts;                             /* NPART (always; a stored project that says another number is refused) */
     uint8_t phys;                              /* PROJ_PHYS (always) */
-    uint8_t bm;                                /* byte 65 (was reserved, written 0): BASS MONO, 0 OFF .. BM_N (0.2.19; core.h G_BM); a larger byte reads OFF */
+    uint8_t bm;                                /* byte 65: DUELL 1.4 bit 0 = the chorus's HISS OFF (core.h G_CHS; 0 in every older store: ON), bit 1 PROJ_DR. Was BASS MONO (0.2.19 .. 0.2.23), then written 0 */
     proj_trk_t t[NTRK];
     uint8_t xe_n[NSHOWN];                      /* each shown part's hand-set B edits (up_xb.h): their number .. */
     xb_edit_t xe[NSHOWN][XB_MAX];              /* .. and the edits (project_capture fills them from the morph; project_restore_runtime hands them back) */
@@ -124,7 +126,7 @@ static int proj_pack(project_store_t *out, const project_t *q)
         if (MOTION_TRK(&q->motion.event[i]) < PROJ_NTRK)
             mo.event[mo.count++] = q->motion.event[i];
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
-    memcpy(b + 8, q->g, sizeof q->g); b[62] = (uint8_t)(q->sel < PROJ_NTRK ? q->sel : 0u); b[63] = q->parts; b[64] = q->phys; b[65] = q->bm <= BM_N ? q->bm : 0u;
+    memcpy(b + 8, q->g, sizeof q->g); b[62] = (uint8_t)(q->sel < PROJ_NTRK ? q->sel : 0u); b[63] = q->parts; b[64] = q->phys; b[65] = q->bm & (1u | PROJ_DR);
     b[66] = P_COUNT;
     b[67] = PROJ_REV;
     for (t = 0; t < PROJ_NTRK; t++) {
@@ -177,7 +179,7 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         b[66] != P_COUNT || b[67] != PROJ_REV || b[63] != NPART || b[64] != PROJ_PHYS)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
-    memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64]; q->bm = b[65] <= BM_N ? b[65] : 0u;
+    memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64]; q->bm = b[65] & (1u | PROJ_DR);
     if (q->sel >= PROJ_NTRK)
         q->sel = 0;
     for (t = 0; t < PROJ_NTRK; t++) {
@@ -290,7 +292,7 @@ static void project_capture(project_t *p)
     p->sel = song.sel;
     p->parts = NPART;
     p->phys = PROJ_PHYS;
-    p->bm = 0;                                          /* (byte 65: BASS MONO up to 0.2.23; a unit setting since 0.2.24 (ui.c ms_sync): written 0, not read) */
+    p->bm = (song.chs ? 0u : 1u) | PROJ_DR;                         /* (byte 65: BASS MONO up to 0.2.23, written 0 from 0.2.24; DUELL 1.4: 1 = the chorus's HISS OFF, core.h G_CHS) */
     for (i = 0; i < NTRK; i++) {
         for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
         for (uint32_t j = 0; j < NX; j++) p->t[i].x[j] = (int16_t)(XV(&trk[i], j) < -64 ? -64 : XV(&trk[i], j) > 127 ? 127 : XV(&trk[i], j));   /* (the hand-set B edits, p->xe: none live yet, job G) */
@@ -358,7 +360,7 @@ static int project_restore_runtime(const project_t *input)
             song.g[i] = (int16_t)(i == G_TUNE && (p->g[i] < TUNE_MIN || p->g[i] > TUNE_MAX) ? TUNE_DEF :
                                   i == G_SHPITCH && p->g[i] != SHP_DOWN ? SHP_UP :   /* (0.2.25: SHIM's PITCH BOTH is gone: a stored BOTH, or any value but DOWN, reads UP) */   /* (0.2.22: MASTER TUNE is A4 in 0.1 Hz: an older project's cents, or any value out of range, read 440.0, not the nearest end) */
                                   clamp(p->g[i], GP[i].min, GP[i].max));
-    /* (0.2.24: BASS MONO is a device setting, ui.c ms_sync: a project's byte 65 is written but not read) */
+    song.chs = p->bm & 1u ? 0 : 1;                      /* (byte 65, 1.4: the chorus's HISS, 1 = OFF; 0.2.24: BASS MONO is a device setting, ui.c ms_sync) */
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];
@@ -367,7 +369,7 @@ static int project_restore_runtime(const project_t *input)
         t->user = 0;                                    /* (no user preset slot is saved) */
         memcpy(t->p, fit[k], sizeof fit[k]);
         for (i = 0; i < NX; i++)                        /* the extension slots (already inside -64 .. 127: proj_bound) */
-            XV(t, i) = s->x[i];
+            XV(t, i) = i == X_DRIFT && !(p->bm & PROJ_DR) ? 0 : s->x[i];   /* (1.4: an older store's X9 was SUB HARMONICS) */
         t->preset = (uint8_t)(ds_count(e) ? s->preset % ds_count(e) : 0u);   /* (sounds.c) */
         memcpy(t->step, s->step, sizeof t->step);
         fm6_set_patch(k, fv[k]);                        /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that */
@@ -390,10 +392,12 @@ static int project_restore_runtime(const project_t *input)
     for (k = 0; k < NTRK; k++)
         pat_sig[k] = ~steps_sig(&trk[k]);               /* a project's steps are the user's */
     undo_depth--;
+    morph_ld_old = !(p->bm & PROJ_DR);                  /* (1.4: End B's X9 of an older store at End A's) */
     if (!proj_morph_skip)                               /* PROJ_REV 8: each part's End B as saved (the autosave, a backup): its values (the marks of the values set by hand in them); a project without leaves the morph as it was (the next action re-bases it) */
         for (k = 0; k < NSHOWN; k++)
             if (p->bvn[k])
                 morph_load_part_v(k, p->bv[k]);
+    morph_ld_old = 0;
     sync_reload = 1;
     ui.force = 1;
     ui_message("LOADED");

@@ -39,7 +39,7 @@ TOOLS = ROOT / "tools"
 sys.path.insert(0, str(TOOLS))
 import endb                                                          # the End B block (the firmware's format), shared with gen_duell_sounds.py / convert_endb.py
 CATS = ["", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "PERC", "FX", "OTHER"]        # category.c (record byte; 0: none)
-PTF = dict(PAT=1, TR=2, FM6=4, MB=8, XB=16, AK=32, BM=64, CB=128)   # MB (PT_VER 4): End B as values; XB and BM (16, 64) are PT_VER 3's and are refused
+PTF = dict(PAT=1, TR=2, FM6=4, MB=8, DR=16, AK=32, BM=64, CB=128)   # MB (PT_VER 4): End B as values; BM (64) is PT_VER 3's and is refused (with its XB 16). DR 16 (DUELL 1.4, upreset.c PTF_DR): the slot X9 is ANALOG DRIFT; without it (1.3 or older) X9 is read as 0 (2026-11-29: 1.5 writes DR in every record, and the old XB check refused them all)
 AK_NAMES = ["P_AMODE", "P_ARATE", "P_AOCT", "P_AGATE", "P_ASWING", "P_APROB", "P_AHOLD", "P_AORDER", "P_SCALE", "P_CHRD", "P_VOIC", "P_SLEN", "P_SDIV", "P_SSWING", "P_SGATE", "P_SQNT"]
 STORE_ZERO = ["P_KTRK", "P_FREEA", "P_FREED", "P_L2TRIG", "P_LTRIG", "P_DKCRV", "P_DKSRC"]       # upreset.c up_def: the stored default is 0 (0.2.24: DUCK SRC too, its stored default stays PUMP)
 RETIRED_ID = 127            # the SCALE (ordinal 8 of a record's keys group) is retired, its id 25 is the TWIN FILTER's RES 2 now (cloud job B): the value is read and dropped (no name for 127)
@@ -145,9 +145,9 @@ def parse_record(ctx, b):
     f = b[4]
     if not f & PTF["CB"]:
         raise ValueError("a record of a firmware before 0.2.14")
-    if f & (PTF["XB"] | PTF["BM"]):
+    if f & PTF["BM"]:
         raise ValueError("a record of an older DUELL version (PT_VER 3), which this firmware does not load")
-    if f & ~(PTF["PAT"] | PTF["TR"] | PTF["FM6"] | PTF["MB"] | PTF["AK"] | PTF["CB"]):
+    if f & ~(PTF["PAT"] | PTF["TR"] | PTF["FM6"] | PTF["MB"] | PTF["DR"] | PTF["AK"] | PTF["CB"]):
         raise ValueError("unknown flags")
     eng = b[5]
     if eng >= len(ctx.eng_names):
@@ -170,6 +170,8 @@ def parse_record(ctx, b):
                 ext[w - 128] = v
     if nv != b[19]:
         raise ValueError("the value count does not match the bitmap")
+    if not f & PTF["DR"]:                            # (DUELL 1.4: a record of 1.3 or older: its X9 was SUB HARMONICS, never ANALOG DRIFT: read as 0, upreset.c)
+        ext.pop(9, None)
     o = PT_FIX + PT_VB + (((at - (PT_FIX + PT_VB) * 8) + 7) >> 3)
     mb = None
     if f & PTF["MB"]:

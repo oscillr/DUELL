@@ -400,9 +400,9 @@ static void smk_leds(const uint8_t *lit, int playing)
 static uint32_t smk_pad_seen;
 static void smk_pad_leds(void)
 {
-    uint32_t p, held = perf_held, fresh = held & ~smk_pad_seen;
+    uint32_t p, held = perf_held | (uint32_t)perf_roll_down << PF_ROLLA, fresh = held & ~smk_pad_seen;   /* (a ROLL pad lit while held) */
     smk_pad_seen = held;
-    {   /* ROLL A / B only fire (no held bit): their press counted (perform.c perf_roll_n) */
+    {   /* ROLL A / B: they roll when let go (perform.c perf_roll_n): the picture a while after */
         static uint8_t rn[2];
         uint32_t r;
         for (r = 0; r < 2u; r++)

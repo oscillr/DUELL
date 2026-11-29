@@ -927,12 +927,12 @@ static void pic_trio(const track_t *t, uint16_t c)
  * the picked slot on the theme fill. A destination the engine does not use says why where its group would be (nothing is silently ignored). Two strips of 86 rows (the canvas holds 124) */
 /* change list 2026-10-28 section D (owner, all decided): the destinations' categories, each once along the DESTINATION knob (params.c MDST_ORDER keeps them together). Index: the stored destination id
  * (mod.c MD_*, append-only, never moved); entry: the category in MDST_GRPNAME. SHARED FX and SENDS are gone: each send and each effect value is under its own effect (CHORUS, DELAY, REVERB); the INSERT and the
- * DUCK are their own categories; PART FX keeps SATURATION (and the retired EQ gains 28 .. 30, never offered); SPACE is its own category with the item SPACE; LFO 1 PITCH DEPTH (11) is LFO 1 DEPTH under PITCH */
+ * DUCK are their own categories; PART FX keeps SATURATION (and the retired EQ gains 28 .. 30, never offered); SPACE is its own category with the item SPACE; LFO 1 PITCH DEPTH (11) is under PITCH, LFO 1 DEPTH and LFO 2 DEPTH (20, 22) under LFO (DUELL 1.4) */
 static const uint8_t MDST_GRP[58] = {
     0, 1, 2, 4, 3, 3, 10, 11, 12, 13,   /*  0 OFF, PITCH, MULTI CUTOFF, TIMBRE, AMP LEVEL, PAN, SATURATION, CHORUS SEND, DELAY SEND, REVERB SEND */
-    7, 1,                               /* 10 LFO 1 RATE, 11 LFO 1 DEPTH (the pitch's) */
+    7, 1,                               /* 10 LFO 1 RATE, 11 LFO 1 PITCH DEPTH */
     4, 4, 4, 4, 4, 4, 4, 4,             /* 12 .. 19 the engine's own eight slots */
-    7, 7, 7, 3,                         /* 20 LFO 1 DEPTH (retired master depth), LFO 2 RATE, 22 LFO 2 DEPTH (retired), 23 PATCH LEVEL */
+    7, 7, 7, 3,                         /* 20 LFO 1 DEPTH, 21 LFO 2 RATE, 22 LFO 2 DEPTH, 23 PATCH LEVEL */
     8, 8, 8, 8,                         /* 24 .. 26 the INSERT's three values (its type's labels), 27 MIX */
     10, 10, 10, 9,                      /* 28 .. 30 the EQ gains (removed, never offered), 31 DUCK DEPTH */
     6, 6, 6, 6, 6, 6,                   /* 32 .. 37 FILTER ENV ATTACK, DECAY, SUSTAIN, RELEASE, MULTI CUTOFF, TIMBRE (retired) */

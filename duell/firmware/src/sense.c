@@ -584,6 +584,48 @@ void sense_update(uint32_t note, uint32_t adc, uint32_t driven, uint32_t t)
     }
 }
 
+/* ---- the top 7 keys (owner 2026-11-25: "that's what you're supposed to port from the beginning"): Velo's TOP PROBE (Charles Vestal,
+ * github.com/charlesvestal/fm1-velocity, notes/01-lab.md section 02, sense.c sense_probe / sense_probe_velocity, GPL-3.0-only). Row PA6 has no
+ * converter; the scan (hal/fm1_input.h) reads PA10, the LED line of that row, with PA6 driven high at the weakest level: a pressed key sends a
+ * current through its pill into the column and lifts the 595's low level, more when pressed harder. Each key keeps a baseline (open, smoothed)
+ * and the peak rise since the contact; the rise maps linearly, SC_TOP_LO = 1 .. SC_TOP_HI = 127. The tick writes sktop[], the event step only reads it. */
+static struct { uint16_t base, base16, peak; uint8_t down, n; } sktop[SC_NTOP];
+static uint32_t sktop_ask[SC_NTOP];
+static uint8_t sktop_asked, sktop_vo[SC_NTOP] = {SC_TOP_VEL, SC_TOP_VEL, SC_TOP_VEL, SC_TOP_VEL, SC_TOP_VEL, SC_TOP_VEL, SC_TOP_VEL};
+void sense_probe(uint32_t note, uint32_t v, uint32_t closed)
+{
+    uint32_t i = note - SC_NKEY;
+    if (i >= SC_NTOP)
+        return;
+    if (!sktop[i].base16)
+        sktop[i].base16 = (uint16_t)(v << 4);
+    if (!closed) {
+        sktop[i].down = 0;
+        sktop[i].peak = 0;
+        sktop[i].n = 0;
+        sktop[i].base16 = (uint16_t)(sktop[i].base16 + (((int32_t)v << 4) - (int32_t)sktop[i].base16) / 8);
+        sktop[i].base = (uint16_t)(sktop[i].base16 >> 4);
+    } else {
+        uint32_t rel = v > sktop[i].base ? v - sktop[i].base : 0u;
+        if (sktop[i].n < 255u)
+            sktop[i].n++;
+        if (rel > sktop[i].peak)
+            sktop[i].peak = (uint16_t)rel;
+        sktop[i].down = 1;
+    }
+}
+static uint32_t sktop_vel(uint32_t i)               /* the peak rise since the contact -> 1 .. 127 (no reading: the fixed one) */
+{
+    uint32_t pk = sktop[i].peak;
+    if (!sktop[i].down || !sktop[i].n)
+        return SC_TOP_VEL;
+    if (pk <= SC_TOP_LO)
+        return 1u;
+    if (pk >= SC_TOP_HI)
+        return 127u;
+    return 1u + (126u * (pk - SC_TOP_LO) + (SC_TOP_HI - SC_TOP_LO) / 2u) / (SC_TOP_HI - SC_TOP_LO);
+}
+
 /* ---- the event step ---- */
 /* a closed key's landing, if one is in: the velocity is the key's last published landing, not yet taken and not stale (the key let go since: a
  * landing the digital scan never confirmed). Past SC_GATE_MAX_US from the first ask: the fixed velocity. */
@@ -633,13 +675,32 @@ uint32_t sense_gate(uint32_t cur, uint32_t prev)
             cur |= b;
         }
     }
+    for (n = 0; n < SC_NTOP; n++) {                /* the top 7: the note waits for SC_TOP_N probe readings (at most SC_GATE_MAX_US) */
+        uint32_t b = 1u << (SC_NKEY + n), a = 1u << n;
+        if ((cur & b) && !(prev & b)) {
+            if (!(sktop_asked & a)) {
+                sktop_asked |= (uint8_t)a;
+                sktop_ask[n] = sn.now;
+            }
+            if (sktop[n].n >= SC_TOP_N || (uint32_t)(sn.now - sktop_ask[n]) > SC_GATE_MAX_US) {
+                sktop_vo[n] = (uint8_t)sc_curve(sktop_vel(n));
+                sktop_asked &= (uint8_t)~a;
+            } else {
+                cur &= ~b;
+            }
+        } else if (!(cur & b) && (sktop_asked & a)) {   /* let go while it waited: it plays for this block, the release follows */
+            sktop_vo[n] = (uint8_t)sc_curve(sktop_vel(n));
+            sktop_asked &= (uint8_t)~a;
+            cur |= b;
+        }
+    }
     return cur;
 }
 uint32_t sense_vel(uint32_t note)
 {
     if (!sn.on)
         return 100u;
-    return note < SC_NKEY ? sn.vo[note] : SC_TOP_VEL;
+    return note < SC_NKEY ? sn.vo[note] : note < SC_NKEY + SC_NTOP ? sktop_vo[note - SC_NKEY] : SC_TOP_VEL;
 }
 uint32_t sense_at_value(void)
 {
@@ -705,6 +766,12 @@ void sense_reset(void)
         sn.k[n].cnt = 0;
         sn.k[n].lo6 = sn.k[n].hi6 = 0;
     }
+    for (n = 0; n < SC_NTOP; n++) {                /* the top row's probe state (the event step's ask too) */
+        sktop[n].base = sktop[n].base16 = sktop[n].peak = 0;
+        sktop[n].down = sktop[n].n = 0;
+        sktop_vo[n] = SC_TOP_VEL;
+    }
+    sktop_asked = 0;
     sn.walking = sn.walk_done = 0;
     sn.moved6 = 0;
     sn.force_save = 0;

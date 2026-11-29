@@ -1,0 +1,191 @@
+# COST-WARM-DRIFT (2026-11-29, owner "Yes, measure"): what ANALOG WARMTH (master, fixed) and ANALOG DRIFT (a voice) cost on the unit, two cores, for budget.c.
+# Both parts ANALOG's dearest sound, LAYER, the NOTES budget held open. WARMTH: 4 keys at 0, 17, 100 %. DRIFT: 1, 2, 4 keys, DRIFT 0 and 127, WARMTH 0. Each test 3 times.
+suite COST-WARM-DRIFT
+diag
+
+test CW.WARM0.K4  ANALOG, 4 keys, ANALOG WARMTH 0 %
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 G3 B3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.WARM17.K4  ANALOG, 4 keys, ANALOG WARMTH 17 %
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 17
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 G3 B3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.WARM100.K4  ANALOG, 4 keys, ANALOG WARMTH 100 %
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 100
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 G3 B3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT0.K1  ANALOG, 1 keys, ANALOG DRIFT 0
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT127.K1  ANALOG, 1 keys, ANALOG DRIFT 127
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+set 1 137 127
+set 2 137 127
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT0.K2  ANALOG, 2 keys, ANALOG DRIFT 0
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT127.K2  ANALOG, 2 keys, ANALOG DRIFT 127
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+set 1 137 127
+set 2 137 127
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT0.K4  ANALOG, 4 keys, ANALOG DRIFT 0
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 G3 B3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+
+test CW.DRIFT127.K4  ANALOG, 4 keys, ANALOG DRIFT 127
+mode LAYER
+sound 1 ANALOG DEAR
+sound 2 ANALOG DEAR
+set 1 137 127
+set 2 137 127
+mods ALL ON
+mods SENDS OFF
+master COMP 0
+master WIDTH 100
+master BM 0
+master WARM 0
+keysense OFF
+budget OPEN
+at 0.0  chord C3 E3 G3 B3 vel 100 ch 1
+at 2.4  release
+measure 0.9 2.4
+tail 0.3
+settle 1.2
+expect report
+repeat 3
+

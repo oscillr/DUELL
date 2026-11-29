@@ -222,7 +222,9 @@ static __attribute__((noinline)) int mod_e_inert(const track_t *t, uint32_t k)
  * MODE, PHYS MODEL, NOISE MODE, FM6 ALG (WHEEL's REG and ROTR stay: the engine ramps them). The ids stay (append-only) and a stored route to one plays as
  * before: the unit and the editor only no longer offer it (mod_dst_offered).
  * 1.0 (owner, 2026-10-21): the LFO master depths DEPTH (DEP1) and DEPTH2 (DEP2) are removed the same way: invisible in the list, the engine keeps them
- * and the ids stay (LFO 1 / LFO 2 LEVEL knobs come on the LFO pages after the release). The default sounds no longer route to them */
+ * and the ids stay. DUELL 1.4 (owner 2026-11-24: "Add lfo 1 and 2 depth as a matrix destination"): both offered again, named LFO 1 DEPTH and LFO 2 DEPTH under LFO;
+ * the pitch's depth (VIB, 11) is LFO 1 PITCH DEPTH under PITCH (owner's choice the same day). A route's source opens the LFO on every destination (mod_depth): at a
+ * positive AMOUNT the LFO is silent while the source is at zero */
 static __attribute__((noinline)) int mod_dst_removed(uint32_t eng, int32_t d)
 {
     const engine_t *e = ENGINES[eng % NENGINES];
@@ -230,8 +232,6 @@ static __attribute__((noinline)) int mod_dst_removed(uint32_t eng, int32_t d)
     if (d == MD_EQLO || d == MD_EQMID || d == MD_EQHI || d == MD_RSIZE)   /* (T0229, owner: REVERB SIZE out for now: SPRING bends its pitch while SIZE moves) */
         return 1;
     if (d == MD_E2SHP)                                                    /* (DUELL 1.1: FILTER ENV's TIMBRE depth no longer acts: the card is gone, the stored id is never read) */
-        return 1;
-    if (d == MD_DEPTH || d == MD_DEPTH2)                                  /* (1.0, owner: the LFO depths are invisible; the code stays in the mod_depth readers) */
         return 1;
     if (!MD_ENGINE(d))
         return 0;
@@ -469,9 +469,8 @@ static __attribute__((noinline)) int32_t mod_depth(const track_t *t, int32_t lfo
  * slots move up in their order (a stable shift: mod_begin reads them in slot order, so the sum, the per-voice list and the AMP / DEPTH products come out the same), the slots
  * after them are cleared (SRC DST AMT 0); there is never an empty slot before a used one, and MATRIX 5-8 is in the page round only while slot 4 is used (ui.c page_visible).
  * A slot with a SRC but no DST or AMT yet is being set up: it stays where it is. 1 = something moved. Not hot code */
-static int mod_compact(track_t *t)
+static int mod_compact_p(int16_t *p)              /* (2026-11-25: on a value array; the footer's EDITED mark shapes a slot's values as a load does, ui_draw.c snd_differs) */
 {
-    int16_t *p = t->p;
     uint32_t k, w = 0;
     int moved = 0;
     for (k = 0; k < NMSLOT; k++) {
@@ -494,6 +493,7 @@ static int mod_compact(track_t *t)
     }
     return moved;
 }
+static int mod_compact(track_t *t) { return mod_compact_p(t->p); }
 /* is id a slot's SRC (the knob / the editor just wrote it: a 0 compacts) */
 static int mod_is_src(uint32_t id) { return id >= P_M1SRC && id <= P_M4AMT ? (id - P_M1SRC) % 3u == 0u : id >= P_M5SRC && id <= P_M8AMT ? (id - P_M5SRC) % 3u == 0u : 0; }
 
@@ -502,18 +502,16 @@ static int mod_is_src(uint32_t id) { return id >= P_M1SRC && id <= P_M4AMT ? (id
  * engine no longer reads it). The units are the same (MX_AMT, the same sums in mod_voice_add and voice.c), so the sound is the same. Done as every sound loads (ui.c load_end) and as a
  * project or multi loads (project.c project_restore_runtime). The first free slot (SRC, DST and AMT all 0, after the packing) is used, in the order of the table. A patch with no free slot keeps
  * the value on its dead card (the sound changes) and is counted: the return is the number of routes not moved (the report lists such patches in PATCH_REVIEW.md). Not hot code */
-static __attribute__((noinline)) uint32_t mod_legacy_move(track_t *t)
+static __attribute__((noinline)) uint32_t mod_legacy_move_p(int16_t *p)
 {
     static const struct { uint8_t id, src, dst; } L[5] = {
         {P_ED_FLT, MS_ENV, MD_CUT}, {P_E2SHP, MS_ENV2, MD_SHP},
         {P_L2PIT, MS_LFO2, MD_PITCH}, {P_L2FLT, MS_LFO2, MD_CUT}, {P_L2SHP, MS_LFO2, MD_SHP}};
-    int16_t *p = t->p;
     uint32_t i, k, lost = 0;
-    byp_m[PART_OF(t)] = 0;                              /* DUELL 1.1 BYPASS: a sound loads into this part: its bypass switches go off (the shared effects' stay) */
     for (i = 0; i < 5u; i++) {
         if (!p[L[i].id])
             continue;
-        (void)mod_compact(t);
+        (void)mod_compact_p(p);
         for (k = 0; k < NMSLOT && (p[MSLOT_ID(k)] | p[MSLOT_ID(k) + 1u] | p[MSLOT_ID(k) + 2u]); k++)
             ;
         if (k == NMSLOT) {
@@ -526,6 +524,11 @@ static __attribute__((noinline)) uint32_t mod_legacy_move(track_t *t)
         p[L[i].id] = 0;
     }
     return lost;
+}
+static __attribute__((noinline)) uint32_t mod_legacy_move(track_t *t)
+{
+    byp_m[PART_OF(t)] = 0;                              /* DUELL 1.1 BYPASS: a sound loads into this part: its bypass switches go off (the shared effects' stay) */
+    return mod_legacy_move_p(t->p);
 }
 /* MATRIX PRESELECTION (DUELL 1.1, owner; at amount 0, so no sound changes): every EMPTY slot (SRC and DST OFF, AMT 0) of a sound that loads gets the next pair of this list that the sound does
  * not already contain (the same source and destination in any slot, whatever its amount); a used slot stays as it is. Done at LOAD TIME (ui.c load_end for a sound, project.c for a
@@ -540,13 +543,12 @@ static const struct { uint8_t src, dst; int8_t amt; } MP_PRE[9] = {
     {MS_RAND, MD_PAN},    /* 5 RANDOM -> PAN */
     {MS_KEY, MD_AREL},    /* 6 KEY TRACK -> AMP ENV RELEASE */
     {MS_VEL, MD_AATK},    /* 7 VELOCITY -> AMP ENV ATTACK */
-    {MS_MODW, MD_VIB},    /* 8 MOD WHEEL -> LFO 1 DEPTH (the pitch's, category PITCH) */
+    {MS_MODW, MD_VIB},    /* 8 MOD WHEEL -> LFO 1 PITCH DEPTH */
 };
-static __attribute__((noinline)) void mod_preselect(track_t *t)
+static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
 {
-    int16_t *p = t->p;
     uint32_t k, n = 0, j, hv = 0, fz = NMSLOT;
-    (void)mod_compact(t);
+    (void)mod_compact_p(p);
     for (k = 0; k < NMSLOT; k++) {                     /* DUELL 1.3 (owner 2026-11-13: "if it's on zero, that's a free slot"): the VELOCITY > FILTER ENV pair goes in even when every slot */
         hv |= p[MSLOT_ID(k)] == MS_VEL && p[MSLOT_ID(k) + 1u] == MD_E2FLT;   /* holds a pair: into the first slot whose AMT is 0 (a cue pair at 0 makes room). A sound that holds the pair */
         if (fz == NMSLOT && p[MSLOT_ID(k) + 2u] == 0)  /* already, at any amount (0 included: the owner turned it off), keeps it as it is */
@@ -576,6 +578,7 @@ static __attribute__((noinline)) void mod_preselect(track_t *t)
         n++;
     }
 }
+static void mod_preselect(track_t *t) { mod_preselect_p(t->p); }
 
 /* the descriptor whose range a per-block destination's id moves over: the engine's slot, a part's value, an extension slot or the TWIN FILTER's RES 2 by its TYPE (RES / FDBK) */
 static __attribute__((noinline)) const param_desc_t *mod_pd(const track_t *t, uint32_t id)
@@ -973,7 +976,9 @@ static __attribute__((noinline)) const char *mod_dst_name(const track_t *t, int3
     case MD_DLY:    return "DELAY\nSEND";
     case MD_REV:    return "REVERB\nSEND";
     case MD_RATE:   return "LFO 1\nRATE";
-    case MD_VIB:    return "LFO 1\nDEPTH";      /* (change list 2026-10-28 D, owner's wording: under the category PITCH the item is LFO 1 DEPTH, was LFO 1 PITCH DEPTH) */
+    case MD_VIB:    return "LFO 1\nPITCH DEPTH";   /* (DUELL 1.4, owner 2026-11-24: LFO 1 PITCH DEPTH again, LFO 1 DEPTH is the LFO's own depth below; 2026-10-28 D it was LFO 1 DEPTH) */
+    case MD_DEPTH:  return "LFO 1\nDEPTH";      /* (DUELL 1.4, owner 2026-11-24: offered again) */
+    case MD_DEPTH2: return "LFO 2\nDEPTH";
     case MD_RATE2:  return "LFO 2\nRATE";
     case MD_IMIX:   return "INSERT\nMIX";
     case MD_E2ATK:  return "FILTER ENV\nATTACK";
@@ -1098,7 +1103,7 @@ static __attribute__((noinline)) void mod_dst_line(const track_t *t, int32_t v, 
     /* every destination's name in full, one after the other (none for E1..E8 and the INSERT's A B C: named by their owner) */
     static const char FULL[] =
         "NONE\0""PITCH\0""MULTI CUTOFF\0""TIMBRE\0""AMP LEVEL\0""PAN\0""SATURATION\0""CHORUS SEND\0"
-        "DELAY SEND\0""REVERB SEND\0""LFO 1 RATE\0""LFO 1 DEPTH\0""\0""\0""\0""\0""\0""\0""\0""\0""LFO 1 DEPTH\0"
+        "DELAY SEND\0""REVERB SEND\0""LFO 1 RATE\0""LFO 1 PITCH DEPTH\0""\0""\0""\0""\0""\0""\0""\0""\0""LFO 1 DEPTH\0"
         "LFO 2 RATE\0""LFO 2 DEPTH\0""PATCH LEVEL\0""\0""\0""\0""INSERT MIX\0""EQ LOW GAIN\0""EQ MID GAIN\0""EQ HIGH GAIN\0"
         "DUCK DEPTH\0""FILTER ENV ATTACK\0""FILTER ENV DECAY\0""FILTER ENV SUSTAIN\0""FILTER ENV RELEASE\0""FILTER ENV MULTI CUTOFF\0"
         "FILTER ENV TIMBRE\0""MULTI RES\0""CHORUS RATE\0""CHORUS DEPTH\0""DELAY FEEDBACK\0""DELAY MOD DEPTH\0"

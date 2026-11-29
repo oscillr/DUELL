@@ -69,9 +69,12 @@ int main(void)
     song.octave = 1;
     btn_down(B_OCTUP); frame(); btn_down(B_OCTDN); frame(); btn_up(B_OCTUP); frame(); btn_up(B_OCTDN); frame(); frame();
     expect("  .. either order", song.octave == 0);
-    song.octave = 3;
+    song.octave = 4;                                 /* (owner 2026-11-29: OCTAVE -4 to +4) */
     press(B_OCTUP);
-    expect("OCT+ at +3 stays", song.octave == 3);
+    expect("OCT+ at +4 stays", song.octave == 4);
+    song.octave = -4;
+    press(B_OCTDN);
+    expect("OCT- at -4 stays", song.octave == -4);
     song.octave = 0;
 
     /* a modifier turn does not move the octave, even when OCT+ is tapped meanwhile? (that is the chord: 0) */

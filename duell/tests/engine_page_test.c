@@ -83,19 +83,19 @@ static void test_open_and_order(void)
         expect("SELECT right: ENGINE again", on_engine_page());
     }
     {   /* the order spelled out for two engines (ANALOG: FILTER; FM6: OPERATOR pages) */
-        static const char *const A[] = {"ENGINE", "EDIT 1", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "VOICE 1/2", "VOICE 2/2"};   /* (cloud job H: SUB OSC, TWIN FILTER; TWIN MOD and CHAIN while filter 2 runs; cloud job J: no EDIT 2 and no VCF on ANALOG) */
-        static const char *const F[] = {"ENGINE", "EDIT 1", "EDIT 2", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "OP TUNE", "OP ENV", "OP MODE", "VOICE 1/2", "VOICE 2/2"};
+        static const char *const A[] = {"ENGINE", "EDIT 1", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "VOICE 1/3", "VOICE 2/3"};   /* (cloud job H: SUB OSC, TWIN FILTER; TWIN MOD and CHAIN while filter 2 runs; cloud job J: no EDIT 2 and no VCF on ANALOG) */
+        static const char *const F[] = {"ENGINE", "EDIT 1", "EDIT 2", "SUB OSC", "MULTI FILTER 1/2", "MULTI FILTER 2/2", "TWIN FILTER", "OP TUNE", "OP ENV", "OP MODE", "VOICE 1/3", "VOICE 2/3"};
         const char *got[16];
         uint32_t n, k, ok = 1;
         fresh(0);
         TSEL->p[P_TWTYPE] = 0;                              /* (0.2.31: ANALOG's first default sound runs filter 2, which adds TWIN MOD and TWIN CHAIN; the order is tested with filter 2 off) */
         n = edit_pages(got, 16);
         for (k = 0; k < n && k < NELEM(A); k++) ok &= str_eq(got[k], A[k]);
-        expect("ANALOG: ENGINE EDIT 1 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER VOICE 1/2 VOICE 2/2 (EDIT 2 is not shown: ANALOG has no eighth card)", ok && n == NELEM(A));
+        expect("ANALOG: ENGINE EDIT 1 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER VOICE 1/3 VOICE 2/3 (EDIT 2 is not shown: ANALOG has no eighth card)", ok && n == NELEM(A));
         fresh(ENGI_FM6);
         n = edit_pages(got, 16);
         for (k = 0, ok = 1; k < n && k < NELEM(F); k++) ok &= str_eq(got[k], F[k]);
-        expect("FM6: ENGINE EDIT 1 EDIT 2 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER OP TUNE OP ENV OP MODE VOICE 1/2 VOICE 2/2", ok && n == NELEM(F));
+        expect("FM6: ENGINE EDIT 1 EDIT 2 SUB OSC MULTI FILTER 1/2 2/2 TWIN FILTER OP TUNE OP ENV OP MODE VOICE 1/3 VOICE 2/3", ok && n == NELEM(F));
     }
     /* the engine changes on the ENGINE page: it stays there; on a parameter page that the new engine lacks: ENGINE */
     fresh(ENGI_FM6);

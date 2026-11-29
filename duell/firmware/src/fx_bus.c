@@ -623,7 +623,7 @@ static __attribute__((noinline)) const int32_t *BUS_FN(rev_locut)(const int32_t 
 }
 
 /* the chorus's DEPTH over a block (0.2.9): from the depth the last block reached (*cdq, Q8) to this block's (cdepth), *cst a sample
- * (the read point's sweep is (sine + 1) x depth: a depth that jumped at a block's start jumped the read point, up to ~3 samples a block
+ * (the read point's sweep is the triangle x depth: a depth that jumped at a block's start jumped the read point, up to ~3 samples a block
  * while PERFORM's SPACE or the matrix moved it: a click a block, a buzz at 1.4 kHz). The loops read (sine + 32768) x (cdq >> 4) >> 12: a
  * depth that holds (cst 0, cdq = cdepth << 8) gives (sine + 32768) x cdepth >> 8 exactly, as before (bit for bit). What a block cannot
  * reach (under 32 / 256 of a sample of depth) the next one starts from */
@@ -636,31 +636,69 @@ static inline void BUS_FN(cho_glide)(int32_t cdepth, int32_t *cdq, int32_t *cst)
     BUS_FX.cho_on = 1;
 }
 
-/* The chorus's read (a modulated tap of the line BUS_CHO, linear interpolation, Q8 delay: 400 + (sine + 1) x depth samples) at the LFO phase ph.
- * DUELL 0.2.21: STEREO and LAYER (the bus has a side: dsd given) read the one line twice, the left tap at the LFO's phase, the right CHO_OFF
- * of a turn on, so the two channels never move together; the return is their mid (the wet bus) and half their difference, the side, goes to
- * the left and from the right of the dry mix (mix_l, mix_r: as PING-PONG's, not through SPREAD, the width is fixed). DUEL / SPLIT (no side:
- * each part's own side) keep the one tap, bit for bit. DEPTH 0: both taps equal, the side exactly 0, the mid the old tap (bit for bit) */
+/* The chorus (DUELL 1.4, the owner's choice 2026-11-23, research/chorus-study_2026-11-22.html A): a bucket-brigade (BBD) chorus after the
+ * Juno-60 / 106. One line, two read points moved in opposite directions by one triangle LFO (no stop at the ends: the pitch shift is
+ * steady, then turns), each read 1.7 ms + the sweep: DEPTH 60 (the default) sweeps 1.7 .. 5.3 ms as the Juno, DEPTH 127 up to 9.3 ms.
+ * Before the line (cho_put) a one-pole low-pass (~9 kHz) and a soft saturation (x - x^3 / 6: -1.6 dB at full scale, none when quiet)
+ * and a very faint hiss (~ -78 dBFS, only while a sound is sent: silence stays exactly 0); after it (cho_tap) the same low-pass on each
+ * read point (*lp, the left's and the right's own state). RATE and DEPTH are the knobs they were.
+ * STEREO and LAYER (the bus has a side: dsd given) read both points, the right CHO_OFF (half a turn) on: the triangle's opposite, so
+ * the two move apart; the return is their mid (the wet bus, the pitch shifts largely cancel: a wide, calm sound) and half their
+ * difference, the side, goes to the left and from the right of the dry mix (mix_l, mix_r: as PING-PONG's, not through SPREAD).
+ * DUEL / SPLIT (no side: each part's own side) read the left point alone. DEPTH 0: both points at 1.7 ms, the side exactly 0 */
 #ifndef CHO_OFF
-#define CHO_OFF 0x40000000u                             /* a quarter turn (see SPEC: the chorus) */
+#define CHO_OFF 0x80000000u                             /* half a turn: the triangle's opposite (see SPEC: the chorus) */
 #endif
-static inline int32_t BUS_FN(cho_tap)(uint32_t ph, int32_t cdq, uint32_t cw)
+#define CHO_BASE (75 << 8)                              /* the shortest read, Q8 samples (1.7 ms) */
+#define CHO_SWK 7237                                    /* the sweep per DEPTH, Q14: DEPTH 60 (cdepth 360) sweeps 159 samples (3.6 ms) */
+#define CHO_LPK 23700                                   /* the BBD's low-passes, Q15 (one pole, ~9 kHz at 44.1 kHz) */
+#define CHO_SAT 5461                                    /* the soft saturation x - x^3 / 6, Q15 (1/6) */
+static inline int16_t BUS_FN(cho_put)(int32_t in)
 {
-    int32_t r = (400 << 8) + (((osc_sine(ph) + 32768) * (cdq >> 4)) >> 12);
+    int32_t x = clamp(in >> 1, -32768, 32767), b = BUS_FX.cho_bl;
+    b += ((x - b) * CHO_LPK + 16384) >> 15;             /* (rounded: a low-pass that settles to exactly 0 on silence, see cho_zrun) */
+    BUS_FX.cho_bl = b;
+    x = b - (((((b * b) >> 15) * b) >> 15) * CHO_SAT >> 15);
+    if ((in >> 1) && song.chs) {                        /* the hiss, while a sound is sent and HISS is ON (core.h G_CHS) */
+        BUS_FX.cho_n = BUS_FX.cho_n * 1664525u + 1013904223u;
+        x += (int32_t)BUS_FX.cho_n >> 28;
+    }
+    return (int16_t)clamp(x, -32768, 32767);
+}
+static inline int32_t BUS_FN(cho_tap)(uint32_t ph, int32_t cdq, uint32_t cw, int32_t *lp)
+{
+    uint32_t t = ph >> 16;
+    int32_t tri = (int32_t)(t < 32768u ? t : 65535u - t);   /* the triangle, 0 .. 32767 */
+    int32_t r = CHO_BASE + ((((tri * (cdq >> 4)) >> 11) * CHO_SWK) >> 14);
     uint32_t ri = (uint32_t)r >> 8;
     int32_t f = r & 255, c0 = BUS_CHO[(cw - ri) & (CHO_LEN - 1u)];
-    int32_t c1 = BUS_CHO[(cw - ri - 1u) & (CHO_LEN - 1u)];
-    return (c0 + (((c1 - c0) * f) >> 8)) << 1;
+    int32_t c1 = BUS_CHO[(cw - ri - 1u) & (CHO_LEN - 1u)], v = c0 + (((c1 - c0) * f) >> 8);
+    *lp += ((v - *lp) * CHO_LPK + 16384) >> 15;
+    return *lp << 1;
+}
+/* a block of the chorus's input into the line (cho_put each sample), from cw on. 1.4: written before the loop that reads the block, not sample by sample in it:
+ * a read is never nearer than 75 samples (CHO_BASE) and a block is CTL (32), so every read finds the same samples as before (bit for bit); this keeps the BBD's
+ * low-pass, saturation and hiss out of the fast RAM block (dly_mod, fx_buses_mod: they run there) and in the flash */
+_Static_assert(CTL < 75, "fx_bus.c cho_write: a block must be shorter than the chorus's shortest read");
+static __attribute__((noinline)) void BUS_FN(cho_write)(const int32_t *in, uint32_t n, uint32_t cw)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        BUS_CHO[(cw + i) & (CHO_LEN - 1u)] = BUS_FN(cho_put)(in[i]);
 }
 
 /* DUELL 0.2.21: the chorus loop is left out of a block that cannot give anything. The loops (fx_buses_m, dly_mod, dly_ev) all write cho_in >> 1 (clamped to
  * 16 bits) into the line BUS_CHO; cho_zrun, called by the caller of every path before it runs (fx.c fx_buses, split_buses), counts the zero samples written
- * in a row (cho_z, saturating at CHO_LEN: the whole line is 0). If this block's input is all 0 as well and the whole line was 0 before it, every tap reads 0
+ * in a row (cho_z, saturating at CHO_ZRUN: the whole line is 0; DUELL 1.4: CHO_LEN + 32, the BBD's low-pass before the line settles to
+ * exactly 0 within a few samples of silence, those writes are overwritten by then). If this block's input is all 0 as well and the whole line was 0 before it, every tap reads 0
  * whatever the depth, so the chorus adds exactly 0 to the bus and to the dry mix: fx_buses_m (the plain bus) then leaves the chorus out (cho_zs), only its
  * state moving on (write index, LFO phase; the depth glide's state in cho_glide), the same values as the loop leaves; nothing else changes (bit for bit:
  * tests/chorusskip_test.c, built with -DCHO_NOSKIP for the loop as it was). dly_mod and dly_ev (hot RAM / rare paths) run the chorus always. */
 #ifdef CHO_SKIP_STATS
 static uint32_t BUS_FN(cho_skipped);                    /* (tests/chorusskip_test.c: the blocks fx_buses_m left the chorus out of) */
+#endif
+#ifndef CHO_ZRUN
+#define CHO_ZRUN (CHO_LEN + 32u)
 #endif
 static __attribute__((noinline)) void BUS_FN(cho_zrun)(const int32_t *cho_in, uint32_t n)
 {
@@ -670,9 +708,9 @@ static __attribute__((noinline)) void BUS_FN(cho_zrun)(const int32_t *cho_in, ui
 #ifdef CHO_NOSKIP
     BUS_FX.cho_zs = 0;
 #else
-    BUS_FX.cho_zs = (uint8_t)(!nz && z >= CHO_LEN);
+    BUS_FX.cho_zs = (uint8_t)(!nz && z >= CHO_ZRUN);
 #endif
-    z = nz ? 0u : (z + n < CHO_LEN ? z + n : CHO_LEN);
+    z = nz ? 0u : (z + n < CHO_ZRUN ? z + n : CHO_ZRUN);
     BUS_FX.cho_z = (uint16_t)z;
 }
 
@@ -713,6 +751,7 @@ static __attribute__((noinline)) void BUS_FN(dly_mod)(uint32_t dmask, uint32_t d
     sr = (er - xr) >> CTL_LOG2;
     BUS_FX.dm_pl += inc;
     BUS_FX.dm_pr += inc + (inc >> 4);
+    BUS_FN(cho_write)(cho_in, n, cw);                   /* (the chorus's block into its line first: cho_write) */
     /* the read positions (Q16): w - delay; a sample on they move by 1 less the offset's step */
     ppos = (w << 16) - (dl << 16) - (uint32_t)(xl + sl);
     pstep = 65536u - (uint32_t)sl;
@@ -720,17 +759,19 @@ static __attribute__((noinline)) void BUS_FN(dly_mod)(uint32_t dmask, uint32_t d
     qstep = 65536u - (uint32_t)sr;
     for (i = 0; i < n; i++) {
         int32_t y = 0, a, b, r, x;
-        /* chorus: as fx_buses_m's */
-        BUS_CHO[cw & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
+        /* chorus: as fx_buses_m's (its block is in the line: cho_write) */
         cph += cinc;
         cdq += cst;
-        if (st) {
-            int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw), cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw), cs = (cl - cr) >> 1;
-            y += (cl + cr) >> 1;
-            mix_l[i] += cs;
-            mix_r[i] -= cs;
-        } else {
-            y += BUS_FN(cho_tap)(cph, cdq, cw);
+        {                                                   /* (1.4: the left read once, both paths: one copy of the BBD read in the code) */
+            int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw, &BUS_FX.cho_lpl);
+            if (st) {
+                int32_t cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw, &BUS_FX.cho_lpr), cs = (cl - cr) >> 1;
+                y += (cl + cr) >> 1;
+                mix_l[i] += cs;
+                mix_r[i] -= cs;
+            } else {
+                y += cl;
+            }
         }
         cw++;
         if (pp) {                                       /* PING-PONG (STEREO / LAYER): the left return and the loop's end, each its own tap */
@@ -790,20 +831,24 @@ static inline void BUS_FN(fx_buses_m)(uint32_t dmask, uint32_t dl, const int32_t
     uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL, st = dsd != 0;   /* (st: STEREO / LAYER, the chorus has a side) */
     uint32_t cw = BUS_FX.cho_w, cph = BUS_FX.cho_ph, cz = BUS_FX.cho_zs;
     BUS_FN(cho_glide)(cdepth, &cdq, &cst);
+    if (!cz)
+        BUS_FN(cho_write)(cho_in, n, cw);               /* (the chorus's block into its line first: cho_write) */
     for (i = 0; i < n; i++) {
         int32_t y = 0, x, r;
-        /* chorus: modulated short delay, 5..15 ms (cz: the line and this block's input are 0, the chorus gives 0: see cho_zrun) */
+        /* chorus: the BBD, 1.7 .. 9.3 ms (cz: the line and this block's input are 0, the chorus gives 0: see cho_zrun) */
         if (!cz) {
-            BUS_CHO[cw & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
             cph += cinc;
             cdq += cst;
-            if (st) {
-                int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw), cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw), cs = (cl - cr) >> 1;
-                y += (cl + cr) >> 1;
-                mix_l[i] += cs;
-                mix_r[i] -= cs;
-            } else {
-                y += BUS_FN(cho_tap)(cph, cdq, cw);
+            {                                                   /* (1.4: the left read once, both paths: one copy of the BBD read in the code) */
+                int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw, &BUS_FX.cho_lpl);
+                if (st) {
+                    int32_t cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw, &BUS_FX.cho_lpr), cs = (cl - cr) >> 1;
+                    y += (cl + cr) >> 1;
+                    mix_l[i] += cs;
+                    mix_r[i] -= cs;
+                } else {
+                    y += cl;
+                }
             }
             cw++;
         }
@@ -1087,17 +1132,20 @@ static __attribute__((noinline)) void BUS_FN(dly_ev)(uint32_t dlo, uint32_t dl, 
     while (per < 2048u)
         per <<= 1;
     BUS_FN(cho_glide)(cdepth, &cdq, &cst);
+    BUS_FN(cho_write)(cho_in, n, cw);                   /* (the chorus's block into its line first: cho_write) */
     for (i = 0; i < n; i++) {                           /* the chorus */
-        BUS_CHO[cw & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
         cph += cinc;
         cdq += cst;
-        if (dsd) {                                      /* (STEREO / LAYER: two taps, the mid on wet, the side on the dry mix: see cho_tap) */
-            int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw), cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw), cs = (cl - cr) >> 1;
-            wet[i] = (cl + cr) >> 1;
-            mix_l[i] += cs;
-            mix_r[i] -= cs;
-        } else {
-            wet[i] = BUS_FN(cho_tap)(cph, cdq, cw);
+        {                                                   /* (1.4: the left read once, both paths: one copy of the BBD read in the code) */
+            int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw, &BUS_FX.cho_lpl);
+            if (dsd) {                                      /* (STEREO / LAYER: two taps, the mid on wet, the side on the dry mix: see cho_tap) */
+                int32_t cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw, &BUS_FX.cho_lpr), cs = (cl - cr) >> 1;
+                wet[i] = (cl + cr) >> 1;
+                mix_l[i] += cs;
+                mix_r[i] -= cs;
+            } else {
+                wet[i] = cl;
+            }
         }
         cw++;
     }

@@ -50,7 +50,7 @@ static uint8_t in_key;                   /* the key (+ 1) whose notes go into in
 #define KEY_VELU(k) 100u
 #endif
 /* #191: where each track's held[i] came from, so the arp maps it again as it plays (arp_list: TRN and the global ROOT, SCALE, OFF-SCALE as
- * they are now). held_key: the key + 1 (bits 0..4) and the octave buttons then + 3 (bits 5..7); 0: not a key's own
+ * they are now). held_key: the key + 1 (1..27) + 28 x (the octave buttons then + 4, 0..8; (owner 2026-11-29: OCTAVE -4 to +4, as 37-key controllers do, so the keys reach the full MIDI range)); 0: not a key's own
  * mapping (MIDI IN), held[i] plays as it is. held_dt: held[i] above the key's
  * note (a CHRD chord's other notes). Out of track_t: its size stays as the audio ISR's trk[] indexing wants it */
 static uint8_t held_key[NTRK][16];
@@ -230,7 +230,7 @@ static void arp_add(track_t *t, uint32_t note)
          * pressed in. Anything else (MIDI IN) plays as it came, as before */
         uint8_t *hk = held_key[trk_index(t)];
         hk[t->nheld] = in_key
-                           ? (uint8_t)(in_key | (uint32_t)(song.octave + 3) << 5) : 0u;
+                           ? (uint8_t)(in_key + 28u * (uint32_t)(song.octave + 4)) : 0u;
         held_dt[trk_index(t)][t->nheld] = (int8_t)(hk[t->nheld] ? (int32_t)note - (int32_t)in_root : 0);
         t->held[t->nheld++] = (uint8_t)note;
     }
@@ -469,7 +469,7 @@ static uint32_t arp_list(const track_t *t, uint32_t *list, uint32_t *cnt)
     for (i = 0; i < t->nheld; i++) {
         x = t->held[i];
         if ((s = hk[i]) != 0u) {
-            x = kb_pitch(t, (s & 31u) - 1u, (int32_t)(s >> 5) - 3);
+            x = kb_pitch(t, s % 28u - 1u, (int32_t)(s / 28u) - 4);
             if (x == KB_SILENT)
                 continue;
             x = (uint32_t)clamp((int32_t)x + dt[i], 0, 127);
@@ -969,7 +969,7 @@ static __attribute__((noinline)) void arp_rechord(void)
                 ;
             if (m < i)
                 continue;                           /* (this key's notes are done with its first one) */
-            root = kb_pitch(t, (s & 31u) - 1u, (int32_t)(s >> 5) - 3);
+            root = kb_pitch(t, s % 28u - 1u, (int32_t)(s / 28u) - 4);
             n = chord_make(t, root, out, &r, &mask);
             for (m = i, j = 0; m < t->nheld; m++)
                 if (hk[m] == s) {
@@ -981,7 +981,7 @@ static __attribute__((noinline)) void arp_rechord(void)
 }
 
 #if DUELL_VELO
-/* the keys' aftertouch, the cheap form: the strongest held key's pressure (sense.c) as channel pressure (0xD0) to the part the keys play,
+/* the keys' aftertouch, the cheap form: the strongest held key's pressure (sense.c) as channel pressure (0xD0) to the part the keys play and to MIDI out,
  * through mod_midi's path (t->at, the matrix source AFTERTOUCH). Nothing per voice. Sent when it moves by SC_AT_DEAD, and 0 when it falls to 0, the
  * setting goes OFF or the keys play another part (the old one's pressure goes). With the setting OFF it never calls mod_midi. */
 static __attribute__((noinline)) void velo_at_block(void)
@@ -991,8 +991,11 @@ static __attribute__((noinline)) void velo_at_block(void)
     uint32_t bits = lay ? 3u : 1u << song.sel, d = v > sent ? v - sent : sent - v, i;
     if (bits != tm) {
         for (i = 0; i < NTRK; i++)
-            if (sent && (tm >> i) & 1u)
+            if (sent && (tm >> i) & 1u) {
                 mod_midi(&trk[i], 0xD0u, 0, 0);
+                if (!(i && (tm & 1u)))              /* (MIDI out: LAYER's pressure goes on part 1's channel once) */
+                    midi_out_event(0x0Du | (0xD0u | trk_midi_ch(i)) << 8);
+            }
         tm = (uint8_t)bits;
         sent = 0;
         d = v;
@@ -1000,8 +1003,11 @@ static __attribute__((noinline)) void velo_at_block(void)
     if (d >= SC_AT_DEAD || (!v && sent)) {
         sent = (uint8_t)v;
         for (i = 0; i < NTRK; i++)
-            if ((bits >> i) & 1u)
+            if ((bits >> i) & 1u) {
                 mod_midi(&trk[i], 0xD0u, v, 0);
+                if (!(i && (bits & 1u)))            /* MIDI out too, as channel pressure on the part's channel (2026-11-29, owner: aftertouch internal and external) */
+                    midi_out_event(0x0Du | (0xD0u | trk_midi_ch(i)) << 8 | v << 16);
+            }
     }
 }
 #endif
@@ -1488,6 +1494,37 @@ static __attribute__((noinline)) void cin_record(void)
         cin_n[i] = 0;
     }
 }
+/* MIDI CLOCK OUT over USB (owner yes 2026-11-22, DUELL 1.5: "owners want to sync two units"): on the internal clock DUELL sends the MIDI clock to its
+ * USB MIDI output as every clock master does: 24 pulses a quarter note (0xF8) all the time, at TEMPO, Start (0xFA) when the transport starts, with the first
+ * pulse right after it (the downbeat), and Stop (0xFC) when it stops. On an external clock (USB or TRS, or AUTO locked) it sends nothing: no clock goes back to
+ * where it came from. Exact over time: the samples are counted 24 times over against a beat (no rounding of the pulse length). Audio ISR (the event step). */
+static uint32_t mco_pos;                          /* samples x 24 into the pulse */
+static uint8_t mco_play;                          /* the transport as last sent (Start / Stop) */
+static void mclk_out(uint32_t n)
+{
+    uint32_t beat = beat_samples();
+    if (clock_src()) {                             /* an external clock: nothing sent (a Stop first if a Start was) */
+        if (mco_play)
+            midi_out_event(0x0Fu | 0xFCu << 8);
+        mco_play = 0;
+        mco_pos = 0;
+        return;
+    }
+    if (song.playing != mco_play) {
+        mco_play = song.playing;
+        midi_out_event(0x0Fu | (mco_play ? 0xFAu : 0xFCu) << 8);
+        if (mco_play) {                            /* the first pulse with the Start: the downbeat */
+            midi_out_event(0x0Fu | 0xF8u << 8);
+            mco_pos = 0;
+            return;
+        }
+    }
+    mco_pos += n * 24u;
+    while (beat && mco_pos >= beat) {
+        mco_pos -= beat;
+        midi_out_event(0x0Fu | 0xF8u << 8);
+    }
+}
 /* the metronome's beat: adv samples on while the transport runs (click.c sounds it in this block) */
 static void click_tick(uint32_t adv)
 {
@@ -1686,6 +1723,12 @@ static void events_block(uint32_t n)
     pk = panic_keep;
     panic_req = 0;
     panic_keep = 0;
+#if FELUCCA_USB_HOST
+    if (midi_usb_lost) {                               /* (USB HOST: the device went away or the host was switched off; its note-offs may be lost: the same release) */
+        midi_usb_lost = 0;
+        midi_in_overflow = 1;
+    }
+#endif
     if (midi_in_overflow) {                            /* a lost note-off must never leave a held note */
         mi_r = mi_w;
         memset(midi_sel_on, 0, sizeof midi_sel_on);
@@ -1828,6 +1871,7 @@ static void events_block(uint32_t n)
         beat_n = (beat_n + 1u) & 3u;
         perf_beat++;                                  /* (PERFORM's PUMP: the beats, perform.c) */
     }
+    mclk_out(arp_n);                                  /* (MIDI clock out over USB, DUELL 1.5) */
     if (song.playing)
         song.tick++;
 }
