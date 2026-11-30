@@ -1,24 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // A tiny Chrome DevTools Protocol client for the editor's browser test (no npm packages: the emsdk node has fetch and WebSocket). Headless Chrome on a throw-away profile.
 //   const c = await launch(); await c.open(url, 1920, 1080); await c.eval("document.title"); await c.shot(path); await c.close();
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const CHROME = process.env.CHROME || ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
 
+const PREFIX = "duell-chrome-";
+
+// No Chrome may outlive its script. A script that ends in any way (done, error, Ctrl-C, stopped) closes its Chromes;
+// a script killed outright cannot, so every launch first closes hidden Chromes of ours whose script is gone (parent pid 1).
+const live = new Map();   // Chrome process -> its throw-away profile folder
+function closeAll() { for (const [p, d] of live) { try { p.kill("SIGKILL"); } catch { /* gone */ } try { rmSync(d, { recursive: true, force: true }); } catch { /* gone */ } } live.clear(); }
+process.on("exit", closeAll);
+for (const [sig, n] of [["SIGINT", 2], ["SIGTERM", 15], ["SIGHUP", 1]]) process.on(sig, () => { closeAll(); process.exit(128 + n); });
+function sweep() {
+  let list = "";
+  try { list = execFileSync("ps", ["-axo", "pid=,ppid=,command="], { encoding: "utf8" }); } catch { return; }
+  for (const line of list.split("\n")) {
+    const m = line.trim().match(/^(\d+)\s+1\s+(.*)$/);
+    if (m && m[2].includes("--headless") && m[2].includes(`/${PREFIX}`)) { try { process.kill(+m[1], "SIGKILL"); } catch { /* gone */ } }
+  }
+}
+
 export async function launch() {
   if (!CHROME) throw new Error("no Chrome found (set CHROME=/path/to/chrome)");
-  const dir = await mkdtemp(join(tmpdir(), "duell-chrome-"));
+  sweep();
+  const dir = await mkdtemp(join(tmpdir(), PREFIX));
   const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars=false", "about:blank"], { stdio: "ignore" });
+  live.set(proc, dir);
   let port = 0;
   for (let i = 0; i < 100 && !port; i++) {
     await new Promise((r) => setTimeout(r, 100));
     try { port = +(await readFile(join(dir, "DevToolsActivePort"), "utf8")).split("\n")[0]; } catch { /* not yet */ }
   }
-  if (!port) { proc.kill(); throw new Error("Chrome did not start"); }
+  if (!port) { proc.kill(); live.delete(proc); rmSync(dir, { recursive: true, force: true }); throw new Error("Chrome did not start"); }
   const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -59,7 +78,7 @@ export async function launch() {
       await send("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key: k, code: k.length === 1 ? "Key" + k.toUpperCase() : k, windowsVirtualKeyCode: vk, modifiers: mods, text });
       await send("Input.dispatchKeyEvent", { type: "keyUp", key: k, code: k.length === 1 ? "Key" + k.toUpperCase() : k, windowsVirtualKeyCode: vk, modifiers: mods });
     },
-    async close() { try { ws.close(); } catch { /* closed */ } proc.kill(); await rm(dir, { recursive: true, force: true }).catch(() => {}); },
+    async close() { try { ws.close(); } catch { /* closed */ } proc.kill(); live.delete(proc); await rm(dir, { recursive: true, force: true }).catch(() => {}); },
   };
   return c;
 }

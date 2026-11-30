@@ -6,6 +6,13 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.1
+
+The Firmware Hub finds DUELL by itself.
+
+- **Fixed:** the unit's USB name is now FM-1 DUELL (SMK-37 DUELL on the SMK-37), so the Firmware Hub's installer finds the unit without a click on its port name, and you can install any other firmware from there. Thanks to the Reddit user whose report led to this.
+- **Compatibility:** a computer that already knows the unit may keep showing it as DUELL; the Hub then still finds it after one click on that name. Saved patches, multis and settings stay.
+
 ## DUELL 1.5
 
 ANALOG DRIFT, ANALOG WARMTH, a BBD chorus and USB HOST, on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).

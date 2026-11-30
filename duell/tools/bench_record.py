@@ -27,7 +27,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bench_analyze as an  # noqa: E402
 
-DEVICE = "DUELL"
+DEVICE = "FM-1 DUELL"
+UNIT_NAMES = ("FM-1 DUELL", "FM_1 DUELL", "DUELL")   # the unit's input: "FM-1 DUELL" from 2026-11-30 (macOS may list it as "FM_1 DUELL"), "DUELL" on older builds (or a Mac that kept the old name)
+
+
+def resolve_device(name):
+    """one of the unit's names -> the one the Mac lists now (else the name as given)"""
+    if name not in UNIT_NAMES:
+        return name
+    try:
+        out = subprocess.run(["system_profiler", "SPAudioDataType", "-json"], capture_output=True, text=True, timeout=30).stdout
+        listed = {it.get("_name") for it in json.loads(out)["SPAudioDataType"][0]["_items"] if it.get("coreaudio_device_input")}
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError):
+        return name
+    return next((n for n in UNIT_NAMES if n in listed), name)
 RATE = 44100
 KEEP_DEFAULT = 5
 
@@ -72,8 +85,9 @@ def device_rate(name=DEVICE):
 
 
 def rate_from_items(items, name=DEVICE):
-    for it in items:
-        if it.get("_name") == name and it.get("coreaudio_device_input"):
+    names = UNIT_NAMES if name in UNIT_NAMES else (name,)
+    for it in sorted(items, key=lambda it: names.index(it.get("_name")) if it.get("_name") in names else len(names)):
+        if it.get("_name") in names and it.get("coreaudio_device_input"):
             try:
                 return int(it["coreaudio_device_srate"])
             except (KeyError, ValueError):
@@ -151,6 +165,8 @@ class SoxRecorder:
     def check(self):
         if not self.sox:
             raise RateError("sox is not installed (brew install sox)")
+        if self.rate_fn is None:
+            self.device = resolve_device(self.device)          # "FM-1 DUELL" from 2026-11-30, "DUELL" on older builds
         require_rate(self.device, self.rate_fn or device_rate)
 
     def path_for(self, outdir, name):

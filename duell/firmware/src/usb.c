@@ -384,9 +384,13 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
                                'n', 0, 's', 0, 't', 0, 'r', 0, 'u', 0, 'm', 0, 'e', 0, 'n', 0, 't', 0, 's', 0};
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
-#else                                                   /* DUELL 0.2.14: maker "OSCILL/R", product "DUELL" (VID / PID as ever; the host's port name is the product) */
+#else                                                   /* maker "OSCILL/R", product "FM-1 DUELL" / "SMK-37 DUELL" (VID / PID as ever; the host's port name is the product). "DUELL" until 1.5; "FM-1" in front since 2026-11-30 (owner yes): the Firmware Hub's installer only looks at ports whose name holds "fm-1" and a few others */
 static const uint8_t STR1[] = {18, 3, 'O', 0, 'S', 0, 'C', 0, 'I', 0, 'L', 0, 'L', 0, '/', 0, 'R', 0};
-static const uint8_t STR2[] = {12, 3, 'D', 0, 'U', 0, 'E', 0, 'L', 0, 'L', 0};
+#if BOARD_SMK37                                          /* the Hub's SMK-37 page looks for "smk", "mke", "p37" or "m-vave" in the name */
+static const uint8_t STR2[] = {26, 3, 'S', 0, 'M', 0, 'K', 0, '-', 0, '3', 0, '7', 0, ' ', 0, 'D', 0, 'U', 0, 'E', 0, 'L', 0, 'L', 0};
+#else
+static const uint8_t STR2[] = {22, 3, 'F', 0, 'M', 0, '-', 0, '1', 0, ' ', 0, 'D', 0, 'U', 0, 'E', 0, 'L', 0, 'L', 0};
+#endif
 #endif
 
 static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)

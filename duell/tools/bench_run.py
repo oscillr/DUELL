@@ -1211,7 +1211,7 @@ def main(argv=None):
     ap.add_argument("--mark-after", type=float, default=0.35, help="with --record: the start mark is this many seconds after the run command in the recording (default 0.35; the lead must be 0.1 s longer)")
     ap.add_argument("--under-limit", type=int, default=0, help="with --record: USB underruns after the mark that still pass (default 0: any underrun after the mark is a FAIL; before the mark they are information)")
     ap.add_argument("--match-ms", type=float, default=60.0, help="with --record: a two-core click is the one-core reference's when within this many ms of it (default 60)")
-    ap.add_argument("--rec-device", default="DUELL", help="the Mac's input device of the unit")
+    ap.add_argument("--rec-device", default="FM-1 DUELL", help="the Mac's input device of the unit")
     ap.add_argument("--onset", action="store_true", help="(item 142) also the run-wide counters from 0.0 s (missed halves, shed voices, LIGHT FX: the unit's `status` before the run and after "
                     "its result), so a note-on burst outside the CPU window is a FAIL; columns run_late, run_shed, run_lfx")
     ap.add_argument("--prove-chain", action="store_true", help="stage 2: needs a tone build (BENCHA1): record the test triangle and check every frame")

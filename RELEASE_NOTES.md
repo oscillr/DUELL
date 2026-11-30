@@ -1,10 +1,13 @@
-# DUELL 1.5
+# DUELL 1.5.1
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.5 runs on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5.1 runs on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## Changed in 1.5.1
+- The Firmware Hub finds DUELL by itself: the unit's USB name is now FM-1 DUELL (SMK-37 DUELL on the SMK-37), so installing any other firmware from the Hub needs no extra click. Thanks to the Reddit user whose report led to this.
 
 ## New in 1.5
 - **ANALOG DRIFT.** Every voice gets its own small differences in tuning, filter and envelope, and its pitch wanders slowly, like the voices of an analog polysynth. It is set per patch, and many patches already use it. MIDI CC 17 controls it.
