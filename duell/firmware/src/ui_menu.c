@@ -125,7 +125,7 @@ static uint32_t about_step(void)                       /* the animation's step (
 }
 #define MENU_DOC_H 178                                /* the document: screen rows 24..201 (item 119: the legend under it has two rows) */
 enum { MC_TEXT, MC_TITLE, MC_URL };
-typedef struct { const char *text; uint8_t kind; } menu_credit_t;
+typedef struct __attribute__((packed)) { const char *text; uint8_t kind; } menu_credit_t;   /* packed: 5 bytes an entry, not 8 (1.5.3: the room for the Skiff credit in the FM-1 app) */
 static const menu_credit_t MENU_CREDITS[] = {
     {"H\xFCgelton Instruments", MC_TITLE},  /* Felucca's own: above; these are ours too */
     {"Leo Kuroshita", MC_TEXT},
