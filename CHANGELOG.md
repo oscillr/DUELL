@@ -6,6 +6,13 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.3
+
+The update screen shows CHECKING before WRITING, on the SMK-37 too.
+
+- **Changed:** while DUELL is installed, the screen shows CHECKING and its percent while the unit checks the new firmware, then WRITING. The SMK-37 shows the same update screen. The credits on the unit list Skiff by illuminus5.
+- **Compatibility:** saved patches, multis and settings stay.
+
 ## DUELL 1.5.2
 
 Back to the official firmware with its own sounds, the Donner POCKET FM, and a new MPC/Force layout.

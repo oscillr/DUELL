@@ -179,6 +179,10 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"FM-1 SCREEN READER", MC_TITLE},              /* DUELL 1.4: announce.c and tools/gen_words.py, MPL-2.0 */
     {"Charles Vestal / MPL-2.0", MC_TEXT},
     {"https://github.com/charlesvestal/fm1-reader", MC_URL},
+    {"", MC_TEXT},
+    {"SKIFF", MC_TITLE},                           /* ota.c: the way back to the official firmware writes V15's sound area from the official file, the method of Skiff (owner 2026-12-06: on the unit's credits too) */
+    {"illuminus5 / GPL-3.0", MC_TEXT},
+    {"https://github.com/illuminus5/skiff", MC_URL},
 #if DUELL_VELO
     {"", MC_TEXT},
     {"VELO", MC_TITLE},                            /* KEY VELOCITY and aftertouch (sense.c): the method of Velo, built on Felucca; in builds with KEY SENSE, where the method is */

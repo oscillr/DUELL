@@ -91,7 +91,7 @@ def main():
     h.append("#define LS_LOGO_H %d" % lh)
     s = arr("LS_SINE_Q", q, 12, "int16_t") + arr("LS_LOGO", lruns, 24)
     glyphs = []
-    for name, text in (("WRITING", "WRITING"), ("DONOT", "DO NOT SWITCH OFF")):
+    for name, text in (("WRITING", "WRITING"), ("CHECKING", "CHECKING"), ("DONOT", "DO NOT SWITCH OFF")):   # (CHECKING: owner 2026-12-06, as L/RRY: the check before the write shows CHECKING, not WRITING 0)
         w, hh, bx, by, data = bitmap(f, text)
         h.append("#define LS_%s_W %d\n#define LS_%s_H %d\n#define LS_%s_BX %d\n#define LS_%s_BY %d" % (name, w, name, hh, name, bx, name, by))
         s += arr("LS_%s" % name, data, 24)

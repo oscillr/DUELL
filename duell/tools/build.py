@@ -219,8 +219,7 @@ def build_loader():
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
     flags = [*CFLAGS, *board_defs(), "-Ifirmware/hal", "-Ifirmware/src"]
-    if BOARD == "fm1":
-        flags.append(f"-DLDR_SCREEN={1 if ldr_screen() else 0}")   # (the SMK-37's loader: dark, loader.c)
+    flags.append(f"-DLDR_SCREEN={1 if ldr_screen() else 0}")   # (the SMK-37's loader too: the same update screen as the FM-1, owner 2026-12-06; it was dark before, as OberVave's)
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"

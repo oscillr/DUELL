@@ -5,7 +5,8 @@
  *
  * The write comes first, always. The screen is a guest of the loader:
  *   - it is drawn from two places only: ldr_screen_init() (before USB starts: the panel's init takes ~0.5 s, the host's first enumeration waits for it) and
- *     ldr_screen_progress() (after a sector is written and verified: the flash is idle then, nothing of the write runs at the same time);
+ *     ldr_screen_checking() (between two reads of the check before the write: nothing is written then; CHECKING and its percent, owner 2026-12-06 as L/RRY)
+ *     and ldr_screen_progress() (after a sector is written and verified: the flash is idle then, nothing of the write runs at the same time);
  *   - every panel call is bounded (src/lcd.c: spins and fm1_lcd_wait have a timeout counter), the watchdog is fed between bands, and ONE failure of any kind
  *     (a timeout of the panel's SPI, a draw that took more than LS_BUDGET_MS) switches the screen off for good: from then on both functions return at once
  *     and the loader runs as if it had no screen;
@@ -30,6 +31,7 @@ static uint16_t ls_buf[240u * LS_BAND_H];       /* byte-swapped RGB565, the orde
 static int16_t ls_y[LS_NL][LS_NP];              /* the wave lines' heights */
 static uint8_t ls_on;                           /* 1: drawing; 0: never started or given up */
 static uint8_t ls_pct = 255u;                   /* the percent on the panel (255: none yet) */
+static uint8_t ls_mode;                         /* 0: CHECKING (the read before the write), 1: WRITING (owner 2026-12-06, as L/RRY) */
 static uint32_t ls_pct_hist[2];                 /* (the host test reads these) last percent drawn and the number of draws */
 static uint32_t ls_t0;
 
@@ -175,7 +177,10 @@ static void ls_band(uint32_t y0, uint32_t h, uint32_t pct)   /* render rows y0 .
     if (y0 < 74u && y0 + h > 40u)
         ls_logo(y0);
     if (y0 < 126u && y0 + h > 108u) {
-        ls_alpha(LS_WRITING, LS_WRITING_W, LS_WRITING_H, 22 + LS_WRITING_BX, 108 + LS_WRITING_BY, y0);
+        if (ls_mode)
+            ls_alpha(LS_WRITING, LS_WRITING_W, LS_WRITING_H, 22 + LS_WRITING_BX, 108 + LS_WRITING_BY, y0);
+        else
+            ls_alpha(LS_CHECKING, LS_CHECKING_W, LS_CHECKING_H, 22 + LS_CHECKING_BX, 108 + LS_CHECKING_BY, y0);
         ls_percent(pct, y0);
     }
     if (y0 < 144u && y0 + h > 134u)
@@ -205,6 +210,7 @@ static void ldr_screen_init(void)
     fm1_lcd_backlight(1);
     fm1_wdt_feed();
     ls_wave_points();
+    ls_mode = 0u;
     ls_on = 1;
     for (b = 0; b < 7u && ls_on; b++) {
         fm1_wdt_feed();
@@ -216,15 +222,16 @@ static void ldr_screen_init(void)
     ls_pct_hist[0] = 0u;
 }
 
-/* after a sector is written and verified: the percent of the app area, the strip with WRITING, the percent and the bar redrawn when the percent changed */
-static void ldr_screen_progress(uint32_t done, uint32_t total)
+/* the strip with the word, the percent and the bar, redrawn when the percent (or the word) changed */
+static void ls_show(uint32_t mode, uint32_t done, uint32_t total)
 {
     uint32_t pct, t0;
     if (!ls_on || !total)
         return;
     pct = done >= total ? 100u : done * 100u / total;
-    if (pct == ls_pct)
+    if (pct == ls_pct && mode == ls_mode)
         return;
+    ls_mode = (uint8_t)mode;
     t0 = fm1_lcd_timeouts;
     ls_t0 = fm1_ticks();
     fm1_wdt_feed();
@@ -234,7 +241,12 @@ static void ldr_screen_progress(uint32_t done, uint32_t total)
     ls_pct_hist[1]++;
     ls_check(t0);
 }
+/* during the check (the whole package read once, nothing written): CHECKING and the part of the package read */
+static void ldr_screen_checking(uint32_t done, uint32_t total) { ls_show(0u, done, total); }
+/* after a sector is written and verified: WRITING and the percent of the app area */
+static void ldr_screen_progress(uint32_t done, uint32_t total) { ls_show(1u, done, total); }
 #else
 static void ldr_screen_init(void) {}
+static void ldr_screen_checking(uint32_t done, uint32_t total) { (void)done; (void)total; }
 static void ldr_screen_progress(uint32_t done, uint32_t total) { (void)done; (void)total; }
 #endif

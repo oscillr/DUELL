@@ -28,9 +28,7 @@
  * live); never DUELL's store, never a protected range (the calibration, Bluetooth pairing, stock resources, key data) */
 #define FL_RANGE_OK(off, n) ((SMK_IN(off, n, SMK_APP_LO, SMK_APP_HI) || SMK_IN(off, n, SMK_OTA_LO, SMK_OTA_HI)) && \
                              !SMK_PROTECTED(off, n))
-#ifndef LDR_SCREEN
-#define LDR_SCREEN 0                                /* the SMK-37's loader stays dark, as OberVave's (proven on units) */
-#endif
+/* (owner 2026-12-06: the SMK-37's update screen is the FM-1's, the same 240 x 240 panel; it stayed dark before, as OberVave's) */
 #else
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x97000u) || FL_IN(off, n, 0xE0000u, 0xFC000u))
 #endif
@@ -96,6 +94,7 @@ static void ldr_record_clear(void)
     fm1_updata_parm_clear();                        /* CRC 0: the SPL ignores it on a warm reset */
 }
 static void ldr_progress(uint32_t done, uint32_t total) { ldr_screen_progress(done, total); ldr_poll(); }
+static void ldr_checking(uint32_t done, uint32_t total) { ldr_screen_checking(done, total); ldr_poll(); }
 #include "ldr_core.c"
 
 extern uint32_t _bss_start[], _bss_end[];

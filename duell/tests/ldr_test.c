@@ -150,8 +150,10 @@ static void ldr_progress(uint32_t done, uint32_t total)
     ldr_screen_progress(done, total);
     if (pct_n < 512 && (pct_n == 0 || pct_seen[pct_n - 1] != ls_pct)) pct_seen[pct_n++] = ls_pct;
 }
+static void ldr_checking(uint32_t done, uint32_t total) { ldr_screen_checking(done, total); }
 #else
 static void ldr_progress(uint32_t done, uint32_t total) { (void)done; (void)total; }
+static void ldr_checking(uint32_t done, uint32_t total) { (void)done; (void)total; }
 #endif
 #include "../firmware/loader/ldr_core.c"
 
