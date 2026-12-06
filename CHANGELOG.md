@@ -6,6 +6,15 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.2
+
+Back to the official firmware with its own sounds, the Donner POCKET FM, and a new MPC/Force layout.
+
+- **New:** going back to M-VAVE's official V15 puts back its own patches (after Skiff by illuminus5, GPL-3.0). The installer finds the Donner POCKET FM. MIDI PRESET MPC/FORCE plays the pads two octaves up and has a new Q-Link layout. MOTION sweeps the LFOs' speed.
+- **Changed:** with both cores running, DUELL sets up the power supply as the official firmware does.
+- **Fixed:** SMK-37: the five keys at each end played an octave low on patches with TRANSPOSE.
+- **Compatibility:** saved patches, multis and settings stay.
+
 ## DUELL 1.5.1
 
 The Firmware Hub finds DUELL by itself.

@@ -62,8 +62,14 @@ function parseIdentity(pkt) {
   if (d.length !== 34 || d[0] !== 0 || d[1] !== 0x59 || d[2] !== 0x11) return null;
   const txt = String.fromCharCode(...d.slice(6, 33)).split("\0")[0];   // (2026-11-09: the name up to its first 0, as Felucca's installers: firmwares put the flash chip's ID after it)
   const m = /^([^_]+)_(\d+)$/.exec(txt);
-  return m ? { text: txt, model: m[1], version: parseInt(m[2], 10) } : null;
+  return m ? { text: txt, model: sameHw(m[1]), version: parseInt(m[2], 10) } : null;
 }
+
+// (owner 2026-12-05) devices that are an FM-1 under another name: the Donner POCKET FM is the FM-1's board with M-VAVE's
+// firmware renamed ("POCKET FM_015" = FM-1_015, port "POCKET FM Midi"), as The Firmware Hub found on 2026-11-22; its
+// model counts as FM-1 everywhere, its own name stays in text
+const SAME_HW = { "POCKET FM": "FM-1", "OTA-POCKET FM": "ota-FM-1" };
+function sameHw(model) { return SAME_HW[model.toUpperCase()] || model; }
 
 // one MIDI in/out pair with a SysEx queue
 class Link {

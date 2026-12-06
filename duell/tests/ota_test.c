@@ -97,7 +97,7 @@ static uint32_t ota_now_ms(void) { return now_ms; }
 static void ota_idle(void) { now_ms += 1; }
 static int ota_erase(uint32_t off)
 {
-    if (off < 0xE0000u || off >= 0xE5000u || (off & 0xFFFu)) { bad_erase++; return -8; }
+    if (!((off >= 0xE0000u && off < 0xE5000u) || (off >= 0xEA000u && off < 0xFC000u)) || (off & 0xFFFu)) { bad_erase++; return -8; }   /* (+ V15's USR region, ota_usr_restore) */
     memset(nor + off, 0xFF, 4096);
     return 0;
 }
@@ -105,7 +105,7 @@ static int ota_prog(uint32_t off, const void *src, uint32_t n)
 {
     const uint8_t *s = src;
     uint32_t i;
-    if (off < 0xE0000u || off + n > 0xE5000u) { bad_erase++; return -8; }
+    if (!((off >= 0xE0000u && off + n <= 0xE5000u) || (off >= 0xEA000u && off + n <= 0xFC000u))) { bad_erase++; return -8; }
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
 }
@@ -185,7 +185,7 @@ int main(int argc, char **argv)
     rc = ota_session();
     printf("  %u requests\n", requests);
     bad += check("session commits", rc == 0 && committed);
-    bad += check("headers + loader + confirm, no head reads", requests >= 10 && requests <= 30);
+    bad += check("headers + loader + confirm, no head reads", requests >= 10 && requests <= (ota_usr_len ? 330u : 30u));   /* (V15: + its USR region, ~290 reads) */
     {
         uint8_t *h = nor + 0xE0000, *p = committed_parm;
         bad += check("staged body == the package's loader", !memcmp(nor + 0xE0020, logical + ota_body_off(), 64));
@@ -196,6 +196,14 @@ int main(int argc, char **argv)
                      (p[0] | p[1] << 8) == ota_crc16(p + 2, 78, 0) && (p[2] | p[3] << 8) == 0x5A0D &&
                      (p[6] | p[7] << 8) == 0x5441 && ota_rd32(p + 72) == 0xE0000);
         bad += check("nothing written outside 0xE0000..0xE4FFF", bad_erase == 0);
+    }
+    if (ota_usr_len) {                                     /* (2026-12-05) V15's package: its USR region written back */
+        uint8_t blk[512];
+        uint32_t at, same = 1;
+        for (at = 0; at < 0xFC000u - 0xEA000u && same; at += 512u)
+            same = !ota_usr_get(at, blk) && !memcmp(blk, nor + 0xEA000u + at, 512);
+        printf("  V15 USR entry: %u bytes\n", ota_usr_len);
+        bad += check("V15: USR region == the package's USR image", same);
     }
     /* boot cleanup erases it */
     bad += check("boot cleanup erases the area", ota_boot_cleanup() == 1 && area_erased());

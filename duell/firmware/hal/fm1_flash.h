@@ -52,6 +52,8 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 #define FL_DATA_HI      0x000E0000u
 #define FL_GLOB_LO      0x000FC000u                /* Felucca superblock / globals */
 #define FL_GLOB_HI      0x000FF000u
+#define FL_USR_LO       0x000EA000u                /* V15's USR region (its sounds): never in the store (FL_STORE_OK); written only */
+#define FL_USR_HI       0x000FC000u                /* on the way back to V15, from V15's package (ota.c ota_usr_restore, 2026-12-05) */
 #define FL_OTA_LO       0x000E0000u                /* M-UPGRADE loader staging, ota.c */
 #define FL_OTA_HI       0x000E5000u
 #define FL_AUTO_LO      0x000E5000u                /* 1.2: the autosave (storage.c OBJ_AUTOSAVE), A/B, just above */
@@ -75,7 +77,7 @@ static inline void *fl_far(void *p) { void *volatile q = p; return q; }
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
 #ifndef FL_RANGE_OK
-#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI) || FL_IN(off, n, FL_USR_LO, FL_USR_HI))
 #endif
 #endif /* BOARD_SMK37 */
 

@@ -41,6 +41,22 @@ _Static_assert(sizeof OTA_PARM_ID - 1u <= 0x20u, "SMK: the record's identity fie
 #define OTA_LDR_DCRC 0x5881u
 #define OTA_LDR_LEN 0x4DE1u
 #define OTA_FRAME_MAX 640u                       /* 512-B response = 605 wire bytes */
+#if !BOARD_SMK37
+/* (DUELL 2026-12-05, owner yes: the way back to V15 as Skiff does it, illuminus5/skiff firmware/src/ota.c, GPL-3.0, credited)
+ * V15 keeps its sounds in its USR region 0xEA000..0xFBFFF: the factory DX7 voices from 0xEA000 (A/B), its run-time
+ * records from 0xF2000, its factory table at 0xFA000, all from the package's USR entry (type 50, 73,226 bytes for
+ * 0xEA000). Neither M-VAVE's updater nor V15's own Reset Patches rewrites that region, so a unit where any earlier
+ * firmware wrote there (SLOOP 2.4, Skiff) came back to V15 with broken names, crackles and silent patches (owner's unit,
+ * 2026-12-05). DUELL never writes there; for V15's package (the official loader, flash.bin V15's size, a USR entry) it
+ * writes the USR entry back over that region before the host's confirmation (ota_usr_restore), so the way back repairs
+ * the unit, whatever ran on it before. DUELL's own data stays where it is */
+#define OTA_USR_TYPE 50u
+#define OTA_USR_LO 0xEA000u                      /* the USR entry's place */
+#define OTA_USR_HI 0xFC000u
+#define OTA_USR_KEY 0x980Fu                      /* its cipher: JieLi ENC, key ^ (image offset >> 2) per 32-byte block */
+#define OTA_FL_V15 0x93000u                      /* V15's flash.bin = [0, its PRCT end): V16's is larger (Skiff: 0xA9000), no restore for it */
+static uint32_t ota_usr_off, ota_usr_len, ota_usr_crc;   /* (ota_ufw) the USR entry; len 0: none */
+#endif
 
 static int ota_wire_send(const uint8_t *p, uint32_t n);
 static int ota_frame_get(const uint8_t **p, uint32_t *n);
@@ -247,6 +263,9 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
 {
     uint32_t i, nent;
     *fl_off = *fl_len = *ota_off = *ota_len = 0;
+#if !BOARD_SMK37
+    ota_usr_off = ota_usr_len = ota_usr_crc = 0;
+#endif
     if (ota_read(0, hdr, 512) || ota_read(512, hdr + 512, 512))
         return -1;
     ota_jl_enc(hdr, 0x40);
@@ -265,9 +284,82 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
             *ota_off = ota_rd32(e + 8);
             *ota_len = ota_rd32(e + 12);
         }
+#if !BOARD_SMK37
+        if (ota_rd16(e) == OTA_USR_TYPE) {                 /* V15's USR image; its CRC16 is the plaintext's */
+            ota_usr_off = ota_rd32(e + 8);
+            ota_usr_len = ota_rd32(e + 12);
+            ota_usr_crc = ota_rd16(e + 4);
+        }
+#endif
     }
     return 0;
 }
+
+#if !BOARD_SMK37
+/* (after Skiff) 512 bytes of the USR image from at, decrypted; 0xFF past its end */
+static int ota_usr_get(uint32_t at, uint8_t *p)
+{
+    uint32_t i, k = 0, pos = ota_usr_off + at, n = at >= ota_usr_len ? 0u : ota_usr_len - at;
+    if (n > 512u)
+        n = 512u;
+    if (n && ota_read(pos, p, n))
+        return -1;
+    for (i = 0; i < n; i++) {
+        if (!(i & 31u))
+            k = (OTA_USR_KEY ^ ((pos + i) >> 2)) & 0xFFFFu;
+        p[i] ^= (uint8_t)k;
+        k = ((k << 1) ^ (k & 0x8000u ? 0x1021u : 0u)) & 0xFFFFu;
+    }
+    for (i = n; i < 512u; i++)
+        p[i] = 0xFFu;
+    return 0;
+}
+
+/* (after Skiff) V15's USR region from its package, in two passes. First read only: the whole image's CRC16 must be its
+ * entry's, and the sectors that differ from it are found. Then each sector that differs is erased, written and read
+ * back (one that comes in different the second time is written again). -16 on any failure: DUELL carries on (the
+ * staging is erased, ota_session); a bad image never reaches the unit's flash, and a host gone in the middle of the
+ * second pass leaves only V15's own sounds half written, which the next way back finishes */
+#define OTA_USR_NS ((OTA_USR_HI - OTA_USR_LO) / 0x1000u)
+static int ota_usr_restore(uint8_t *b, uint8_t *mine)
+{
+    uint32_t s, n, i, at, crc = 0, got, d, dirty = 0, tries;
+    uint16_t want[OTA_USR_NS];
+    if (ota_usr_len > OTA_USR_HI - OTA_USR_LO || (ota_usr_off & 31u))
+        return -16;
+    for (s = OTA_USR_LO, n = 0; n < OTA_USR_NS; s += 0x1000u, n++) {
+        for (i = 0, got = 0, d = 0; i < 0x1000u; i += 512u) {
+            at = s - OTA_USR_LO + i;
+            if (ota_usr_get(at, b) || ota_fread(s + i, mine, 512))
+                return -16;
+            if (at < ota_usr_len)
+                crc = ota_crc16(b, ota_usr_len - at > 512u ? 512u : ota_usr_len - at, crc);
+            got = ota_crc16(b, 512, got);
+            d |= !ota_memeq(b, mine, 512);
+        }
+        want[n] = (uint16_t)got;
+        dirty |= d << n;
+    }
+    if (crc != ota_usr_crc)
+        return -16;                                 /* (nothing written yet) */
+    for (s = OTA_USR_LO, n = 0; n < OTA_USR_NS; s += 0x1000u, n++) {
+        for (tries = 0, d = (dirty >> n) & 1u; d && tries < 2u; tries++) {
+            if (ota_erase(s))
+                return -16;
+            for (i = 0, got = 0, d = 0; i < 0x1000u; i += 512u) {
+                if (ota_usr_get(s - OTA_USR_LO + i, b) || ota_prog(s + i, b, 512) || ota_fread(s + i, mine, 512))
+                    return -16;
+                got = ota_crc16(b, 512, got);
+                d |= !ota_memeq(b, mine, 512);
+            }
+            d |= got != want[n];
+        }
+        if (d)
+            return -16;
+    }
+    return 0;
+}
+#endif
 
 #ifndef OTA_SCRATCH                              /* (felucca.c: the main loop's scratch, project.c proj_wire_u; the host tests: a buffer of its own) */
 static uint8_t ota_scratch[0x800] __attribute__((section(".pool")));
@@ -284,6 +376,10 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     ota_show(1, 0);
     if ((rc = ota_ufw(hdr, &fl_off, &fl_len, &ota_off, &ota_len)) != 0)
         return rc;
+#if !BOARD_SMK37
+    if (ota_usr_len && ota_deadline)                /* (as Skiff 2.7.1) V15's USR region: some 290 more reads, so 5 min in all */
+        ota_deadline += 180000u;
+#endif
     if (!fl_off || !ota_off)
         return -3;
     /* 2. which loader: the official one (known CRCs; it rewrites the whole flash.bin
@@ -340,6 +436,12 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     }
     if (ota_stage_head(len))
         return -12;
+#if !BOARD_SMK37
+    /* 4b. (DUELL 2026-12-05, after Skiff) V15's package (the official loader, flash.bin V15's size, a USR entry): its
+     *     USR region back from the package, so V15 finds its own sounds whatever ran on the unit before */
+    if (official && fl_len == OTA_FL_V15 && ota_usr_len && (rc = ota_usr_restore(b, mine)) != 0)
+        return rc;
+#endif
     /* 6. the host confirms: nothing is committed without it */
     ota_show(4, 0);
     for (i = 0; i < 4u; i++)

@@ -106,8 +106,8 @@ static void fm1_wdt_stop(void) { fm1_p33_write(FM1_P3_WDT_CON, 0); }
  * [2:0], 1.25 V + 50 mV a level) to 7 = 1.60 V, then SYSVDD (ANA_CON9 [3:0], the core and SRAM rail, 0.93 V + 30 mV a level) to 15 = 1.38 V. Up only,
  * never above. The levels and the order are those X0X 1.0.9 (github.com/charlesvestal/fm1-x0x, GPL-3.0-only: hal/fm1_sys.h fm1_vdc14_raise /
  * fm1_sysvdd_raise) and Melodee 1.3.6 (github.com/keremimo/melodee, GPL-3.0-only, Kerem Kilic: hal/fm1_power.h, the whole stock sequence) read
- * from M-VAVE's own V15 firmware (fm1-x0x#21); DUELL raises only these two fields (X0X's way), not Melodee's full stock sequence. Call with the
- * interrupts off (P33 is not reentrant). Returns the two levels read back (VDC14 | SYSVDD << 8) */
+ * from M-VAVE's own V15 firmware (fm1-x0x#21). Since 2026-12-04 DUELL runs Melodee's full stock sequence (below, at the function), not only these
+ * two fields. Call with the interrupts off (P33 is not reentrant). Returns the two levels read back (VDC14 | SYSVDD << 8), 0 when a step failed */
 #if defined(DUELL_TWOCORE) && DUELL_TWOCORE
 #include "fm1_time.h"
 #define FM1_C1_CON (*(volatile uint32_t *)0x1EEE004u)       /* core 1's control word (the SDK's C1_CON) */
@@ -146,21 +146,74 @@ static __attribute__((noinline)) FM1_TC_TEXT void fm1_cpu1_halt(void)   /* (out 
 #define FM1_RESET_PREP() fm1_cpu1_halt()
 #define FM1_P3_ANA_CON6 0x06u
 #define FM1_P3_ANA_CON9 0x09u
+/* 2026-12-04 (owner: "Yes, DUELL too"; found on L/RRY: LRRY/working docs/reports/save-crash_2026-12-03.md): the WHOLE supply setup of M-VAVE's stock V15 application, not only its two levels.
+ * With both cores running, some FM-1 units read the shared RAM wrong now and then; core 0 then pops a wrong return address from its stack (it reads
+ * like an audio sample) and jumps there. That was the signature of every L/RRY save crash (DUELL starts its second core the same way). Melodee met the same
+ * fault (keremimo/melodee#17, #18) and fixed it with the stock supply setup: the core regulator switched from its LDO to its DCDC, the IO rails
+ * (VDDIOM, VDDIOW) at 3.2 V, the SYSVDD drive bit, the stock's other analog words, SYSVDD 15 last. These are the values the stock firmware runs every
+ * FM-1 at: nothing above stock. The order and the values are Melodee's hal/fm1_power.h fm1_power_init (GPL-3.0-only, Kerem Kilic / Ellic Studio,
+ * read from stock V15 0x02004F90..0x0200509A against the AC79 SDK __hw_power_init); written again for L/RRY and taken over here, register facts only.
+ * Call with the interrupts off and core 1 held. A P33 transfer that times out stops it; the mode and the levels are read back. Returns
+ * VDC14 | SYSVDD << 8 as read back, 0 if a step failed or a read-back is wrong (then core 1 is not started: src/twocore.c tc_boot; DUELL plays on one core).
+ * fm1_supply_regs: CON0, CON5, CON6, CON9 as the boot loader left them [0] and after [1] (kept in RAM for a later readout) */
+static uint8_t fm1_supply_regs[2][4] FM1_TC_BSS;
+static inline __attribute__((always_inline)) void fm1_power_settle(void)   /* the stock's delay(1000): a 1,000-pass nop / add / branch loop, not 1,000 us */
+{
+    int32_t n = -1000;
+    __asm__ volatile("goto 2f\n1:\n\tnop\n\t%0 += 1\n2:\n\tif (%0 != 0) goto 1b" : "+r"(n) :: "memory");
+}
+static int fm1__power_field(uint32_t reg, uint32_t start, uint32_t width, uint32_t value)   /* the field written from a good read only */
+{
+    uint32_t t = fm1_p33_timeouts, mask = ((1u << width) - 1u) << start;
+    uint8_t old = fm1_p33_read(reg);
+    if (fm1_p33_timeouts != t)
+        return 0;
+    fm1_p33_write(reg, (uint8_t)((old & ~mask) | ((value << start) & mask)));
+    return fm1_p33_timeouts == t;
+}
+static void fm1__supply_snap(uint32_t k)
+{
+    fm1_supply_regs[k][0] = fm1_p33_read(0x00u);
+    fm1_supply_regs[k][1] = fm1_p33_read(0x05u);
+    fm1_supply_regs[k][2] = fm1_p33_read(0x06u);
+    fm1_supply_regs[k][3] = fm1_p33_read(0x09u);
+}
 static uint32_t fm1_supply_stock(void)
 {
-    uint32_t v = fm1_p33_read(FM1_P3_ANA_CON6) & 7u, s;
-    while (v < 7u) {
-        v++;
-        fm1_p33_write(FM1_P3_ANA_CON6, (uint8_t)((fm1_p33_read(FM1_P3_ANA_CON6) & ~7u) | v));
-        fm1_delay_us(100);
-    }
-    s = fm1_p33_read(FM1_P3_ANA_CON9) & 15u;
-    while (s < 15u) {
-        s++;
-        fm1_p33_write(FM1_P3_ANA_CON9, (uint8_t)((fm1_p33_read(FM1_P3_ANA_CON9) & ~15u) | s));
-        fm1_delay_us(100);
-    }
-    return (fm1_p33_read(FM1_P3_ANA_CON6) & 7u) | (fm1_p33_read(FM1_P3_ANA_CON9) & 15u) << 8;
+    uint32_t t = fm1_p33_timeouts;
+#define FM1__PW_STEP(op) do { op; if (fm1_p33_timeouts != t) return 0; } while (0)
+#define FM1__PW_FIELD(reg, start, width, value) do { if (!fm1__power_field(reg, start, width, value)) return 0; } while (0)
+    fm1__supply_snap(0);
+    FM1__PW_FIELD(0x00u, 2, 1, 1);              /* LDO13 on for the hand-over */
+    fm1_power_settle();
+    FM1__PW_FIELD(0x00u, 3, 1, 1);              /* DCDC13 on */
+    fm1_power_settle();
+    FM1__PW_FIELD(0x00u, 2, 1, 0);              /* LDO13 off */
+    fm1_power_settle();
+    FM1__PW_STEP(fm1_p33_write(0x01u, 0x20));
+    FM1__PW_STEP(fm1_p33_write(0x05u, 0x40));
+    FM1__PW_STEP(fm1_p33_write(0x06u, 0x0C));
+    FM1__PW_STEP(fm1_p33_write(0x07u, 0xA5));
+    FM1__PW_STEP(fm1_p33_write(0x08u, 0x96));
+    FM1__PW_FIELD(0x09u, 4, 1, 1);              /* SYSVDD drive */
+    FM1__PW_FIELD(0x05u, 0, 3, 4);              /* VDDIOM 3.2 V */
+    FM1__PW_FIELD(0x06u, 0, 3, 7);              /* VDC14 1.60 V */
+    FM1__PW_FIELD(0x05u, 4, 2, 3);              /* VDDIOW 3.2 V */
+    FM1__PW_STEP((void)fm1_p33_read(0x06u));    /* (the stock's reads, kept in their place) */
+    FM1__PW_STEP((void)fm1_p33_read(0x05u));
+    FM1__PW_STEP((void)fm1_p33_read(0x05u));
+    FM1__PW_STEP(fm1_p33_or(0x00u, 0x80));      /* RC_250k_EN */
+    FM1__PW_FIELD(0x16u, 0, 6, 0);
+    FM1__PW_STEP(fm1_p33_or(0x02u, 0x40));      /* VDDOK_DIS */
+    FM1__PW_STEP(fm1_p33_and(0x17u, 0xDF));
+    FM1__PW_FIELD(0x09u, 0, 4, 15);             /* SYSVDD 1.38 V, last */
+#undef FM1__PW_FIELD
+#undef FM1__PW_STEP
+    fm1__supply_snap(1);
+    if (fm1_p33_timeouts != t || (fm1_supply_regs[1][0] & 0x0Cu) != 0x08u || (fm1_supply_regs[1][1] & 0x37u) != 0x34u ||
+        (fm1_supply_regs[1][2] & 7u) != 7u || (fm1_supply_regs[1][3] & 15u) != 15u)
+        return 0;
+    return (fm1_supply_regs[1][2] & 7u) | (uint32_t)(fm1_supply_regs[1][3] & 15u) << 8;
 }
 static uint32_t fm1_supply_read(void) { return (fm1_p33_read(FM1_P3_ANA_CON6) & 7u) | (fm1_p33_read(FM1_P3_ANA_CON9) & 15u) << 8; }
 #else

@@ -531,19 +531,24 @@ static void __attribute__((noinline)) midi_map_cc(uint32_t ch, track_t *ct, uint
 }
 
 /* DUELL 1.3 MIDI PRESET (owner 2026-11-12; design studies/device-knob-tables_2026-11-12.md sections 1 and 2): a device setting (MENU > CONTROL > MIDI PRESET, ui.c mac_settings)
- * that changes only which CC numbers go where, for a device whose knobs have fixed default numbers. The channels stay the user's; the user's map (midi_map) is not touched:
+ * that changes which CC numbers go where, for a device whose knobs have fixed default numbers (MPC/FORCE also raises incoming notes 2 octaves: midi_note_up). The channels stay the user's; the user's map (midi_map) is not touched:
  * while a preset is on, its lines come first for their numbers (also the locked inputs 1, 2, 11: owner, "a preset may take over the locked numbers"), every other number
  * acts as the map says. SPACE and KILL are in no preset (owner). STANDARD: no lines. A MIDI LEARN waiting for a CC takes it as ever.
  *   CIRCUIT TRACKS (MIDI tracks, knobs 1..8): CC 1 TIMBRE, 2 MORPH, 5 ENVELOPE, 11 FILTER ENV DEPTH (MULTI), 12 FILTER, 13 MULTI RES, 71 MOTION, 74 CHARACTER
- *   MPC/FORCE (a new MIDI track's Q-Links): CC 75 ENVELOPE, 72 MOTION, 74 FILTER, 67 TIMBRE, 66 CHARACTER, 65 MORPH; the rest is the standard map (7 LEVEL, 10 PAN, 11 and 1
- *   the inputs, 73 AMP ATTACK, 91 REVERB, 92 DELAY, 93 CHORUS, 95 INSERT MIX, 64 sustain) */
+ *   MPC/FORCE (a new MIDI track's Q-Links 1..16, labels as the Force shows them; owner 2026-12-06): Q-Link 3 EXPRESSION CC 11 MORPH, 4 MODULATION CC 1 FILTER, 5 SND CONTROL 4
+ *   CC 73 MULTI RESONANCE, 6 SND CONTROL 6 CC 75 CHARACTER, 7 SND CONTROL 3 CC 72 ENVELOPE, 8 SND CONTROL 5 CC 74 MOTION, 13 SOFT PED CC 67 TIMBRE, 14 SOST CC 66 TWIN BLEND,
+ *   15 PMENTO CC 65 KILL, 16 SUSTAIN CC 64 SPACE (MORPH first, the two filter controls side by side; no knob holds notes or waits for a wheel); the rest is the standard map
+ *   (1 VOLUME CC 7 LEVEL, 2 PAN CC 10 PAN, 9..12 SEND 1, 2, 3, 5: CC 91 REVERB, 92 DELAY, 93 CHORUS, 95 INSERT MIX); its notes 2 octaves up (owner 2026-12-05) */
 enum { MPRE_STANDARD, MPRE_CIRCUIT, MPRE_MPC, MPRE_N };
 static const char *const MPRE_NAME[MPRE_N] = {"STANDARD", "CIRCUIT TRACKS", "MPC/FORCE"};
 static volatile uint8_t midi_preset;                     /* MPRE_* (the main loop sets it from the settings: ui.c mac_settings) */
+/* MPC/FORCE also raises every incoming MIDI note by 2 octaves (owner 2026-12-05): the Force's and MPC's pads at their default octave (0, from C0 = note 24)
+ * then play in DUELL's own range (its lowest key at octave 0 is note 53), as the keys do. The other presets leave notes as they come (midi_event) */
+static uint8_t midi_note_up;
 typedef struct { uint8_t cc; uint16_t code; } mpre_line_t;   /* code: a target as a map line's (midi_map.h) */
-static const mpre_line_t MPRE_LINES[MPRE_N - 1u][9] = {
+static const mpre_line_t MPRE_LINES[MPRE_N - 1u][11] = {
     {{1, MAP_T_TIMBRE}, {2, MAP_T_MORPH}, {5, MAP_T_ENVELOPE}, {11, P_E2FLT}, {12, MAP_T_FILTER}, {13, P_FREEB}, {71, MAP_T_MOTION}, {74, MAP_T_CHARACTER}, {0, 0}},
-    {{75, MAP_T_ENVELOPE}, {72, MAP_T_MOTION}, {74, MAP_T_FILTER}, {67, MAP_T_TIMBRE}, {66, MAP_T_CHARACTER}, {65, MAP_T_MORPH}, {0, 0}},
+    {{11, MAP_T_MORPH}, {1, MAP_T_FILTER}, {73, P_FREEB}, {75, MAP_T_CHARACTER}, {72, MAP_T_ENVELOPE}, {74, MAP_T_MOTION}, {67, MAP_T_TIMBRE}, {66, P_BLEND}, {65, MAP_T_KILL}, {64, MAP_T_SPACE}, {0, 0}},
 };
 /* the preset's line for cc, acted on: 1 = taken (flash code: only while a preset is on) */
 static __attribute__((noinline)) int midi_preset_cc(uint32_t ch, uint32_t cc, uint32_t value)
@@ -562,7 +567,7 @@ static __attribute__((noinline)) int midi_preset_cc(uint32_t ch, uint32_t cc, ui
     else if (l->code == MAP_T_MORPH)
         midi_morph(ch, trk_index(t), MAP_T_MORPH, value);
     else
-        morph_push(MQ_MAC0 + l->code - MAP_T_TIMBRE, trk_index(t), value);
+        morph_push(MQ_MAC0 + l->code - MAP_T_TIMBRE, l->code >= MAP_T_SPACE ? 0u : trk_index(t), value);   /* (SPACE, KILL: global, as a map line's) */
     return 1;
 }
 static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
@@ -704,9 +709,16 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         return;
     if (duell_mode == DM_LAYER && song.g[G_ROUTE] != 1 && ch != midi_pch[0])
         return;                                    /* (LAYER: part 2's channel is not heard; part 1's plays both) */
-    if (st == 0x90u || st == 0x80u)
-        midi_note_event(ch, d1, st == 0x90u ? d2 : 0);
-    else if (st == 0xE0u) {
+    if (st == 0x90u || st == 0x80u) {
+        uint32_t i;
+        for (i = 0; i < NTRK && !midi_owners[i]; i++)
+            ;
+        if (i == NTRK)                                  /* (the shift changes only while no MIDI note is held: a note-off meets the note its note-on started) */
+            midi_note_up = midi_preset == MPRE_MPC ? 24u : 0u;
+        if (d1 + midi_note_up > 127u)
+            return;                                     /* (raised past the top: not played) */
+        midi_note_event(ch, d1 + midi_note_up, st == 0x90u ? d2 : 0);
+    } else if (st == 0xE0u) {
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
     } else if (st == 0xB0u) {

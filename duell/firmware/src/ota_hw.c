@@ -1,11 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* The firmware side of ota.c (FELUCCA_OTA): clock and watchdog, erases and writes only inside the
- * OTA area, the progress screen, the commit (record into RAM, core reset). The host test
+ * OTA area (FM-1: and V15's USR region on the way back to V15), the progress screen, the commit (record into RAM, core reset). The host test
  * (ota_test.c) provides its own. */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void ota_idle(void) { fm1_wdt_feed(); }
+#if BOARD_SMK37
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
+#else
+_Static_assert(OTA_USR_LO == FL_USR_LO && OTA_USR_HI == FL_USR_HI, "ota.c: V15's USR region is fm1_flash.h's");
+static int ota_in_area(uint32_t off, uint32_t n)   /* the staging, and (the way back to V15, ota_usr_restore) V15's USR region */
+{
+    return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN) || FL_IN(off, n, OTA_USR_LO, OTA_USR_HI);
+}
+#endif
 static int ota_erase(uint32_t off)
 {
     uint32_t took;

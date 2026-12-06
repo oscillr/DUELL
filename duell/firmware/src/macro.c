@@ -30,8 +30,10 @@ static const mac_tgt_t MAC_FILT_T[] = {            /* right = more open. TWIN CU
     {P_FREEB, -15, MC_ALWAYS}, {0, 0, 0}};
 static const mac_tgt_t MAC_CHAR_T[] = {            /* right = more aggressive (the owner's Virus idea) */
     {P_DIST, 100, MC_ALWAYS}, {P_DRV2, 60, MC_ALWAYS}, {P_FREEB, 20, MC_ALWAYS}, {P_RES2, 20, MC_ALWAYS}, {P_FREEA, -10, MC_ALWAYS}, {0, 0, 0}};
-static const mac_tgt_t MAC_MOT_T[] = {             /* right = more movement; a RATE only on an LFO whose SYNC is off (a synced LFO stays on the beat) */
-    {XW_BASE + X_LFO1LVL, 100, MC_ALWAYS}, {XW_BASE + X_LFO2LVL, 60, MC_ALWAYS}, {P_LRATE, 20, MC_SYNC1_OFF}, {P_L2RATE, 20, MC_SYNC2_OFF}, {0, 0, 0}};
+static const mac_tgt_t MAC_MOT_T[] = {             /* right = more movement; a RATE only on an LFO whose SYNC is off (a synced LFO stays on the beat). (owner 2026-12-06: the LEVELs
+                                                     * are at full in the patches, so the right half did nothing; the RATEs now sweep their whole range: full right = fastest, full
+                                                     * left = slowest, the LEVELs going down with them) */
+    {XW_BASE + X_LFO1LVL, 100, MC_ALWAYS}, {XW_BASE + X_LFO2LVL, 60, MC_ALWAYS}, {P_LRATE, 100, MC_SYNC1_OFF}, {P_L2RATE, 100, MC_SYNC2_OFF}, {0, 0, 0}};
 /* TIMBRE per engine (section 7.2, approved): right = brighter and richer */
 #define ME(k) (P_E0 + (k))
 /* ANALOG (owner 2026-11-15: the TIMBRE input alone was barely audible on SAW, SQR, TRI, SIN and SUB): PWM and SYNC as before (the TIMBRE input; DRIVE, DETUNE);

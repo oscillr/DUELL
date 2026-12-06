@@ -2671,13 +2671,30 @@ typedef struct {
     int32_t pit;                                     /* the pitch shown (1/16 semitone), eased toward the voices' */
     uint8_t act, env;                                /* the sound's activity, its envelope (0..255) */
     int16_t l1, l2;                                  /* LFO 1, 2 as shown (-255..255: x activity) */
+    uint8_t fad;                                     /* the MORPH fader as shown (0..127) */
 } mv_part_t;
+/* every value the lines follow glides toward the sound a part of the way each step (owner 2026-12-01: on the SMK-37 the lines leapt
+ * between screen updates and the panel showed them doubled and scattered): sh 1 = half the way, 2 = a quarter */
+static int32_t mv_ease(int32_t v, int32_t to, uint32_t n, uint32_t sh)
+{
+    while (n--) {
+        int32_t d = to - v;
+        if (!d)
+            break;
+        v += (d >> sh) ? (d >> sh) : (d > 0 ? 1 : -1);
+    }
+    return v;
+}
+static uint8_t mv_pk[2];                             /* each part's peak since the last step (applied at the step) */
 static mv_part_t mv_p[2];
 static void mv_reset(void)
 {
     memset(mv_p, 0, sizeof mv_p);
     mv_p[0].pit = mv_p[1].pit = 60 * 16;
+    mv_p[0].fad = (uint8_t)morph_fader_of(0);
+    mv_p[1].fad = (uint8_t)morph_fader_of(1);
     memset(mv_lvl, 0, sizeof mv_lvl);
+    memset(mv_pk, 0, sizeof mv_pk);
     mv_step = 0xFFFFFFFFu;
 }
 static uint32_t mv_tick(void) { return (ui_prefs & PREF_ANIM_OFF) ? 0u : ui.frame >> 2; }
@@ -2692,10 +2709,15 @@ static void mv_levels(uint32_t tk)                  /* the parts' peaks since th
                 lg++;
             v = clamp((lg * 8 + (((a << 3) >> lg) & 7) - 48) * 255 / 72, 0, 255);   /* -54 .. 0 dB */
         }
-        if (v >= mv_lvl[k])
-            mv_lvl[k] = (uint8_t)v;
-        else if (tk != mv_step)
+        if (v > mv_pk[k])
+            mv_pk[k] = (uint8_t)v;
+        if (tk == mv_step)                           /* (between steps the peaks wait: the picture moves at the steps only) */
+            continue;
+        if (mv_pk[k] >= mv_lvl[k])
+            mv_lvl[k] = (uint8_t)mv_ease(mv_lvl[k], mv_pk[k], 1u, 1u);   /* (a rise glides: half the way a step) */
+        else
             mv_lvl[k] = (uint8_t)(mv_lvl[k] > 10u ? mv_lvl[k] - 10u : 0u);
+        mv_pk[k] = 0;
     }
 }
 /* the sound of part k this step: its voices (the highest pitch, the loudest envelope), level and LFOs; then the motion */
@@ -2714,15 +2736,24 @@ static void mv_listen(uint32_t k, uint32_t n)
         }
     env = clamp(env >> 7, 0, 255);
     act = env > mv_lvl[k] ? env : mv_lvl[k];
-    m->act = (uint8_t)act;
-    m->env = (uint8_t)env;
-    m->l1 = (int16_t)((mulq15(t->lfo_val, t->lfo_fade) >> 7) * act >> 8);
-    m->l2 = (int16_t)((mulq15(t->lfo2.val, t->lfo2.fade) >> 7) * act >> 8);
-    if (!n)
+    if (!n)                                          /* (no step since the last picture: nothing moves) */
         return;
+    if (n > 16u) {                                   /* (the picture was away a second or more: it starts where the sound and the fader are) */
+        m->act = (uint8_t)act;
+        m->env = (uint8_t)env;
+        m->l1 = (int16_t)((mulq15(t->lfo_val, t->lfo_fade) >> 7) * act >> 8);
+        m->l2 = (int16_t)((mulq15(t->lfo2.val, t->lfo2.fade) >> 7) * act >> 8);
+        m->fad = (uint8_t)morph_fader_of(k);
+    }
+    n = n > 4u ? 4u : n;                             /* (the motion moves on by at most 4 steps a picture) */
+    m->act = (uint8_t)mv_ease(m->act, act, n, 1u);
+    m->env = (uint8_t)mv_ease(m->env, env, n, 1u);
+    m->l1 = (int16_t)mv_ease(m->l1, (mulq15(t->lfo_val, t->lfo_fade) >> 7) * act >> 8, n, 2u);   /* (LFOs: a quarter, a fast one is not sampled into leaps) */
+    m->l2 = (int16_t)mv_ease(m->l2, (mulq15(t->lfo2.val, t->lfo2.fade) >> 7) * act >> 8, n, 2u);
+    m->fad = (uint8_t)mv_ease(m->fad, (int32_t)morph_fader_of(k), n, 1u);
     if (pit >= 0)                                    /* (silence: the last pitch stays) */
         m->pit += (pit - m->pit) * (int32_t)(n > 2u ? 2u : n) / 4;
-    m->ph += n * ((1u << 18) + (uint32_t)act * 327680u);   /* silence: a crawl; loud: ~1/3 wave a second */
+    m->ph += n * ((1u << 18) + (uint32_t)m->act * 327680u);   /* silence: a crawl; loud: ~1/3 wave a second (the speed glides with the activity) */
 }
 static int32_t mv_fold(int32_t v, int32_t lo, int32_t hi)   /* v folded back into lo .. hi (past an edge it turns round) */
 {
@@ -2734,13 +2765,14 @@ static int32_t mv_fold(int32_t v, int32_t lo, int32_t hi)   /* v folded back int
         t += 2 * l;
     return lo + (t <= l ? t : 2 * l - t);
 }
-static void mv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 1 px (the box's rows) */
+static void mv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t lo, int32_t hi)   /* 1 px, rows lo .. hi - 1 (the field's own rows: the SMK-37's
+                                                     * MORPH halves are taller than the FM-1's box, whose row 75 cut their lines, owner 2026-11-30) */
 {
     int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1, dy = y1 > y0 ? y0 - y1 : y1 - y0, sy = y0 < y1 ? 1 : -1;
     int32_t err = dx + dy, guard = 200;
     while (guard--) {
         int32_t e2 = 2 * err;
-        if (y0 >= MV_BY0 && y0 < MV_BY1)
+        if (y0 >= lo && y0 < hi)
             cv_pset(x0, y0, c);
         if (x0 == x1 && y0 == y1)
             break;
@@ -2773,7 +2805,7 @@ static void mv_field(uint32_t k, int32_t y0, int32_t y1, uint32_t nl)
 {
     const ui_pal_t *pl = &UI_PALETTES[ux.pal % NPALETTES];
     const mv_part_t *m = &mv_p[k];
-    uint32_t c = morph_fader_of(k), nj = 2u * nl - 1u, j, i;
+    uint32_t c = m->fad, nj = 2u * nl - 1u, j, i;
     int32_t fx = mv_front(c), note = m->pit / 16, h = y1 - y0;
     int32_t cyc = clamp((note - 24) * 256 / 16, 192, 4 * 256);   /* waves across the width: ~1 a low note .. 4 high */
     uint32_t inc = (uint32_t)(((uint64_t)(uint32_t)cyc << 24) / (uint32_t)(MV_BX1 - 1 - MV_BX0));
@@ -2786,9 +2818,7 @@ static void mv_field(uint32_t k, int32_t y0, int32_t y1, uint32_t nl)
         int32_t t = clamp(((int32_t)(MV_BX0 + 2 * i) - fx + MV_SOFT) * 256 / (2 * MV_SOFT), 0, 256);
         bq[i] = (uint8_t)(t * t * (768 - 2 * t) / 65536 * 255 / 256);
     }
-    if (c && c < 127u && fx > MV_BX0 && fx < MV_BX1 - 1 && !pl->hc)   /* the front: a faint glow */
-        for (i = (uint32_t)y0; i < (uint32_t)y1; i += 2u)
-            cv_pset(fx, (int32_t)i, mv_col(k, 50, 78));
+    /* (no line at the front: owner 2026-12-01, "what's the point of that line?"; the fader's number shows where it is) */
     for (j = j0; j < j1; j++) {
         uint32_t bo = j & 1u, q;                     /* bo: a B-only line (fades in toward B) */
         int32_t yl = y0 + (int32_t)(j + 1u) * h / (int32_t)(nj + 1u), px = 0, py = 0, pen = 0;
@@ -2819,7 +2849,7 @@ static void mv_field(uint32_t k, int32_t y0, int32_t y1, uint32_t nl)
             y = yl + (int32_t)(((int64_t)w * amp) >> 23) + (sway * tap >> 15);
             y = mv_fold(y, y0, y1 - 1);
             if (pen)
-                mv_line(px, py, x, y, col[(b + 16) >> 5]);
+                mv_line(px, py, x, y, col[(b + 16) >> 5], y0, y1);
             px = x;
             py = y;
             pen = 1;
@@ -2835,8 +2865,8 @@ static void graph_morph(void)
     khint_t kh[3];
     mv_levels(tk);
     n = mv_step == 0xFFFFFFFFu ? 0u : tk - mv_step;   /* (steps since the last: the motion moves on by as many) */
-    mv_listen(0, n > 4u ? 4u : n);
-    mv_listen(1, n > 4u ? 4u : n);
+    mv_listen(0, n);
+    mv_listen(1, n);
     mv_step = tk;
     if (grid_on) {   /* DUELL 1.1 HOME (PAGES_V1_home.png / PALETTES_V3_1.png): the knob mark and MORPH top left, the motion field under it, HOLD SAVE = SAVE PATCH at the bottom of the same area; no track, no thumb, no key row (the cards under are the controls) */
         const int32_t y0 = 17, y1 = 62;

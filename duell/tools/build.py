@@ -357,6 +357,8 @@ def build_app():
     if v in ("0", "1", "2", "3"):
         flags.append(f"-DFELUCCA_USB_LAYOUT={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    if BOARD != "fm1":   # the SMK-37's screen (owner 2026-11-30, MORPH lines cut by the panel refreshing while a slow picture arrives): SPI 30 MHz (lsb / 2, was 12) and the panel at 50 Hz (was 60); the loader keeps 12 MHz and 60 Hz
+        flags += ["-DLCD_BAUD=1u", "-DLCD_FRCTRL=0x15u"]
     flags.append("-DCV_ROWS=96u")    # (2026-11-10, owner: "b", the button scan in RAM: 96 rows, 3,840 B more; before that the same day 104, owner yes: the screen canvas 240 x 104 on the unit, tall strips drawn in bands, gfx.c CV_BANDS; frees 9,600 B of the pool for the event step in RAM. Host tests keep 124 rows: their layout lint is unbanded; the pixels are the same at both, tests/ui_render.c)
     # felucca.c goes to LLVM IR without the optimizer, the main-loop functions (UI, stores, editor) are
     # marked minsize (tools/size_fns.py), then the IR is compiled at -Os. FELUCCA_SIZE=0: -Os everywhere

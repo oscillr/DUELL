@@ -130,7 +130,9 @@ static void smk_extkeys_block(void)
             uint32_t pt = duell_mode == DM_LAYER ? 0u : smk_key_part(k);
             const track_t *t = &trk[pt];
             ch = midi_pch[pt];
-            int32_t n = 53 + ((int32_t)k - (int32_t)SMK_KEY_F3) + 12 * song.octave + t->p[P_TRANS];   /* (seq.c kb_pitch: key 0 = F3 = 53) */
+            int32_t n = 53 + ((int32_t)k - (int32_t)SMK_KEY_F3) + 12 * song.octave;   /* (seq.c kb_pitch: key 0 = F3 = 53; no TRANSPOSE here: midi_play adds
+                                                                                        * each part's own, as for any MIDI note; adding it here too played a part
+                                                                                        * with TRANSPOSE -12 an octave low on these keys, owner 2026-12-06) */
             n = clamp(n, 0, 127);
             if (smk_ext_note[k]) {
                 midi_note_event(smk_ext_ch[k], smk_ext_note[k] - 1u, 0);

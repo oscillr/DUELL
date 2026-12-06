@@ -186,9 +186,9 @@ static TC_FN int tc_boot(uint32_t rst, int crashed, int boot_failed)
     tc_nv.last = TCR_NONE;
     for (i = 0; i < TC_PAT_N; i++)
         tc_pat[i] = TC_PAT(i);
-    tc.supply = TC_SUPPLY_STOCK();                      /* M-VAVE's stock levels before core 1 (hal/fm1_sys.h) */
+    tc.supply = TC_SUPPLY_STOCK();                      /* M-VAVE's stock supply setup before core 1 (hal/fm1_sys.h); 0: a step or a read-back failed */
     t0 = TC_TICKS();
-    tc.up = (uint8_t)(TC_C1_START() == 0);
+    tc.up = (uint8_t)(tc.supply && TC_C1_START() == 0);   /* (no start on a supply that is not the stock one: one core) */
     tc.start_us = (TC_TICKS() - t0) / TC_TICKS_PER_US;
     tc.job = 0;
     tc.park = 0;

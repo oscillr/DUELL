@@ -911,8 +911,8 @@ static void smk_strip(const page_t *pg)
         smk_strip_sig = sig;
         mv_levels(tk);
         st = mv_step == 0xFFFFFFFFu ? 0u : tk - mv_step;
-        mv_listen(0, st > 4u ? 4u : st);
-        mv_listen(1, st > 4u ? 4u : st);
+        mv_listen(0, st);
+        mv_listen(1, st);
         mv_step = tk;
         CV_BANDS(240, SMK_STRIP_H, T_BG) {
             mv_field(1, 4, SMK_STRIP_H - 4, 3u);       /* (part 2's lines, then part 1's over them) */
@@ -1506,8 +1506,8 @@ static void smk_morph_draw(const page_t *mp)
     smk_mo_sig = sig;
     mv_levels(tk);
     n = mv_step == 0xFFFFFFFFu ? 0u : tk - mv_step;
-    mv_listen(0, n > 4u ? 4u : n);
-    mv_listen(1, n > 4u ? 4u : n);
+    mv_listen(0, n);
+    mv_listen(1, n);
     mv_step = tk;
     for (k = 0; k < 2u; k++) {
         uint32_t f = morph_fader_of(k);

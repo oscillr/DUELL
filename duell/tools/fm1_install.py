@@ -35,7 +35,7 @@ BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
 # the unmodified official FM-1 V15 (FM-1.fwsc from M-VAVE): returning to it is allowed without --force,
 # as the web installer's "Return to official V15" (web/fm1pkg.js validateStockPackage)
 STOCK_V15_SHA256 = "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a"
-PORT_RE = re.compile(r"fm-1|felucca|ota|composite|sinco|usb-midi|smk|elite|mke-p37", re.I)   # never probe other gear
+PORT_RE = re.compile(r"fm-1|pocket fm|felucca|ota|composite|sinco|usb-midi|smk|elite|mke-p37", re.I)   # never probe other gear
 # (smk, elite, mke-p37: the M-Vave SMK-37 family under its stock firmware, for DUELL's SMK-37 packages; the model check below
 # still takes a package only for a unit of the same name: SMK-37 Elite to SMK-37 Elite)
 
@@ -114,6 +114,11 @@ def printable(b):
     return "".join(chr(c) if 32 <= c < 127 else "?" for c in b)
 
 
+# (owner 2026-12-05) devices that are an FM-1 under another name: the Donner POCKET FM is the FM-1's board with M-VAVE's
+# firmware renamed ("POCKET FM_015" = FM-1_015, port "POCKET FM Midi"); its model counts as FM-1, its own name stays in text
+SAME_HW = {"POCKET FM": "FM-1", "OTA-POCKET FM": "ota-FM-1"}
+
+
 def parse_identity(pkt):
     if len(pkt) < 2 or pkt[0] != 0xF0 or pkt[-1] != 0xF7:
         return None
@@ -122,7 +127,7 @@ def parse_identity(pkt):
         return None
     txt = printable(d[6:33].split(b"\0")[0])   # (2026-11-09: the name up to its first 0, as Felucca's installers: firmwares put the flash chip's ID after it)
     m = re.fullmatch(r"([^_]+)_(\d+)", txt)
-    return Identity(txt, m[1], int(m[2])) if m else None
+    return Identity(txt, SAME_HW.get(m[1].upper(), m[1]), int(m[2])) if m else None
 
 
 # --------------------------------------------------------------- package ---

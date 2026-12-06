@@ -1,10 +1,20 @@
-# DUELL 1.5.1
+# DUELL 1.5.2
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.5.1 runs on the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5.2 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## New in 1.5.2
+- **Back to the official firmware, sounds included.** Going back from DUELL to M-VAVE's official V15 now also puts back the official firmware's own patches, so every patch has its name and its sound again. The way it is done comes from Skiff by illuminus5.
+- **Donner POCKET FM.** The installer finds the Donner POCKET FM too: it is the FM-1 under another name.
+- **MPC and Force.** With MIDI PRESET MPC/FORCE the pads play in DUELL's range, and the 16 Q-Links have a new layout: VOLUME, PAN, MORPH, FILTER MACRO, MULTI RESONANCE, CHARACTER, ENV MACRO, MOTION, the four sends, TIMBRE, TWIN BLEND, KILL and SPACE.
+- **MOTION** speeds the LFOs up when you turn it right and slows them down when you turn it left.
+
+## Changed in 1.5.2
+- With both cores running, DUELL sets up the unit's power supply exactly as the official firmware does, which keeps some units steadier.
+- SMK-37: the five keys at each end play at the right pitch on patches with TRANSPOSE.
 
 ## Changed in 1.5.1
 - The Firmware Hub finds DUELL by itself: the unit's USB name is now FM-1 DUELL (SMK-37 DUELL on the SMK-37), so installing any other firmware from the Hub needs no extra click. Thanks to the Reddit user whose report led to this.
