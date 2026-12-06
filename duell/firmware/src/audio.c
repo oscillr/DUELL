@@ -289,6 +289,11 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
     if (p & FM1_AUDIO_HALF) {
         uint32_t half = fm1_audio_free_half(), b, us, late;
         int32_t *o = &abuf[half * HALF_WORDS];
+        fm1_audio_ack_half();                           /* (2026-12-06, the click hunt) the half's request is cleared BEFORE the render: a render that ends after the DMA has moved on
+                                                         * (late) leaves the DMA's next request pending, so this ISR runs again at once for the next half. Cleared after the render (as
+                                                         * before), that next request was wiped: the next half was never rendered and the DAC replayed 2.9 ms of old audio, a hard click
+                                                         * in the headphones (the USB recording never showed it). A late half itself is harmless: the DMA reads it from its start while
+                                                         * the render finishes its end */
         if (shed_req) {
             uint32_t r = shed_req;
             shed_req = 0;
@@ -306,6 +311,15 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #endif
 #if DUELL_BENCH
         bench_t0d = t0 - bench_t0p, bench_t0p = t0;     /* (2026-11-08: the time since the half before began, for the late latch) */
+        if (bench_t0d > (HALF_FRAMES * DAC_TICKS * 3u) / 2u && bench_t0d < 0x40000000u) {
+            if (duck_on || duck_g < 32768u)
+                bench_skips_duck++;                     /* (a flash write's planned silence: faded out before, faded in after) */
+            else {
+                bench_skips++;
+                if (bench_t0d / FM1_TICKS_PER_US > bench_skip_us)
+                    bench_skip_us = bench_t0d / FM1_TICKS_PER_US;
+            }
+        }   /* (2026-12-06, the click hunt: a half that never rendered: the gap between two renders' starts is two halves) */
         bench_nfp = bench_nf, bench_nf = bench_noff;    /* (BENCHV8 latch: note-offs counted per half) */
 #endif
 #if defined(BENCH_WX) && (BENCH_WX & 2)        /* (bench test 2026-11-06, the WHEEL crash: every interrupt off while the half renders) */
@@ -330,7 +344,6 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #endif
         if (duck_on || duck_g < 32768u)                 /* (the flash duck: only around a flash write) */
             duck_half(o);
-        fm1_audio_ack_half();
         audio_halves++;
         us = shed_check(fm1_ticks() - t0);
 #ifdef FELUCCA_METER_EST

@@ -198,6 +198,11 @@ static void con_status(void)
     con_kv("cpu_pct", (int32_t)(song.cpu_q8 * 100u / 256u));
     con_kv("audio_max_us", (int32_t)felucca_dbg.max_us);
     con_kv("audio_late", (int32_t)felucca_dbg.late);
+#if DUELL_BENCH
+    con_kv("audio_skips", (int32_t)bench_skips);
+    con_kv("audio_skips_duck", (int32_t)bench_skips_duck);
+    con_kv("audio_skip_us", (int32_t)bench_skip_us);
+#endif
     con_kv("voices_shed", (int32_t)shed_count);
     con_kv("fx_light", (int32_t)ovl_lite);             /* (0.2.25: the overload guard engaged now, and how often since power-on) */
     con_kv("fx_light_count", (int32_t)ovl_count);

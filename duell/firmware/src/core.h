@@ -733,7 +733,8 @@ static volatile uint32_t bench_bt[8] __attribute__((section(".bench_bss")));    
 static volatile uint32_t bench_noff __attribute__((section(".bench_bss")));        /* note-offs handled (voice.c trk_note_off) */
 static volatile uint32_t bench_noff_ms __attribute__((section(".bench_bss")));     /* fm1_ms of the latest one */
 static volatile uint32_t bench_nf __attribute__((section(".bench_bss")));          /* bench_noff at this half's start */
-static volatile uint32_t bench_t0d __attribute__((section(".bench_bss"))), bench_t0p __attribute__((section(".bench_bss")));   /* (2026-11-08) the half's start less the half before's, the half before's start */
+static volatile uint32_t bench_t0d __attribute__((section(".bench_bss"))), bench_t0p __attribute__((section(".bench_bss")));
+static volatile uint32_t bench_skips __attribute__((section(".bench_bss"))), bench_skips_duck __attribute__((section(".bench_bss"))), bench_skip_us __attribute__((section(".bench_bss")));   /* (2026-12-06, the click hunt) halves never rendered: two halves between two renders' starts */   /* (2026-11-08) the half's start less the half before's, the half before's start */
 static volatile uint32_t bench_nfp __attribute__((section(".bench_bss")));         /* ... and at the half before */
 #endif
 #ifndef NLIVE

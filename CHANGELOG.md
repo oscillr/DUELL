@@ -6,6 +6,13 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.4
+
+The short clicks in dense playing are gone.
+
+- **Changed:** when you played many notes at once, the headphone and line outputs could click: a buffer of sound came a moment late and the next one was skipped. Every buffer now plays in time.
+- **Compatibility:** saved patches, multis and settings stay.
+
 ## DUELL 1.5.3
 
 The update screen shows CHECKING before WRITING, on the SMK-37 too.

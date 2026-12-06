@@ -1,10 +1,13 @@
-# DUELL 1.5.3
+# DUELL 1.5.4
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.5.3 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5.4 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## Changed in 1.5.4
+- No more short clicks in the sound when you play many notes at once: on the headphone and line outputs, every buffer of sound now plays in time.
 
 ## Changed in 1.5.3
 - While DUELL is installed, the screen shows CHECKING and its percent while the unit checks the new firmware, then WRITING.
