@@ -98,7 +98,11 @@ static const void *fm1bs_still_pg;
 /* The screen reader (announce.c) drops a message that finds no room in the USB queue, and the screen kept it full: FM-1 Live's
  * Play page (the knob's name and value, huge) got almost nothing (owner's test 2026-12-07). While a reader listens, the screen
  * leaves room for one whole SAY (ANN_MAX) */
+#if DUELL_PANEL_OUT
+#define FM1BS_KEEP (ann_on() || po_on() ? (ANN_MAX + 9u) / 3u + 1u : 0u)   /* (and PANEL OUT's, smaller) */
+#else
 #define FM1BS_KEEP (ann_on() ? (ANN_MAX + 9u) / 3u + 1u : 0u)
+#endif
 static void fm1bs_still(const void *pg, int force) { fm1bs_quiet = !force && pg && fm1bs_still_pg == pg; fm1bs_still_pg = pg; }
 static void fm1bs_service(void);   /* fm1bs_mirror.c */
 static void fm1bs_redraw(void);   /* the whole screen again: at the end of this file */
@@ -196,6 +200,17 @@ static int ann_wire_send(const uint8_t *p, uint32_t n)   /* one whole message, n
     return -1;
 #endif
 }
+#if FELUCCA_OTA && !BOARD_SMK37
+/* DUELL 1.5.6 (owner 2026-12-07): PANEL OUT (PolarPatch, MIT, panel_out.c as published): the buttons and keys
+ * held, the octave and each knob turned, to an app that draws the FM-1's panel (FM-1 Live). Silent until an app asks; it only reports.
+ * The FM-1's panel only (its button ids are the protocol's) */
+#define DUELL_PANEL_OUT 1
+#define PO_NAME DUELL_VERSION_STR
+static int po_wire_send(const uint8_t *p, uint32_t n) { return ann_wire_send(p, n) ? -1 : 0; }   /* (no room: not sent, again next pass) */
+#include "panel_out.c"
+#else
+#define DUELL_PANEL_OUT 0
+#endif
 #if FELUCCA_UART
 #include "midi_uart.c"
 #endif
@@ -243,7 +258,11 @@ static void ann_poll(void)       /* DUELL 1.4: a screen reader's SysEx (announce
 {
     const uint8_t *p;
     uint32_t n;
-    if (ota_frame_get(&p, &n) && ann_frame(p, n, fm1_ms))
+    if (ota_frame_get(&p, &n) && (ann_frame(p, n, fm1_ms)
+#if DUELL_PANEL_OUT
+                                  || po_frame(p, n, fm1_ms)          /* (PANEL OUT's HELLO, BYE, STATE) */
+#endif
+                                  ))
         ota_frame_done();
 }
 #endif

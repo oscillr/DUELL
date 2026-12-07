@@ -371,6 +371,10 @@ static void fm1_main(void)
         ui_draw();
         ui_speak();                                   /* DUELL 1.4: what changed on the screen, to a listening screen reader (ui_speak.c) */
         ann_tick(fm1_ms);
+#if DUELL_PANEL_OUT
+        if (po_on())                                  /* PANEL OUT: the panel as it is (the buttons' and keys' ids are the protocol's), key 0's note, MASTER 0..127 */
+            po_tick(fm1_ms, fm1_in.buttons, fm1_in.notes, song.octave, kb_map(&trk[song.sel], 0u), master_knob >> 7);
+#endif
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
             ui_input();

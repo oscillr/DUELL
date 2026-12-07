@@ -108,6 +108,10 @@ static int32_t panel_enc(uint32_t role)
     int32_t s = fm1_enc_take(panel.enc[role]) * panel.dir[role];
     if (s)
         panel_moved = 1;
+#if DUELL_PANEL_OUT
+    if (s)                                       /* PANEL OUT's knob ids: KNOB 1..4 0..3, SELECT 4, ALGORITHM 5, PRESETS 6 */
+        po_knob(role >= EN_K1 ? role - EN_K1 : role == EN_SELECT ? 4u : role == EN_ALGO ? 5u : 6u, s);
+#endif
     return s;
 }
 #endif

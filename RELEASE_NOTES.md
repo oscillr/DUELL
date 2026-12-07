@@ -1,10 +1,13 @@
-# DUELL 1.5.5
+# DUELL 1.5.6
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.5.5 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5.6 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## New in 1.5.6
+- **FM-1 Live.** The [FM-1 Live](https://apps.apple.com/app/fm-1-live/id6836087409) app (iPhone, iPad, Mac and Android) shows DUELL's screen and, on the FM-1, the buttons and keys you hold, the octave and each knob as you turn it.
 
 ## New in 1.5.5
 - **FM-1 Big Screen.** DUELL's screen on your computer or phone: the [FM-1 Big Screen](https://github.com/pfkellogg/fm1-big-screen-builds) app shows the screen and the panel's lights, and you can play the FM-1 from the app. On the SMK-37 it shows the screen.

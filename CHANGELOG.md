@@ -6,6 +6,13 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.6
+
+DUELL in the FM-1 Live app.
+
+- **New:** FM-1 Live: the app shows DUELL's screen and, on the FM-1, the buttons and keys held, the octave and each knob as it turns (PANEL OUT by PolarPatch, MIT).
+- **Compatibility:** saved patches, multis and settings stay.
+
 ## DUELL 1.5.5
 
 DUELL's screen in the FM-1 Big Screen app, steadier SMK-37 pads, and a CHORDS switch.

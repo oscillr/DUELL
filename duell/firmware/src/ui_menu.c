@@ -185,6 +185,11 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"Patrick F. Kellogg / MIT", MC_TEXT},
     {"https://github.com/pfkellogg/fm1-big-screen-builds", MC_URL},
 #endif
+#if DUELL_PANEL_OUT
+    {"", MC_TEXT},
+    {"PANEL OUT", MC_TITLE},                       /* DUELL 1.5.6 (owner 2026-12-07): panel_out.c, MIT: the panel as played, to an app (FM-1 Live) */
+    {"PolarPatch / MIT", MC_TEXT},
+#endif
     {"", MC_TEXT},
     {"SKIFF", MC_TITLE},                           /* ota.c: the way back to the official firmware writes V15's sound area from the official file, the method of Skiff (owner 2026-12-06: on the unit's credits too); and (DUELL 1.5.5) usb.c's 48 kHz filter in 16-bit taps, as Skiff 2.0 */
     {"illuminus5 / GPL-3.0", MC_TEXT},
