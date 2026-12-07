@@ -320,6 +320,9 @@ static void fm1_main(void)
         ann_poll();                                     /* DUELL 1.4: a screen reader's SysEx, before the editor and the updater look */
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
+#if FM1_BIG_SCREEN
+        fm1bs_service();                                /* FM-1 Big Screen: the screen and the lights out, the app's knobs and presses in (fm1bs_mirror.c) */
+#endif
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */

@@ -96,9 +96,9 @@ static void patch_restore_all_do(void);      /* SAVE > TOOLS: RESTORE ALL */
 #define PREF_GUIDE_SEEN (0x20u << 16)          /* DUELL 0.2.11: the first-start GUIDE was left (ui_guide.c); clear on a new unit and in every older setting (never
                                                 * written before 0.2.11): the guide shows once after the splash. Not a MENU_FLAGS row: MENU > SYSTEM > GUIDE only replays it */
 #if SMK_SCREEN
-#define GUIDE_N 9u                             /* the SMK-37 (owner 2026-11-20): SETUP 2 (mode; no device page: it has its own keys), GUIDE 3 (the capsule) .. 9 (ui_guide.c) */
+#define GUIDE_N 10u                            /* the SMK-37 (owner 2026-11-20): SETUP 1 (device: DUELL 1.5.5, owner 2026-12-06), SETUP 2 (mode), SETUP 3 (chords, arp: DUELL 1.5.5), GUIDE 4 (the capsule) .. 10 (ui_guide.c) */
 #else
-#define GUIDE_N 5u                             /* .. its pages: SETUP 1/5 (device), SETUP 2/5 (mode), GUIDE 3/5 to 5/5 (ui_guide.c; DUELL 1.3) */
+#define GUIDE_N 6u                             /* .. its pages: SETUP 1/6 (device), SETUP 2/6 (mode), SETUP 3/6 (chords, arp: DUELL 1.5.5, owner 2026-12-06), GUIDE 4/6 to 6/6 (ui_guide.c; DUELL 1.3) */
 #endif
 /* DUELL 0.1: MENU > CONTROL > HOME OPENS, the page the HOME button opens from another page, power-on and leaving the menu (go_main):
  * 0 MORPH (the default, every older setting), 1 MODE, 2 MIXER; [15][2], a byte no engine uses, saved with the settings;
@@ -178,7 +178,7 @@ static void draw_gaps(uint32_t y, uint32_t h);        /* (ui_draw.c) */
 static uint8_t sync_reload;                  /* engine / preset / project / user preset loaded: editor RELOAD push */
 
 #define ACC T_THEME                /* values, curves */
-#define VAL(c) ((c) == ui.hot_col && ui.hot_t ? T_ACCENT : T_THEME)   /* the knob just turned: accent */
+#define VAL(c) val_col(c)        /* the knob just turned: accent (DUELL 1.5.5: one function, not the test at every card; the flash was full) */
 #define RATIO(d, v) ((d)->max > (d)->min ? ((int32_t)(v) - (d)->min) * 1000 / ((d)->max - (d)->min) : -1)
 /* layout: header 0..24, four cards 28..72 (57 px at x 3 + 59 c),
  * the panel 76..198 (a SURF area; the graphs live in it), footer 202..240; BG between them */
@@ -271,6 +271,7 @@ static struct {
         volatile uint8_t io[2];  /* midi_control.c ml_arm, ml_heard */
     } ml;
 } ui;
+static __attribute__((noinline)) uint16_t val_col(uint32_t c) { return c == ui.hot_col && ui.hot_t ? T_ACCENT : T_THEME; }   /* VAL: a card's value colour */
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
        CF_INIT_SOUND, CF_CLEAR_MOTION, CF_RESTORE_ALL, CF_OVR_PSLOT,
@@ -329,6 +330,15 @@ static uint32_t keyvel_type(void) { uint32_t t = ui_sense_type & 7u; return t &&
 static uint32_t aftert_type(void) { uint32_t t = (ui_sense_type >> 3) & 7u; return t && t <= SC_TYPE_N ? t - 1u : SC_TYPE_NORMAL; }
 #endif
 static uint32_t perf_keep(void) { return (ui_idle & PERF_KEEP_BIT) != 0u; }
+#if SMK_SCREEN
+/* DUELL 1.5.5 (owner 2026-12-06) the SMK-37's MENU > PLAYING > PAD WAIT and PAD STRENGTH (smk_input.h smk__pad): the settings record's byte [15][5]
+ * (the retired BALANCE's spare, settings_persist.c). Bit 7 set = these settings; an older record's byte (bit 7 clear) reads as the defaults.
+ * Bits 0..3 PAD WAIT 0..11 = 5..60 ms, bits 4..6 PAD STRENGTH 0..5 = OFF, 5..25 %; the defaults (5 ms, OFF) are the minimums. A device setting */
+#define ui_pad_set (favorites.defaults[15][5])
+static uint32_t pad_wait_get(void) { return (ui_pad_set & 0x80u) && (ui_pad_set & 15u) < 12u ? ui_pad_set & 15u : 0u; }
+static uint32_t pad_str_get(void) { return (ui_pad_set & 0x80u) && ((ui_pad_set >> 4) & 7u) < 6u ? (ui_pad_set >> 4) & 7u : 0u; }
+static void pad_set_put(uint32_t w, uint32_t s) { ui_pad_set = (uint8_t)(0x80u | (w < 12u ? w : 0u) | (s < 6u ? s : 0u) << 4); }
+#endif
 /* DUELL 1.3 MACROS' device settings (MENU > CONTROL, menu_items.c; the editor's MENU settings): the row favorites.default[13], the favourites row of engine 13 (SLICE, retired in
  * 0.2.9: no sound, no favourite since; favorites.c never hands it out for a shown engine). [0] the tag MAC_TAG: without it (a new unit, ERASE DATA, every older record, whatever
  * SLICE's old stars left there) every pick reads its default; [1..4] PERFORM KNOB 1..4 (MAC_MORPH .. MAC_KILL, MAC_DEPTH), [5..8] QUICK MACRO KNOB 1..4 (MAC_MORPH .. MAC_KILL),
@@ -442,8 +452,13 @@ static uint32_t mods_get(void) { return ((uint32_t)ui_idle >> MODS_SHIFT) & MODS
 #define ui_runkeep (favorites.defaults[15][23])
 #define RUNKEEP_SHIFT 1u
 static uint32_t mods_keep_get(void) { return ((uint32_t)ui_runkeep >> RUNKEEP_SHIFT) & 3u; }
+/* DUELL 1.5.5 (owner 2026-12-06): MENU > MODULES > CHORDS (ON / OFF; core.h chords_off): bit 3 of the same byte [15][23], set = OFF; a clear bit (every older record) = ON. The first-start
+ * guide sets it (ui_guide.c: SETUP 3, OFF recommended for the SMK-37 and every MIDI device); the SMK-37's new unit starts OFF (settings_persist.c settings_defaults). A device setting */
+#define CHORDS_OFF_BIT 0x08u
+static uint32_t chords_on_get(void) { return (ui_runkeep & CHORDS_OFF_BIT) == 0u; }
 static void mods_apply(void)
 {
+    chords_off = (uint8_t)!chords_on_get();
     mods_off = (uint8_t)mods_get();
     mods_keep = (uint8_t)(mods_keep_get() & ~(mods_get() & 3u));   /* (OFF wins: a module that is OFF keeps nothing) */
 }
@@ -476,6 +491,26 @@ static void mods_run_put(uint32_t k, uint32_t v)       /* k 0 ARP, 1 SEQ; v as m
     mods_put(1u << k, v == 0u);
     mods_apply();
     ui.force = 1;
+}
+static void chords_put(uint32_t on)
+{
+    uint8_t nb = (uint8_t)(on ? ui_runkeep & ~CHORDS_OFF_BIT : ui_runkeep | CHORDS_OFF_BIT);
+    if (nb == ui_runkeep)
+        return;
+    ui_runkeep = nb;
+    mods_apply();
+    ui.mset_dirty = 1;
+    ui.mset_t = fm1_ms;
+    ui.force = 1;
+}
+static void ui_message(const char *s);
+/* a part's chord set to a chord (a CHORD page's knob on the unit or the SMK-37, or the editor) while CHORDS is OFF: CHORDS goes back ON, so the chord plays at once (owner 2026-12-06) */
+static void chords_wake(uint32_t id, int32_t v)
+{
+    if (id == P_CHRD && v && !chords_on_get()) {
+        chords_put(1);
+        ui_message("MODULES: CHORDS ON");
+    }
 }
 /* the page's cards, K1..K4 = bits 0..3 (MODS_ARP SEQ SENDS PFX): names, icons. A module OFF hides its cards (ui_draw.c card_hidden_vp); MODS_FULL
  * is the header's line for the PLAY button, which still runs the clock */

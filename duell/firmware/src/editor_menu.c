@@ -64,6 +64,9 @@ static const uint8_t ED_MENU[][2] = {
 #if DUELL_VELO
     {MI_KEYVEL, 44}, {MI_AFTERT, 45},                  /* KEY VELOCITY, AFTERTOUCH (OFF / SOFTER .. HARDER) */
 #endif
+#if SMK_SCREEN
+    {MI_PADWAIT, 70}, {MI_PADSTR, 71},                 /* (DUELL 1.5.5, the SMK-37) PAD WAIT 5 .. 60 ms, PAD STRENGTH OFF, 5 .. 25 % */
+#endif
     {MI_TUNE, 22},                                     /* TUNE: the project's G_TUNE */
     {MI_CLICK, 12}, {MI_CLKLVL, 13}, {MI_COUNTIN, 14}, {MI_CHADD, 20}, {MI_PREVIEW, 19},   /* RECORDING */
     {MI_RSMART, 59}, {MI_RARP, 60}, {MI_RPITCH, 61},   /* MORPH: MORPH SET's SMART, ARP, PITCH (2026-11-15) */
@@ -71,6 +74,7 @@ static const uint8_t ED_MENU[][2] = {
     {MI_QMAC1, 50}, {MI_QMAC2, 51}, {MI_QMAC3, 52}, {MI_QMAC4, 53},   /* QUICK MACRO KNOB 1 .. 4, */
     {MI_PERFLEAVE, 32},                                /* LEAVING PERFORM */
     {ED_SCL + 0u, 66}, {ED_SCL + 1u, 67}, {ED_SCL + 2u, 68},   /* the SCALE page's SCALE, ROOT, OFF-SCALE (1.5; GLOBAL on the unit, PLAYING here) */
+    {MI_CHORDS, 69},                                   /* MODULES: CHORDS (DUELL 1.5.5: OFF / ON, the MENU row), */
     {ED_MODS + 0u, 28}, {ED_MODS + 1u, 29},            /* MODULES: ARP, SEQ, SENDS, PART FX (no MI_ row here: ED_MODS) */
     {ED_MODS + 2u, 30}, {ED_MODS + 3u, 31},
     {MI_P1CH, 55}, {MI_P2CH, 56}, {MI_MIDIIN, 57}, {MI_MIDIPRE, 54},   /* MIDI: PART 1 CHANNEL, PART 2 CHANNEL, MIDI IN, MIDI PRESET, */

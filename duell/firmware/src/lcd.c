@@ -69,6 +69,10 @@ static void lcd_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1)
 
 static uint16_t lcd_fillbuf[240];
 
+#if FM1_BIG_SCREEN                          /* FM-1 Big Screen: every rectangle to the LCD also to the app (fm1bs_mirror.c), below */
+#define lcd_fill lcd_fill_raw
+#define lcd_blit lcd_blit_raw
+#endif
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, n, k, sw = (uint16_t)((c >> 8) | (c << 8));
@@ -97,6 +101,23 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
     lcd_window(x, y, x + w - 1u, y + h - 1u);
     lcd_data(px, w * h * 2u);
 }
+#if FM1_BIG_SCREEN
+#undef lcd_fill
+#undef lcd_blit
+static void fm1bs_lcd(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride, uint16_t c);   /* fm1bs_mirror.c */
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+{
+    fm1bs_lcd(x, y, w, h, 0, 0, c);
+    lcd_fill_raw(x, y, w, h, c);
+}
+static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
+{
+    if (!w || !h)
+        return;
+    fm1bs_lcd(x, y, w, h, px, w, 0);
+    lcd_blit_raw(x, y, w, h, px);
+}
+#endif
 
 #if BOARD_SMK37
 /* SMK-37 ST7789V 240x240 (OberVave's lcd.c, from genkigenki/sloop-fm1 smk37, GPL-3.0): the stock table with a SWRESET in

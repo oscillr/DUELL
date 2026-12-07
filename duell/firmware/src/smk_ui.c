@@ -78,6 +78,7 @@ static void smk_perf_turn(uint32_t k, int32_t s)
             twin_link_set(t, v);
         else
             t->p[id] = (int16_t)v;
+        chords_wake(id, v);                             /* (a chord picked while MODULES > CHORDS is OFF: ON again, ui.c) */
         if (id == P_DKSRC)
             duck_set_part(part);
         motion_capture(t, id, t->p[id]);
@@ -130,6 +131,8 @@ static int32_t smk_knob(uint32_t k)
     int32_t a = fm1_enc_take(k), b = fm1_enc_take(k + 4u);
     if (!a && !b)
         return 0;
+    if (ui.guide)                                   /* DUELL 1.5.5 (owner 2026-12-06): the guide's SETUP pages, K1 / K5 as K2..K4: the page under it (MORPH: K1 the patch) takes no turn */
+        return a + b;
     if (smk_ov_shown) {                             /* a fader's or the pads' picture is on the screen (no knob on it): the turn only brings the page back (owner 2026-11-18:
                                                      * the knobs always do what the screen shows); the same fader motion or pad hold does not bring it back (flicker) */
         if (smk_ov_shown == 4u)

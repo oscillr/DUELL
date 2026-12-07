@@ -819,6 +819,11 @@ static volatile uint8_t byp_sh;
 #define MODK_ARP 1u
 #define MODK_SEQ 2u
 static volatile uint8_t mods_keep;
+/* DUELL 1.5.5 (owner 2026-12-06): MENU > MODULES > CHORDS, ON (the default: each patch plays the chord set on its CHORD page) or OFF (no patch plays a chord: every key, MIDI note
+ * and arp note plays one note). A device setting (ui.c chords_on_get: bit 3 of the settings byte [15][23], set = OFF), copied here every frame by ui.c mods_apply; the patches'
+ * stored chord values are never touched. Picking a chord on a CHORD page switches it back ON (ui.c chords_wake). Every read that decides whether a chord plays goes through chrd_mode */
+static volatile uint8_t chords_off;
+static inline int32_t chrd_mode(const track_t *t) { return chords_off ? 0 : t->p[P_CHRD]; }
 /* the arp's MODE as it plays now: the stored P_AMODE, or 0 (OFF) while MODULES switches it off: ARP OFF every mode, SEQ OFF the SEQUENCER
  * mode (15, seq.c AM_SEQ: it plays the steps). Every read that decides whether the arp plays goes through it (seq.c, params.c atgt_bits) */
 #define AM_SEQ_ID 15

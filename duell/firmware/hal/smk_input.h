@@ -136,8 +136,10 @@ static volatile struct {
     int16_t enc_cnt[FM1_NENC];   /* transitions, + = B leads */
     int16_t enc_steps[FM1_NENC];
     uint16_t pad_raw[SMK_NPAD], pad_base[SMK_NPAD], pad_peak[SMK_NPAD];
-    uint8_t pad_st[SMK_NPAD];    /* 0 idle, 1..SMK_PAD_PEAKN collecting the peak, 0x80 on */
+    uint8_t pad_st[SMK_NPAD];    /* 0 idle, 1.. the readings of an attack, 0x40 refused (waits for the rest level), 0x80 on */
     uint8_t pad_low[SMK_NPAD];
+    uint16_t pad_prev[SMK_NPAD]; /* (DUELL 1.5.5) the reading before, for the rise check */
+    uint8_t pad_rise[SMK_NPAD];  /* (DUELL 1.5.5) readings that rose */
     uint8_t pad_press[SMK_NPAD]; /* pressure 0..127 while on */
     uint16_t fad_acc[4];         /* faders: 0..1023 IIR */
     uint8_t fader[4];            /* 0..127 */
@@ -453,7 +455,6 @@ static void fm1__frame(void)
 /* ---------------------------------------------------------------- analog --- */
 #define SMK_PAD_ON 24u            /* above the baseline: a hit starts */
 #define SMK_PAD_OFF 12u           /* below base + this: released */
-#define SMK_PAD_PEAKN 3u          /* samples (2.4 ms apart) for the peak */
 
 static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or release (0): its white key */
 {
@@ -494,14 +495,33 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
     fm1_in.notes = fm1_in.knotes | fm1_in.pnotes;
 }
 
+/* DUELL 1.5.5 (owner 2026-12-06, after DanTheDane's report on r/MVaveFM1: an SMK-37 Pro whose pads fire from a knock or a shaken
+ * keyboard on every custom firmware). DUELL's light start (24 above the rest level) and its quick release stay. Added:
+ *  - the knock checks: a press must rise for two readings in a row, and when the rise stops the reading must keep at least half
+ *    of the peak (a finger stays on the pad, a knock falls straight back); a reading back at the rest level is a knock. A refused
+ *    attack blocks the pad until it is back at rest.
+ *  - MENU > PLAYING > PAD WAIT (smk_pad_wait 0..11 = 5..60 ms; 5 ms the default): a press that keeps rising plays at the latest
+ *    after that many ms (2 readings, 2.4 ms apart, per 5 ms), so a longer wait filters more and plays a firm press later;
+ *  - MENU > PLAYING > PAD STRENGTH (smk_pad_str 0..5 = OFF, 5..25 % of the pad's range; OFF the default): a hit plays only if
+ *    its peak reaches that much (a press still rising past the wait plays when it gets there).
+ * The UI sets both from the settings every frame (ui.c pad_wait_get, pad_str_get). */
+static volatile uint8_t smk_pad_wait, smk_pad_str;
+
 static void smk__pad(uint32_t p, uint32_t raw)
 {
-    uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p];
+    uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p], peak, prev, w = smk_pad_wait, need;
     fm1_in.pad_raw[p] = (uint16_t)raw;
+    if (st == 0x40u) {                                      /* refused: wait for the rest level */
+        if (raw < base + SMK_PAD_OFF)
+            fm1_in.pad_st[p] = 0;
+        return;
+    }
     if (st == 0u) {
         if (raw > base + SMK_PAD_ON) {
             fm1_in.pad_st[p] = 1;
             fm1_in.pad_peak[p] = (uint16_t)raw;
+            fm1_in.pad_prev[p] = (uint16_t)raw;
+            fm1_in.pad_rise[p] = 0;
         } else if (base > raw) {
             fm1_in.pad_base[p] = (uint16_t)(base - 1u);     /* the baseline follows (stock) */
         } else if (base < smk_trim_pad[p][0]) {
@@ -509,16 +529,33 @@ static void smk__pad(uint32_t p, uint32_t raw)
         }
         return;
     }
-    if (st < 0x80u) {                                       /* the peak of the first samples */
+    if (st < 0x40u) {                                       /* an attack */
+        prev = fm1_in.pad_prev[p];
+        fm1_in.pad_prev[p] = (uint16_t)raw;
         if (raw > fm1_in.pad_peak[p])
             fm1_in.pad_peak[p] = (uint16_t)raw;
-        if (++st < SMK_PAD_PEAKN) {
-            fm1_in.pad_st[p] = (uint8_t)st;
+        peak = fm1_in.pad_peak[p];
+        need = (smk_pad_str < 6u ? smk_pad_str : 0u) * 51u; /* (5 % of 1023 a step) */
+        if (raw < base + SMK_PAD_OFF) {                     /* straight back to rest: a knock */
+            fm1_in.pad_st[p] = 0;
+            return;
+        }
+        if (raw > prev) {                                   /* still rising */
+            if (fm1_in.pad_rise[p] < 255u)
+                fm1_in.pad_rise[p]++;
+            if (st < 0x3Fu)
+                st++;
+            if (st < 2u * ((w < 12u ? w : 0u) + 1u) || peak < need) {
+                fm1_in.pad_st[p] = (uint8_t)st;         /* (the wait not over, or not strong enough yet) */
+                return;
+            }                                               /* PAD WAIT reached: the hit now */
+        } else if (!fm1_in.pad_rise[p] || raw * 2u < peak || peak < need) {   /* no two rising readings, fell below half, or too soft */
+            fm1_in.pad_st[p] = 0x40;
             return;
         }
         fm1_in.pad_st[p] = 0x80;
         fm1_in.pad_low[p] = 0;
-        smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
+        smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], peak)));
         return;
     }
     fm1_in.pad_press[p] = (uint8_t)(raw <= 0x200u ? raw >> 4 : (raw - 0x200u) / 4u + 32u > 127u ? 127u

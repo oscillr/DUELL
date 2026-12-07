@@ -1293,6 +1293,8 @@ static void edit_param(uint32_t slot, int32_t steps)
         twin_link_set(TSEL, v);                          /* .. and LINK keeps the sound (CUTOFF 2 converted between OFFSET and CUTOFF) */
     else
         *vp = (int16_t)v;
+    if (vp == &TSEL->p[P_CHRD])
+        chords_wake(P_CHRD, v);                          /* (a chord picked while MODULES > CHORDS is OFF: ON again, ui.c) */
     if (bm == 2u && v != was && morph_b_say(2u, bwid))
         ui_message("SAME ON A AND B");
     if (vp == &TSEL->p[P_DKSRC])
@@ -1991,6 +1993,10 @@ static void ui_input(void)
     sense_at_enable(aftert_on());
     sense_vel_type_set(keyvel_type());                  /* (DUELL 1.1: the curve types, from the saved setting the same way) */
     sense_at_type_set(aftert_type());                       /* (MENU > CONTROL > AFTERTOUCH: the same way, its own line) */                          /* (MENU > CONTROL > KEY VELOCITY: from the saved setting at power-on, and a record imported later; a no-op while it holds) */
+#endif
+#if SMK_SCREEN
+    smk_pad_wait = (uint8_t)pad_wait_get();             /* (DUELL 1.5.5: MENU > PLAYING > PAD WAIT, PAD STRENGTH, from the saved setting) */
+    smk_pad_str = (uint8_t)pad_str_get();
 #endif
     scope_mix = 0;                                      /* (0.2.14: MENU > SCOPE is gone, the scope always draws OUT; a stored MIX bit is ignored) */
     rp_apply();                                         /* (MENU > CLICK, CLICK LEVEL, COUNT-IN: click.c, seq.c) */

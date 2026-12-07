@@ -231,8 +231,19 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 }
 
 #ifndef PROJ_HOST
-static project_t proj_scratch               /* decoded main-loop work, never audio ISR */
+static project_t proj_scratch_mem           /* decoded main-loop work, never audio ISR */
     SCRATCH_BSS;                             /* (ordinary RAM since memory trim 1, item 5) */
+#if FM1_BIG_SCREEN
+/* FM-1 Big Screen (owner 2026-12-07, "borrow the 3 KB buffer"): between uses this RAM is the screen's send buffer
+ * (fm1bs_mirror.c). Every use goes through proj_scratch, which first drops what the screen had queued there and keeps
+ * the screen out until the main loop's next fm1bs_service; every use ends within its own call (none keeps data in it
+ * from one pass of the main loop to the next), so the screen only ever writes into it when no one is using it */
+static void fm1bs_take(void);
+static project_t *proj_scratch_take(void) { fm1bs_take(); return &proj_scratch_mem; }
+#define proj_scratch (*proj_scratch_take())
+#else
+#define proj_scratch proj_scratch_mem
+#endif
 static char proj_name[PROJ_NAME_LEN + 1u]    /* the name of the music as it is now (loaded, saved, the editor's */
     __attribute__((section(".pool")));       /* runtime restore); "" = none. A save takes it unless one is given */
 #define PROJ_NO_SLOT 0xFFu

@@ -20,6 +20,8 @@
  * 0 none = ALL / FAV as favorites.filter says);
  * [15][14..23]: the FX layer's key map up to 0.2.1 (16 white keys x 5 bits); the layer is removed in DUELL 0.2.2: not read or written any
  * more (an older record's bytes are carried through unchanged), never reused.
+ * [15][5] (DUELL 1.5.5, the SMK-37): MENU > PLAYING > PAD WAIT and PAD STRENGTH (ui.c ui_pad_set: bit 7 the tag, bits 0..3 the wait, 4..6 the strength); the retired
+ *   BALANCE's spare (SPEC item 157): an older record's byte has bit 7 clear and reads as the defaults.
  * [15][29]: the retired STYLE byte (nothing reads it; BASS MONO is not in the settings: DUELL 0.2.19 keeps it with the music, song.bm, project.c / multi.c).
  * DUELL 0.2.21: the master compressor (GLO > COMP) is a DEVICE setting and lives in the record's `rsv` word (persist_t below: no byte of favorites.default, the record is the same size); not in the multis, the project or the patches.
  * DUELL 0.2.23: [15][18..21]: the master WIDTH (GLO > WIDTH; ui.c ms_sync), a DEVICE setting: [18] the tag 0xB7, [19] WIDTH 0..200, [20] (the saturator's DRIVE of 0.2.23 / 0.2.24, removed in 0.2.25: never read, written 0), [21] 0
@@ -52,6 +54,9 @@ static void settings_defaults(uint8_t *s)              /* s: favorites.default[1
         s[28] = (uint8_t)(s[28] | 1u);
     s[10] &= 1u;                                       /* (bit 0: ANIM IDLE) */
     s[10] = (uint8_t)(s[10] | 0x40u);                  /* DUELL 1.1 (owner): KEY VELOCITY is ON by default, on its NORMAL curve (ui.c KEYVEL_ON_BIT; the curve byte [22] 0 = NORMAL); only a new unit, an erase or a record that never had these defaults gets it, a saved setting stays as saved */
+#if SMK_SCREEN
+    s[23] = (uint8_t)(s[23] | 0x08u);                  /* DUELL 1.5.5 (owner 2026-12-06): the SMK-37 starts with MENU > MODULES > CHORDS OFF (ui.c CHORDS_OFF_BIT); the guide's SETUP 3 sets it too */
+#endif
     s[24] = (uint8_t)(s[24] | PREF_DEFAULTS >> 16);
 }
 /* The settings record (PER4). rsv (was the OUTPUT EQ (0 FLAT, 1 LOWCUT, 2 BASS+), removed in 0.2.19: written 0, whatever an older record held was ignored; DUELL 0.2.21: the master compressor's

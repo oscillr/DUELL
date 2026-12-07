@@ -226,12 +226,17 @@ static void ui_speak(void)
         sp_screen(t, kind);
         ann_say(sp_buf, 0, ANN_NOW);
         if (kind == 6u) {                              /* the GUIDE's second SAY, after the first: the option chosen (SETUP), the keys */
-            static const char *const PICK[2][3] = {{"KEYS OR OTHER MIDI", "CIRCUIT TRACKS", "MPC/FORCE"}, {"LAYER", "STEREO", "DUEL"}};
+            static const char *const PICK[4][4] = {{"ITS OWN KEYS", "CIRCUIT TRACKS", "MPC/FORCE", "OTHER MIDI"}, {"LAYER", "STEREO", "DUEL", ""},
+                                                   {"CHORDS ON", "CHORDS OFF", "", ""}, {"ARP ON", "ARP OFF", "", ""}};
             uint32_t pg = (ui.guide - 1u) % GUIDE_N + 1u;
             sp_buf[0] = 0;
             if (guide_ask(pg) && !ui.guide_menu) {
                 sp_cat(sp_buf, "CHOSEN: ", SP_MAX);
-                sp_cat(sp_buf, PICK[pg - 1u][guide_pick[pg - 1u] % 3u], SP_MAX);
+                sp_cat(sp_buf, PICK[pg - 1u][guide_pick[pg - 1u] % 4u], SP_MAX);
+                if (pg == 3u) {                        /* (SETUP 3 asks two things: chords, then the arp) */
+                    sp_cat(sp_buf, ", ", SP_MAX);
+                    sp_cat(sp_buf, PICK[3][guide_pick[3] % 4u], SP_MAX);
+                }
                 sp_cat(sp_buf, ". ", SP_MAX);
             }
             sp_cat(sp_buf, sp_guide_keys, SP_MAX);

@@ -31,6 +31,9 @@ enum { MI_MODE, MI_XFADE, MI_SPLIT, MI_MODERECALL,    /* PLAYING: MODE (was HOME
        MI_KEYVEL,                                      /* (KEY VELOCITY OFF / ON: builds with KEY SENSE built in only, DUELL_VELO; every product build since 0.2.30) */
        MI_AFTERT,                                      /* (DUELL 1.0: AFTERTOUCH OFF / ON, its own line, the same builds) */
 #endif
+#if SMK_SCREEN
+       MI_PADWAIT, MI_PADSTR,                          /* (DUELL 1.5.5, owner 2026-12-06: the SMK-37's PAD WAIT 5..60 ms, PAD STRENGTH OFF, 5..25 %: ui.c pad_*_get) */
+#endif
        MI_TUNE,                                        /* TUNE (the project's G_TUNE) */
        MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_CHADD, MI_PREVIEW,   /* RECORDING: CLICK, CLICK LEVEL, COUNT-IN (contiguous: rp_get), STEP KEYS, STEP PREVIEW */
        MI_RSMART, MI_RARP, MI_RPITCH,                  /* MORPH: MORPH SET's SMART, ARP, PITCH (morph.cfg MC_WILD inverted, MC_ARP, MC_PIT) */
@@ -40,7 +43,8 @@ enum { MI_MODE, MI_XFADE, MI_SPLIT, MI_MODERECALL,    /* PLAYING: MODE (was HOME
 #endif
        MI_QMAC1, MI_QMAC2, MI_QMAC3, MI_QMAC4,         /* QUICK MACRO's four (SEL held: ui_layer.c), */
        MI_PERFLEAVE,                                   /* LEAVING PERFORM */
-       MI_ARP, MI_SEQ, MI_SENDS, MI_PFX,               /* MODULES (core.h MODS_*; ui.c mods_*) */
+       MI_CHORDS,                                      /* MODULES: CHORDS (DUELL 1.5.5, owner 2026-12-06: core.h chords_off; ui.c chords_*), */
+       MI_ARP, MI_SEQ, MI_SENDS, MI_PFX,               /* ARP SEQ SENDS PART FX (core.h MODS_*; ui.c mods_*: their order is the MODS_ bits') */
        MI_P1CH, MI_P2CH, MI_MIDIIN,                    /* MIDI: the parts' channels (ui_input.c midi_ch_*), MIDI IN (the project's G_ROUTE), */
 #if FELUCCA_USB_HOST
        MI_USBHOST,                                     /* (DUELL 1.4: USB HOST OFF / ON, the port the host of a USB-MIDI keyboard (usb.c); never saved: every power-on is OFF; no editor id) */
@@ -82,6 +86,9 @@ static const char *const MI_NAME[MI_COUNT] = {"MODE", "XFADE", "SPLIT", "MULTI L
 #if DUELL_VELO
                                               "KEY VELOCITY", "AFTERTOUCH",
 #endif
+#if SMK_SCREEN
+                                              "PAD WAIT", "PAD STRENGTH",
+#endif
                                               "TUNE",
                                               "CLICK", "CLICK LEVEL", "COUNT-IN", "STEP KEYS", "STEP PREVIEW",
                                               "MORPH SMART", "MORPH ARP", "MORPH PITCH",   /* (the editor's keys; the unit says SMART, ARP, PITCH under MORPH: MI_LABEL) */
@@ -91,7 +98,7 @@ static const char *const MI_NAME[MI_COUNT] = {"MODE", "XFADE", "SPLIT", "MULTI L
 #endif
                                               "QUICK K1", "QUICK K2", "QUICK K3", "QUICK K4",   /* (DUELL 1.3: the editor's keys; the unit and the editor say them in full: MI_LABEL, labels.js MENU_LONG) */
                                               "PERF LEAVE",
-                                              "ARP", "SEQ", "SENDS", "PART FX",
+                                              "CHORDS", "ARP", "SEQ", "SENDS", "PART FX",
                                               "PART 1 CHANNEL", "PART 2 CHANNEL", "MIDI IN",
 #if FELUCCA_USB_HOST
                                               "USB HOST",
@@ -153,6 +160,9 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_PLAYING, MTAB_PLAYING,                                                           /* KEY VELOCITY, AFTERTOUCH */
 #endif
 #if SMK_SCREEN
+    MTAB_PLAYING, MTAB_PLAYING,                                                           /* PAD WAIT, PAD STRENGTH (DUELL 1.5.5) */
+#endif
+#if SMK_SCREEN
     0xFFu,                                                                                /* TUNE: no row on the SMK-37 (owner 2026-11-18: moved to GLOBAL > MASTER) */
 #else
     MTAB_PLAYING,                                                                         /* TUNE */
@@ -171,7 +181,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
 #endif
     MTAB_PERFORM, MTAB_PERFORM, MTAB_PERFORM, MTAB_PERFORM,                               /* QUICK MACRO KNOB 1 .. 4 */
     MTAB_PERFORM,                                                                         /* LEAVING PERFORM */
-    MTAB_MODULES, MTAB_MODULES, MTAB_MODULES, MTAB_MODULES,                               /* ARP SEQ SENDS PART FX */
+    MTAB_MODULES, MTAB_MODULES, MTAB_MODULES, MTAB_MODULES, MTAB_MODULES,                 /* CHORDS ARP SEQ SENDS PART FX */
     MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                                                      /* PART 1 CHANNEL PART 2 CHANNEL MIDI IN */
 #if FELUCCA_USB_HOST
     MTAB_MIDI,                                                                            /* USB HOST */
@@ -412,6 +422,12 @@ static uint32_t menu_n(uint32_t row)
     if (row >= MI_PK1 && row <= MI_PK8)
         return smk_pk_n();
 #endif
+#if SMK_SCREEN
+    if (row == MI_PADWAIT)
+        return 12u;                                    /* 5 .. 60 ms */
+    if (row == MI_PADSTR)
+        return 6u;                                     /* OFF, 5 .. 25 % */
+#endif
     if (row == MI_XFADE)
         return 101u;                                   /* 0 .. 100 % */
     if (row == MI_SPLIT)
@@ -433,6 +449,10 @@ static uint32_t menu_get(uint32_t row)
     case MI_COLOR: return settings.palette % NPALETTES;
     case MI_MODE: return (uint32_t)DM_LAYER - (duell_mode_req < DM_N ? duell_mode_req : DM_SPLIT);   /* (the list LAYER, STEREO, DUEL, as the MODE page read it) */
     case MI_XFADE: return mix_xf <= 100u ? mix_xf : 100u;
+#if SMK_SCREEN
+    case MI_PADWAIT: return pad_wait_get();
+    case MI_PADSTR: return pad_str_get();
+#endif
     case MI_SPLIT: return mix_split <= 128u ? mix_split : 0u;
     case MI_RSMART: return !(morph.cfg & MC_WILD);
     case MI_RARP: return (morph.cfg & MC_ARP) != 0u;
@@ -446,6 +466,7 @@ static uint32_t menu_get(uint32_t row)
 #if FELUCCA_USB_HOST
     case MI_USBHOST: return usb_host_active();         /* (the port's mode: usb.c's main-loop task switches it) */
 #endif
+    case MI_CHORDS: return chords_on_get();            /* 1 = ON (the stored bit is OFF) */
     case MI_ARP: case MI_SEQ: return mods_run_get(row - MI_ARP);
     case MI_SENDS: case MI_PFX: return !((mods_get() >> (row - MI_ARP)) & 1u);   /* (1 ON: the MODULES bit clear) */
     case MI_SC1CH: case MI_SC1NT: case MI_SC2CH: case MI_SC2NT: return sc_get(row - MI_SC1CH);
@@ -479,6 +500,16 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     switch (row) {
     case MI_COLOR: return UI_PALETTES[v % NPALETTES].name;
     case MI_MODE: return DM_NAME[DM_LAYER - (v < DM_N ? v : 0u)];
+#if SMK_SCREEN
+    case MI_PADWAIT: case MI_PADSTR: {
+        static char b[8];
+        if (row == MI_PADSTR && !v)
+            return "OFF";
+        fmt_int(b, (int32_t)(5u * (row == MI_PADWAIT ? v + 1u : v)));
+        str_cpy(b + str_len(b), row == MI_PADWAIT ? " ms" : " %", 4);
+        return b;
+    }
+#endif
     case MI_XFADE: {
         static char b[8];
         fmt_int(b, (int32_t)v);
@@ -506,6 +537,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
 #if FELUCCA_USB_HOST
     case MI_USBHOST: return v & 1u ? "ON" : "OFF";
 #endif
+    case MI_CHORDS: return v & 1u ? "ON" : "OFF";
     case MI_ARP: case MI_SEQ: return v == 0u ? "OFF" : v == 1u ? "ON" : "KEEPS RUNNING";   /* (the words GLO > MODULES showed) */
     case MI_SENDS: case MI_PFX: return v & 1u ? "ON" : "OFF";
     case MI_P1CH: case MI_P2CH: case MI_SC1CH: case MI_SC2CH: case MI_SC1NT: case MI_SC2NT: {   /* a channel 1..16; a note as the DUCK's (F_DKNOTE: ANY, C-1 ..) */
@@ -583,6 +615,10 @@ static void menu_put(uint32_t row, uint32_t v)
         }
         break;
     case MI_XFADE: mix_xf = (uint8_t)(v <= 100u ? v : 100u); break;
+#if SMK_SCREEN
+    case MI_PADWAIT: pad_set_put(v, pad_str_get()); break;   /* (the pads take it at the next frame, ui_input.c; saved with the settings) */
+    case MI_PADSTR: pad_set_put(pad_wait_get(), v); break;
+#endif
     case MI_SPLIT: mix_split = (uint8_t)(v <= 128u ? v : 0u); break;
     case MI_RSMART: case MI_RARP: case MI_RPITCH:      /* (as MORPH SET's knobs did: ui_input.c morph_knob) */
         (void)morph_do(row == MI_RSMART ? MQ_SMART : row == MI_RARP ? MQ_ARP : MQ_PITCH, morph_mask(song.sel), v & 1u);   /* (morph.c: as MORPH SET's knobs did through ui_input.c morph_act; the row shows the value, no message) */
@@ -599,6 +635,7 @@ static void menu_put(uint32_t row, uint32_t v)
 #if FELUCCA_USB_HOST
     case MI_USBHOST: usb_host_switch(v & 1u); break;   /* (at once: the main loop's usb_host_task makes the change; not a setting, nothing saved) */
 #endif
+    case MI_CHORDS: chords_put(v); break;              /* (core.h chords_off: the audio side takes it at once) */
     case MI_ARP: case MI_SEQ: mods_run_put(row - MI_ARP, v); break;   /* (as GLO > MODULES' knob did: ui.c) */
     case MI_SENDS: case MI_PFX: mods_put(1u << (row - MI_ARP), !v); break;
     case MI_SC1CH: case MI_SC1NT: case MI_SC2CH: case MI_SC2NT: sc_put(row - MI_SC1CH, v); break;   /* (fx.c sc_midi at once, saved ~2 s later) */

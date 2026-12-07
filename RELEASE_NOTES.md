@@ -1,10 +1,17 @@
-# DUELL 1.5.4
+# DUELL 1.5.5
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.5.4 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.5.5 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## New in 1.5.5
+- **FM-1 Big Screen.** DUELL's screen on your computer or phone: the [FM-1 Big Screen](https://github.com/pfkellogg/fm1-big-screen-builds) app shows the screen and the panel's lights, and you can play the FM-1 from the app. On the SMK-37 it shows the screen.
+
+## Changed in 1.5.5
+- SMK-37: PAD WAIT and PAD STRENGTH keep the pads from firing on their own. Thanks to DanTheDane on Reddit, whose report led to this.
+- CHORDS can be switched off for the whole unit: every key then plays one note. The first-start guide asks for it, together with ARP, and asks whether you play DUELL's own keys or other MIDI. On the SMK-37 chords start off.
 
 ## Changed in 1.5.4
 - No more short clicks in the sound when you play many notes at once: on the headphone and line outputs, every buffer of sound now plays in time.

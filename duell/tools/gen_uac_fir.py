@@ -7,13 +7,15 @@
 k * 147 / 160: phase p = (k * 147) % 160, newest input frame floor(k * 147 / 160). Each phase is N taps of
 the prototype (a Kaiser-windowed sinc of 160 * N taps at 7.056 MHz, cut-off FC):
     y[k] = sum_j  PROTO[p + 160 j] * x[base - j],   j = 0 .. N-1
-The table holds the taps oldest input first (UAC_FIR[p][i] = L * PROTO[p + 160 (N-1-i)]), Q30, and only the
+The table holds the taps oldest input first (UAC_FIR[p][i] = L * PROTO[p + 160 (N-1-i)]), Q15, and only the
 phases 0 .. 79: the prototype is symmetric, so phase 159 - p is phase p read backwards. Each phase's taps sum
-to exactly 1 << 30 (unity gain at DC, the rounding left on its largest tap).
+to exactly 1 << 15 (unity gain at DC, the rounding left on its largest tap).
 Why these numbers (tests/uac_test.c measures them on the C code):
   N = 24, FC = 22 kHz, beta 9: images that would fold below 20 kHz (input above 28.1 kHz at 7.056 MHz) are
-  down 90 dB, the passband is flat within 0.06 dB to 18 kHz (-1.2 dB at 20 kHz); with Q30 taps the 1 kHz SNR
-  sits at the 16-bit floor (~94 dB at -1 dBFS); Q15 taps would cap it near 87 dB.
+  down 90 dB, the passband is flat within 0.06 dB to 18 kHz (-1.2 dB at 20 kHz). (DUELL 1.5.5, owner 2026-12-06, as Skiff 2.0
+  does it, github.com/illuminus5/skiff, GPL-3.0: the flash for FM-1 Big Screen) Q15 taps, int16: 3,840 B of flash less than
+  Q30's; Skiff measured the SNR of sines at -1 dBFS 84..88 dB in band (Q30's sat at the 16-bit floor, ~94 dB). Only a
+  computer recording the unit at 48 kHz hears it; 44.1 kHz goes out bit for bit, without the filter.
   tools/gen_uac_fir.py [OUT]   (default firmware/src/uac_fir.h); numpy only."""
 import sys
 from pathlib import Path
@@ -21,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 L, M, N = 160, 147, 24
-FC, BETA, QB = 22000.0, 9.0, 30
+FC, BETA, QB = 22000.0, 9.0, 15
 FS = 44100.0
 
 
@@ -59,13 +61,14 @@ def main():
         f"#define UAC_FIR_M {M}u",
         f"#define UAC_FIR_N {N}u",
         f"#define UAC_FIR_Q {QB}",
-        f"static const int32_t UAC_FIR[{L // 2}][{N}] = {{",
+        f"static const int16_t UAC_FIR[{L // 2}][{N}] = {{",
     ]
+    assert all(-32768 <= int(v) <= 32767 for r in tab[:L // 2] for v in r)     # (int16)
     for p in range(L // 2):
         lines.append("    {" + ", ".join(str(int(v)) for v in tab[p]) + "},")
     lines.append("};")
     out.write_text("\n".join(lines) + "\n")
-    print(f"wrote {out}: {L // 2} x {N} taps, {L // 2 * N * 4} B")
+    print(f"wrote {out}: {L // 2} x {N} taps, {L // 2 * N * 2} B")
 
 
 if __name__ == "__main__":

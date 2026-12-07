@@ -6,6 +6,16 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.5.5
+
+DUELL's screen in the FM-1 Big Screen app, steadier SMK-37 pads, and a CHORDS switch.
+
+- **New:** FM-1 Big Screen: the FM-1 Big Screen app shows DUELL's screen and the panel's lights over USB, and plays the FM-1 from the app. On the SMK-37 it shows the screen.
+- **Changed:** SMK-37: PAD WAIT (5 to 60 ms) and PAD STRENGTH (OFF, 5 to 25 %) in SETTINGS > PLAYING keep the pads from firing on their own (report by DanTheDane on Reddit).
+- **Changed:** SETTINGS > MODULES > CHORDS, ON or OFF: OFF plays no patch's chord. The first-start guide asks for CHORDS and ARP, and SETUP 1 offers ITS OWN KEYS, CIRCUIT TRACKS, MPC/FORCE and OTHER MIDI. The SMK-37 starts with CHORDS OFF.
+- **Changed:** to make room on the FM-1, USB audio recorded at 48 kHz uses a 16-bit filter, as Skiff 2.0 does.
+- **Compatibility:** saved patches, multis and settings stay.
+
 ## DUELL 1.5.4
 
 The short clicks in dense playing are gone.

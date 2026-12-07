@@ -622,6 +622,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                     *vp = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
                 if (a[0] == 0 && a[1] == P_DKSRC)
                     duck_set_part(song.sel);                /* DUCK SRC PART on one part only (params.c) */
+                if (a[0] == 0)
+                    chords_wake(a[1], *vp);                 /* (a chord picked while MODULES > CHORDS is OFF: ON again, ui.c) */
                 if (a[0] == 0 && !b) {
                     (void)motion_capture(TSEL, a[1], *vp);
                     load_extend(TSEL);                      /* (ui.c undo: an audition's values after G_ENGSEL) */

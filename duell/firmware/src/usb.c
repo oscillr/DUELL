@@ -786,6 +786,9 @@ stall:
 }
 
 /* SysEx assembly: only short commands matter here */
+#if FM1_BIG_SCREEN
+static int fm1bs_sysex(const uint8_t *m, unsigned n);   /* FM-1 Big Screen: the hello, the app's knobs and presses (fm1bs_mirror.c) */
+#endif
 static void sysex_byte(uint8_t b)
 {
     static const uint8_t UBOOT_KEY[6] = {0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7};
@@ -824,6 +827,10 @@ static void sysex_byte(uint8_t b)
             ok = usb.sysex[i] == UBOOT_KEY[i];
         if (ok)
             usb.uboot_req = 1;
+#if FM1_BIG_SCREEN
+        else if (usb.sx_len >= 6u && usb.sx_len <= 8u && usb.sysex[1] == 0x7D && usb.sysex[2] == 'F' && usb.sysex[3] == 'S')
+            fm1bs_sysex(usb.sysex, usb.sx_len);
+#endif
 #if FELUCCA_OTA
         else if (usb.sx_len == 6u && usb.sysex[1] == 0x22 && usb.sysex[2] == 0x24 && usb.sysex[3] == 0x35 &&
                  usb.sysex[4] == 0x7F)
@@ -1128,14 +1135,14 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
             int64_t al = 0, ar = 0;
             int32_t yl, yr;
             if (ph < UAC_FIR_L / 2u) {
-                const int32_t *c = UAC_FIR[ph];
+                const int16_t *c = UAC_FIR[ph];        /* (DUELL 1.5.5, as Skiff 2.0: Q15 taps, int16; uac_fir.h) */
                 for (j = UAC_FIR_N; j; j--, x++) {
                     int32_t t = *c++;
                     al += (int64_t)t * x[0];
                     ar += (int64_t)t * x[2u * RS_H];
                 }
             } else {
-                const int32_t *c = &UAC_FIR[UAC_FIR_L - 1u - ph][UAC_FIR_N - 1u];
+                const int16_t *c = &UAC_FIR[UAC_FIR_L - 1u - ph][UAC_FIR_N - 1u];
                 for (j = UAC_FIR_N; j; j--, x++) {
                     int32_t t = *c--;
                     al += (int64_t)t * x[0];

@@ -2020,6 +2020,8 @@ static uint32_t graph_signature(void)
         if (pg->graph == GR_MORPH)                   /* v4: the picture's motion, a step every 4th frame (~16 /s) */
             h = (h ^ (mv_tick() + 1u) * 2654435761u) * 16777619u;
     }
+    if (pg->scope == SC_MACRO)                       /* DUELL 1.5.5: MACROS' MORPH lines, as the MORPH page's */
+        h = (h ^ (morph_fader_of(song.sel) | (uint32_t)morph.target << 16) ^ (mv_tick() + 1u) * 2654435761u) * 16777619u;
     if (pg->graph == GR_SLOTS) {                     /* (a checksum over each slot) */
         for (i = 0; i < MU_SLOTS; i++)
             h ^= (uint32_t)project_used(i) << (8u + i);
@@ -2878,6 +2880,10 @@ static void graph_morph(void)
         }
         {   /* the knob-1 dot and MORPH on one baseline, the note left aligned at the bottom (item 114, ui_tokens.h UT_GR_*; the dot is the label's cap height, as on every card) */
             const int32_t by = UT_GR_TITLE_BASE - UT_GR_Y, dy = by - AF_S_CAP_H + 1;
+            if (cur_page()->scope == SC_MACRO) {     /* DUELL 1.5.5 MACROS (FM-1 and SMK-37): MORPH without the knob's number (knob 1 is the first cell here), no SAVE note (the cells take its place) */
+                cv_text_on(UT_GR_TITLE_X, UT_TY(S, by), &AF_S, "MORPH", T_MID, T_BG);
+                return;
+            }
             cv_rrect(UT_GR_TITLE_X, dy, AF_S_CAP_H, AF_S_CAP_H, AF_S_CAP_H / 2, T_MID, T_BG);
             cv_text_in(UT_GR_TITLE_X, dy + HALF_UP(AF_S_CAP_H - AF_D_CAP_H) - AF_D_CAP_Y, AF_S_CAP_H, &AF_DOT, "1", T_BG, T_MID);
 #if SMK_SCREEN
@@ -3191,6 +3197,9 @@ static void draw_graph(void)
         return;
     }
     ui.graph_sig = sig;
+#if FM1_BIG_SCREEN
+    fm1bs_still(pg->graph == GR_MORPH || pg->graph == GR_MAC1 || pg->graph == GR_MAC2 ? (const void *)pg : 0, ui.force);   /* (the MORPH lines: to the app once, felucca.c) */
+#endif
     if (grid_on == 2)                                /* DUELL 1.1: the cards carry the text, no panel */
         return;
     if (grid_on == 14)                               /* TEMPLATE 8 (item 156): the CELL pages have no picture (the calm curve is gone), their cells fill the body */
@@ -3341,6 +3350,8 @@ static void draw_graph(void)
             graph_events();
             break;
         case GR_MORPH:
+        case GR_MAC1:                                  /* DUELL 1.5.5 (owner 2026-12-06): MACROS 1/2 and 2/2 show MORPH's lines on top */
+        case GR_MAC2:
             cv_oy = 0;
             graph_morph();
             break;

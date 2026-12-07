@@ -10,7 +10,8 @@ Thank you. Each line names the source, the link, the licence and what DUELL uses
 - **Felucca** by Leo Kuroshita (@kurogedelic), Hügelton Instruments, <https://github.com/hugelton/Felucca>, GPL-3.0. DUELL is a modified version of it.
 
 **Ideas and code that came into DUELL**
-- **Skiff** by **illuminus5**, <https://github.com/illuminus5/skiff>, GPL-3.0. How the way back to the official firmware puts back its own sounds (the update writes V15's sound area from the official file).
+- **FM-1 Big Screen** by **Patrick F. Kellogg**, <https://github.com/pfkellogg/fm1-big-screen-builds>, MIT. The screen, the panel's lights and the remote panel for the FM-1 Big Screen app (`screen_mirror.c`, `fm1bs_mirror.c`, `fm1bs_panel.c`).
+- **Skiff** by **illuminus5**, <https://github.com/illuminus5/skiff>, GPL-3.0. How the way back to the official firmware puts back its own sounds (the update writes V15's sound area from the official file), and the 48 kHz USB recording filter in 16 bits (Skiff 2.0).
 - **FM-1 Screen Reader** by **Charles Vestal**, <https://github.com/charlesvestal/fm1-reader>: the screen reader protocol and its device code (`announce.c`, `gen_words.py`, MPL-2.0, from fm1-base), and the browser emulator's words and voice loader (MIT), with **eSpeak NG** (GPL-3.0-or-later) as its voice.
 - **Velo** (fm1-velocity) by **Charles Vestal**, <https://github.com/charlesvestal/fm1-velocity>, GPL-3.0-only. The method of key velocity and aftertouch (KEY SENSE). The code is written again for DUELL; none is copied.
 - **JIANT** by juanjiant-bit, <https://github.com/juanjiant-bit/JIANT>, GPL-3.0. The SHIM and RESO reverbs.

@@ -19,21 +19,24 @@
 #define GD_X UT_T6_X                                    /* the text's left edge (item 118: x 9, as the picture; was 12) */
 #define GD_W (240 - 2 * UT_T6_X)                        /* the text's room: x 9 .. 230 */
 #define GD_HINT_Y UT_T6_END                             /* the body's end (item 118): the legend row is drawn in the last strip, the shared footer (draw_foot) owns rows 217 .. 239 */
-static uint8_t guide_pick[2];                           /* DUELL 1.3 (owner 2026-11-15): the option picked on SETUP 1/5 (0 KEYS, 1 CIRCUIT TRACKS, 2 MPC/FORCE: the MIDI PRESET) and on SETUP 2/5 (0 LAYER, 1 STEREO, 2 DUEL) */
+static uint8_t guide_pick[4];                           /* DUELL 1.3 (owner 2026-11-15): the option picked on SETUP 1 (DUELL 1.5.5: 0 ITS OWN KEYS, 1 CIRCUIT TRACKS, 2 MPC/FORCE, 3 OTHER MIDI, OTHER MIDI last, owner 2026-12-06: the MIDI PRESET)
+                                                         * and on SETUP 2 (0 LAYER, 1 STEREO, 2 DUEL); DUELL 1.5.5 (owner 2026-12-06): SETUP 3's two, [2] CHORDS and [3] ARP (0 ON, 1 OFF) */
 #define GUIDE_KNOB_MSG "HOME CLOSES GUIDE"              /* (owner 2026-11-15: one wording with SETTINGS' "HOME CLOSES SETTINGS"; was HOME ENDS THE GUIDE) */            /* a knob turned while it is up (it does nothing there) */
 static const khint_t *guide_kh;                       /* the key hints drawn last (the host test reads them) */
 static uint32_t guide_sig;                              /* the page drawn last (+ 1; 0: draw it) */
 static char sp_guide[241];                              /* DUELL 1.4: the page's words as drawn last, for the screen reader (ui_speak.c) */
 static char sp_guide_keys[72];                          /* .. and its legend row (said after the words) */
-#if SMK_SCREEN
-static uint32_t guide_lo(void) { return ui.guide_menu ? 3u : 2u; }          /* (the SMK-37: no device page, it is its own keyboard) */
-#else
-static uint32_t guide_lo(void) { return ui.guide_menu ? 3u : 1u; }
-#endif          /* the first and the last page shown (the menu's: the GUIDE pages only) */
+static uint32_t guide_lo(void) { return ui.guide_menu ? 4u : 1u; }   /* the first and the last page shown (the menu's: the GUIDE pages only); DUELL 1.5.5 (owner 2026-12-06): the SMK-37 starts with SETUP 1, the device, too */
 static uint32_t guide_hi(void) { return GUIDE_N; }
-static int guide_ask(uint32_t pg) { return pg == 1u || pg == 2u; }          /* SETUP pages ask (DUELL 1.3: the device, then the mode), GUIDE pages tell */
-/* SETUP 2/5's recommended mode for the device picked on SETUP 1/5 (owner 2026-11-15): KEYS LAYER, CIRCUIT TRACKS DUEL, MPC/FORCE STEREO */
+static int guide_ask(uint32_t pg) { return pg >= 1u && pg <= 3u; }         /* SETUP pages ask (DUELL 1.3: the device, then the mode; 1.6: chords and arp), GUIDE pages tell */
+/* SETUP 2's recommended mode for the device picked on SETUP 1 (owner 2026-11-15): KEYS LAYER, CIRCUIT TRACKS DUEL, MPC/FORCE STEREO */
 static uint32_t guide_rec_mode(void) { return guide_pick[0] == 1u ? 2u : guide_pick[0] == 2u ? 1u : 0u; }
+/* SETUP 3's default CHORDS (owner 2026-12-06): ON (0) for the FM-1's own keys, OFF (1) for the SMK-37 and every MIDI device. The ARP's: ON for every one. Picked, not marked */
+#if SMK_SCREEN
+static uint32_t guide_rec_chords(void) { return 1u; }
+#else
+static uint32_t guide_rec_chords(void) { return guide_pick[0] == 0u ? 0u : 1u; }
+#endif
 
 #if DUELL_BENCH
 /* (DUELL_BENCH developer builds, HANDOFF_V2 item 107: the first-start guide is not built in, so XIP holds the CPU suite and the velocity capture together:
@@ -59,6 +62,8 @@ static void guide_open(uint32_t from_menu)
     ui.guide = (uint8_t)guide_lo();
     guide_pick[0] = 0;
     guide_pick[1] = 0;
+    guide_pick[2] = (uint8_t)guide_rec_chords();
+    guide_pick[3] = 0;
     guide_sig = 0;
     ui.force = 1;
     if (!from_menu) {                                   /* (a fresh unit's "LOADED" of M01, made under the splash: not over the first page) */
@@ -83,7 +88,8 @@ static void guide_page(int32_t d)                      /* the next / previous pa
 {
     ui.guide = (uint8_t)clamp((int32_t)ui.guide + d, (int32_t)guide_lo(), (int32_t)guide_hi());
 }
-/* the choice of the page just left: SETUP 1/5 sets the MIDI PRESET (KEYS: STANDARD) and ticks its recommended mode on SETUP 2/5; SETUP 2/5 sets the mode (the audio takes it at its next block, seq.c mode_apply) */
+/* the choice of the page just left: SETUP 1 sets the MIDI PRESET (ITS OWN KEYS, OTHER MIDI: STANDARD) and ticks its recommended mode on SETUP 2 and CHORDS on SETUP 3; SETUP 2 sets the mode
+ * (the audio takes it at its next block, seq.c mode_apply); SETUP 3 sets MENU > MODULES > CHORDS and ARP (ARP ON keeps a KEEPS RUNNING as it is) */
 static void guide_apply(uint32_t pg)
 {
     if (ui.guide_menu)
@@ -91,8 +97,16 @@ static void guide_apply(uint32_t pg)
     if (pg == 1u) {
         mac_preset_put(guide_pick[0] == 1u ? MPRE_CIRCUIT : guide_pick[0] == 2u ? MPRE_MPC : MPRE_STANDARD);
         guide_pick[1] = (uint8_t)guide_rec_mode();
+        guide_pick[2] = (uint8_t)guide_rec_chords();
     } else if (pg == 2u)
         duell_mode_req = (uint8_t)(guide_pick[1] == 0u ? DM_LAYER : guide_pick[1] == 1u ? DM_STEREO : DM_SPLIT);
+    else if (pg == 3u) {
+        chords_put(guide_pick[2] == 0u);
+        if (guide_pick[3])
+            mods_run_put(0u, 0u);
+        else if (!mods_run_get(0u))
+            mods_run_put(0u, 1u);
+    }
 }
 
 /* ui_input, while it is up (after the HOME and REC button timers). 1: it took this frame's input; 0: it closed for a page button or
@@ -134,7 +148,14 @@ static int guide_input(uint32_t pressed, uint32_t rec, uint32_t now)
     if ((pressed >> panel.btn[B_OCTDN]) & 1u)
         guide_page(-1);
     s = panel_enc(EN_SELECT);
-    if (guide_ask(ui.guide) && !ui.guide_menu) {      /* SETUP 1/5 and 2/5: KNOB 1 (shown), 2, 3 and 4 (silently) turn through the options (owner 2026-11-16: the knobs never turn pages) */
+    if (ui.guide == 3u && !ui.guide_menu) {           /* DUELL 1.5.5 SETUP 3, two questions: KNOB 1 (and SELECT, KNOB 3) CHORDS, KNOB 2 (and KNOB 4) ARP */
+        int32_t a = s + panel_enc(EN_K1) + panel_enc(EN_K3), b = panel_enc(EN_K2) + panel_enc(EN_K4);
+        if (a)
+            guide_pick[2] = (uint8_t)(a > 0 ? 1u : 0u);
+        if (b)
+            guide_pick[3] = (uint8_t)(b > 0 ? 1u : 0u);
+        s = 0;
+    } else if (guide_ask(ui.guide) && !ui.guide_menu) {   /* SETUP 1 and 2: KNOB 1 (shown), 2, 3 and 4 (silently) turn through the options (owner 2026-11-16: the knobs never turn pages) */
         uint32_t k;
         for (k = EN_K1; k <= EN_K4; k++) {
             int32_t d = panel_enc(k);
@@ -144,7 +165,7 @@ static int guide_input(uint32_t pressed, uint32_t rec, uint32_t now)
     }
     if (s != 0) {
         if (guide_ask(ui.guide) && !ui.guide_menu) {    /* a question: SELECT picks the option */
-            uint32_t pk = ui.guide == 1u ? 0u : 1u, n = 3u;
+            uint32_t pk = ui.guide == 1u ? 0u : 1u, n = ui.guide == 1u ? 4u : 3u;
             guide_pick[pk] = (uint8_t)clamp((int32_t)guide_pick[pk] + (s > 0 ? 1 : -1), 0, (int32_t)n - 1);
         } else
             guide_page(s > 0 ? 1 : -1);
@@ -320,9 +341,22 @@ static void guide_leader2(int32_t x, int32_t y, int32_t xc, int32_t y1)   /* (ow
     cv_rect(x, y, xc - x + 1, 1, T_PTHEME(song.sel));
     cv_rect(xc, y1, 1, y - y1 + 1, T_PTHEME(song.sel));
 }
+/* DUELL 1.5.5 (owner 2026-12-06) SETUP 3, the FM-1's and the SMK-37's: two questions, CHORDS from the patches (KNOB 1) and the ARP (KNOB 2), each ON or OFF. The choice that fits SETUP 1's device is
+ * picked when the page opens (guide_rec_chords; ARP ON), with no RECOMMENDED pill (owner 2026-12-06: a plain default, so OCT+ just goes on) */
+static void guide_setup3(void)
+{
+    static const t6_opt_t O3[4] = {{45, 25, 64, 0}, {72, 25, 91, 0}, {122, 25, 141, 0}, {149, 25, 168, 0}};
+    static const char *const Q[2] = {"Chords stored in the patches?", "Arp stored in the patches?"};
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        if (!(i & 1u))
+            cv_text_on(GD_X, UT_TY(M, UT_T6_Q_BASE + 77 * (int32_t)(i >> 1)), &AF_M, Q[i >> 1], T_TEXT, T_BG);
+        guide_option(&O3[i], i & 1u ? "OFF" : "ON", "", "", "", "", guide_pick[2u + (i >> 1)] == (i & 1u));
+    }
+}
 /* one page's content into the current canvas (the caller sets cv_oy for the strip; everything is drawn at its SCREEN row) */
 #if SMK_SCREEN
-/* the SMK-37's guide (owner 2026-11-20: everything DUELL's guide says, in the SMK's buttons, and what the SMK does its own way): SETUP 2 the mode (the keys split at F#4 in
+/* the SMK-37's guide (owner 2026-11-20: everything DUELL's guide says, in the SMK's buttons, and what the SMK does its own way): SETUP 1 the device and SETUP 2 the mode as the FM-1's (DUELL 1.5.5, owner 2026-12-06; the keys split at F#4 in
  * STEREO and DUEL), GUIDE 3 the capsule (as the FM-1), 4 .. 8 three topics each. The printed buttons in brackets (guide_rich: a pill; '_' a space) */
 /* (owner 2026-11-20: rows, not sentences; what is printed on the unit in a pill, a knob as the screen's knob dot, the parts and GLOBAL in their colours) a body line's
  * tokens, space apart: [NAME] a pill (printed on the unit; '_' a space), #n knob n's dot, {1} {2} {G} the words PART 1, PART 2, GLOBAL in their colours, else a word */
@@ -402,10 +436,9 @@ static void guide_topics(const char *const *t)          /* up to three headings,
         y = guide_rows(y + UT_T6_G_HT, t[2u * i + 1u]) + UT_T6_G_TH;
     }
 }
-static void guide_capsule_page(void);
+static void guide_fm1_page(uint32_t pg);
 static void guide_content(uint32_t pg)
 {
-    static const t6_opt_t O2[3] = {{45, 55, 64, 79}, {102, 37, 120, 134}, {141, 37, 159, 173}};
     static const char *const T[6][6] = {             /* (owner 2026-11-20: what first, then how; rows, short; one name once; LFO, ENVELOPE singular) */
         {"TWO PARTS", "KNOBS #1 - #4 = {1}\nKNOBS #5 - #8 = {2}",
          "THREE COLOURS", "{1} {2} = the two parts\n{G} = the whole unit", 0, 0},
@@ -419,35 +452,38 @@ static void guide_content(uint32_t pg)
         {"RESET A KNOB", "[OCT-] + turn the knob",
          "PARAMETER LOCK", "A step's own value =\nhold its key + [OCT+] + turn a knob",
          "STOP ALL", "[SEQ_PLAY] twice"}};
-    if (pg == 2u) {
-        cv_text_on(GD_X, UT_TY(M, UT_T6_Q_BASE), &AF_M, "How do you want to start?", T_TEXT, T_BG);
-        guide_option(&O2[0], "LAYER", "Both parts combined:", "velocity crossfade, key split", "", "RECOMMENDED", guide_pick[1] == 0u);
-        guide_option(&O2[1], "STEREO", "Both parts in one stereo field", "", "", "", guide_pick[1] == 1u);
-        guide_option(&O2[2], "DUEL", "Dual mono, for external effects", "", "", "", guide_pick[1] == 2u);
-    } else if (pg == 3u)
-        guide_capsule_page();
-    else if (pg >= 4u && pg <= 9u)
-        guide_topics(T[pg - 4u]);
+    if (pg == 1u || pg == 2u)                          /* DUELL 1.5.5 (owner 2026-12-06): SETUP 1 the device and SETUP 2 the mode as the FM-1's (RECOMMENDED by the device picked) */
+        guide_fm1_page(pg);
+    else if (pg == 3u)
+        guide_setup3();
+    else if (pg == 4u)
+        guide_fm1_page(4u);
+    else if (pg >= 5u && pg <= 10u)
+        guide_topics(T[pg - 5u]);
 }
 #define guide_content guide_content_fm1                 /* (the FM-1's pages below: their page 3 is the SMK's too) */
 #endif
 static void guide_content(uint32_t pg)
 {
-    static const t6_opt_t O1[3] = {{50, 25, 69, 0}, {77, 39, 96, 111}, {118, 39, 137, 152}};       /* DUELL 1.3 SETUP 1/5 (owner 2026-11-15): KEYS OR OTHER MIDI (the name alone), CIRCUIT TRACKS, MPC/FORCE (a line: what it sets) */
+    static const t6_opt_t O1[4] = {{45, 25, 64, 0}, {72, 39, 91, 106}, {113, 39, 132, 147}, {154, 39, 173, 188}};   /* DUELL 1.3 SETUP 1 (owner 2026-11-15): CIRCUIT TRACKS, MPC/FORCE (a line: what it sets); 1.6 (owner 2026-12-06):
+                                                                                                                  * KEYS OR OTHER MIDI split in ITS OWN KEYS (the name alone) and OTHER MIDI (a line: another keyboard or a sequencer) */
     static const t6_opt_t O2[3] = {{45, 55, 64, 79}, {102, 37, 120, 134}, {141, 37, 159, 173}};   /* SETUP 2/5: LAYER, STEREO, DUEL (FINAL_V1_08_setup; was SETUP 1/5; 2026-11-16: up, the legend's KNOB 2 CHOOSE line under them) */
     int32_t y;
     if (pg == 1u) {                                     /* DUELL 1.3 (owner 2026-11-15): the device first, its MIDI PRESET at once; replaces SETUP 5/5's "Set up MIDI now?" */
         cv_text_on(GD_X, UT_TY(M, UT_T6_Q_BASE), &AF_M, "What do you play DUELL with?", T_TEXT, T_BG);
-        guide_option(&O1[0], "KEYS OR OTHER MIDI", "", "", "", "", guide_pick[0] == 0u);
+        guide_option(&O1[0], "ITS OWN KEYS", "", "", "", "", guide_pick[0] == 0u);
         guide_option(&O1[1], "CIRCUIT TRACKS", "Its knobs 1 to 8 turn the macros", "", "", "", guide_pick[0] == 1u);
         guide_option(&O1[2], "MPC/FORCE", "Its Q-Links turn the macros", "", "", "", guide_pick[0] == 2u);
+        guide_option(&O1[3], "OTHER MIDI", "Another keyboard or a sequencer", "", "", "", guide_pick[0] == 3u);   /* (owner 2026-12-06: OTHER MIDI at the end of the list) */
     } else if (pg == 2u) {                              /* the mode: all three always, RECOMMENDED on the one that fits SETUP 1/5's device */
         uint32_t r = guide_rec_mode();
         cv_text_on(GD_X, UT_TY(M, UT_T6_Q_BASE), &AF_M, "How do you want to start?", T_TEXT, T_BG);
-        guide_option(&O2[0], "LAYER", "Both parts combined:", "velocity crossfade, key split", "", r == 0u ? "RECOMMENDED" : "", guide_pick[1] == 0u);
+        guide_option(&O2[0], "LAYER", "Both parts combined:", "velocity crossfade, key split", "", "", guide_pick[1] == 0u);   /* (owner 2026-12-06: LAYER is picked by default, no RECOMMENDED pill) */
         guide_option(&O2[1], "STEREO", "Both parts in one stereo field", "", "", r == 1u ? "RECOMMENDED" : "", guide_pick[1] == 1u);
         guide_option(&O2[2], "DUEL", "Dual mono, for external effects", "", "", r == 2u ? "RECOMMENDED" : "", guide_pick[1] == 2u);
-    } else if (pg == 3u) {                              /* FIRST_RUN_SETUP_V2_A.png: PART MARKER, the capsule at the right, three short notes (part number, morph end, voices), each joined to its cell by a thin line */
+    } else if (pg == 3u)                                /* DUELL 1.5.5: chords and arp */
+        guide_setup3();
+    else if (pg == 4u) {                                /* FIRST_RUN_SETUP_V2_A.png: PART MARKER, the capsule at the right, three short notes (part number, morph end, voices), each joined to its cell by a thin line */
         const int32_t cx = 240 - 12 - CAP_W, tw = 172, my = AF_M_CAP_Y + AF_M_CAP_H / 2;
         static const char *const NOTE[3] = {"Part 1 or 2", "The morph end that you edit", "POLY: remaining voices with the current settings, or MONO, LEGATO, UNISON"};   /* (owner 2026-11-06: short notes, no full sentences) */
         static const int32_t NY[3] = {72, 108, 142};
@@ -464,7 +500,7 @@ static void guide_content(uint32_t pg)
             y = guide_wrap(GD_X, NY[i], i == 2u ? tw + 24 : tw, &AF_M, NOTE[i], T_TEXT, UT_T6_G_LINE + 1);
             guide_leader2(guide_last_x + 3, y - (UT_T6_G_LINE + 1) + my, xc, GD_CAP_END);
         }
-    } else if (pg == 4u) {                              /* (owner 2026-11-15: the headings in the selected part's colour, T_PTHEME, as SETUP's boxes) outcome as a heading (L), the how-sentence under it with its keycaps in the sentence */
+    } else if (pg == 5u) {                              /* (owner 2026-11-15: the headings in the selected part's colour, T_PTHEME, as SETUP's boxes) outcome as a heading (L), the how-sentence under it with its keycaps in the sentence */
         y = UT_T6_G_HEAD0;
         cv_text_on(GD_X, UT_TY(L, y), &AF_L, "PERFORM MODE", T_PTHEME(song.sel), T_BG);
         y = guide_rich(GD_X, y + UT_T6_G_HT, GD_W, "Hold [FX] and the white keys turn into effects.") + UT_T6_G_TH;
@@ -483,7 +519,7 @@ static void guide_content(uint32_t pg)
     }
 }
 #if SMK_SCREEN
-static void guide_capsule_page(void) { guide_content_fm1(3u); }   /* (the SMK-37's GUIDE 3: the FM-1's capsule page) */
+static void guide_fm1_page(uint32_t pg) { guide_content_fm1(pg); }   /* (the SMK-37's SETUP 1, SETUP 2 and GUIDE 3: the FM-1's pages) */
 #undef guide_content
 #endif
 /* the legend row (item 118, FINAL_V1_08_setup): each key's cap (the firmware's own) and its word (S, grey) on the capitals' last row UT_T6_LEG_BASE; two items: at x UT_T6_LEG_X1 and UT_T6_LEG_X2 as the picture,
@@ -515,7 +551,11 @@ static void guide_legend(const khint_t *h, uint32_t n)   /* owner 2026-11-15: th
         if (h[i].act[0] && (i != 1u || word1))
             cv_text_on(e + UT_T6_LEG_GAP, UT_TY(S, UT_T6_LEG_BASE), &AF_S, h[i].act, grey, T_BG);
     }
-    if (guide_ask((ui.guide - 1u) % GUIDE_N + 1u) && !ui.guide_menu) {   /* owner 2026-11-16: KNOB 1 CHOOSE (every knob chooses, KNOB 1 is shown) with the other keys, at the first place's x: in the legend row when that place is
+    if (ui.guide == 3u && !ui.guide_menu) {             /* DUELL 1.5.5 SETUP 3: KNOB 1 CHORDS, KNOB 2 ARP, on the line above the legend (BACK is in it) */
+        for (i = 0; i < 2u; i++)
+            cv_text_on(cv_keycap(i ? UT_T6_LEG_X2 : UT_T6_LEG_X1, UT_T6_LEG_Y - UT_T6_LEG_LINE, KC_K1 + i, T_KEY, T_KINK, T_BG) + UT_T6_LEG_GAP,
+                       UT_TY(S, UT_T6_LEG_BASE - UT_T6_LEG_LINE), &AF_S, i ? "ARP" : "CHORDS", grey, T_BG);
+    } else if (guide_ask((ui.guide - 1u) % GUIDE_N + 1u) && !ui.guide_menu) {   /* owner 2026-11-16: KNOB 1 CHOOSE (every knob chooses, KNOB 1 is shown) with the other keys, at the first place's x: in the legend row when that place is
                                                                           * empty (no BACK: SETUP 1/5), else a second legend line right above it */
         int32_t up = h[0].act ? UT_T6_LEG_LINE : 0;
         int32_t e = cv_keycap(UT_T6_LEG_X1, UT_T6_LEG_Y - up, KC_K1, T_KEY, T_KINK, T_BG);
@@ -536,7 +576,7 @@ static void guide_draw(void)
     static const khint_t HM1[3] = {{KC_OCTDN, 0}, {KC_HOME, "CLOSE"}, {KC_OCTUP, "NEXT"}};         /* SETTINGS' copy */
     static const khint_t HM[3] = {{KC_OCTDN, "BACK"}, {KC_HOME, "CLOSE"}, {KC_OCTUP, "NEXT"}};
     static const khint_t HMF[3] = {{KC_OCTDN, "BACK"}, {KC_HOME, 0}, {KC_OCTUP, "FINISH"}};
-    uint32_t pg = (ui.guide - 1u) % GUIDE_N + 1u, sig = pg * 64u + ui.guide_menu * 32u + guide_pick[0] * 4u + guide_pick[1];
+    uint32_t pg = (ui.guide - 1u) % GUIDE_N + 1u, sig = pg * 1024u + ui.guide_menu * 512u + guide_pick[0] * 64u + guide_pick[1] * 16u + guide_pick[2] * 4u + guide_pick[3];
     if (ui.force || guide_sig != sig + 1u) {
         static const int32_t EDGE[3] = {H_HEAD, H_HEAD + 124, GD_HINT_Y};
         uint32_t band;

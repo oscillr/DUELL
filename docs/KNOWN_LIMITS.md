@@ -1,10 +1,10 @@
-# Known limits: DUELL 1.5.4
+# Known limits: DUELL 1.5.5
 
 **DUELL**
 MultiMorphing Bitimbral Synthesizer
 by OSCILL/R
 
-What you can meet in 1.5.4, in plain words. More detail in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+What you can meet in 1.5.5, in plain words. More detail in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 - **Units tested.** DUELL has run on two FM-1 units, the author's, and more than 100 people have installed it through the Firmware Hub. Cables and hubs are untested.
 - **The way back (V15 or V16)** has worked for the author. There is no known rollback beyond it. See [RECOVERY.md](RECOVERY.md).
@@ -15,4 +15,5 @@ What you can meet in 1.5.4, in plain words. More detail in [KNOWN_ISSUES.md](KNO
 - **No switch in SETTINGS and no notice for the second core.** The fallback to one core is automatic and silent.
 - **No error screen in the update loader.** The update screen shows progress only; if a write fails the installer page tells you.
 - **MIDI** is not tested with many devices.
+- **USB recording at 48 kHz** is a little noisier: the distance between a loud note and the noise is 84 to 88 dB, where 94 dB is the most 16-bit audio can give. It makes room for the FM-1 Big Screen. Recording at 44.1 kHz is unchanged.
 - **Heavy multis** can miss an audio block very rarely (a short click). The NOTES budget limits the notes per part to avoid it; the CPU figures in the documents are a computer model, the unit can read higher.

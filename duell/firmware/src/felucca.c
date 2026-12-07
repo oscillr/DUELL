@@ -64,6 +64,46 @@
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
 #endif
 
+/* FM-1 Big Screen (Patrick F. Kellogg, MIT: fm1bs_mirror.c, fm1bs_panel.c, screen_mirror.c; owner 2026-12-06): while an app asks
+ * (F0 7D 'F' 'S' 00 F7, about once a second: FM-1 Live, FM-1 Big Screen), the screen goes out over USB SysEx. On the FM-1 the panel's
+ * lights go with it, and the app may turn the knobs, set MASTER and press buttons and keys as a finger would (nothing blocked, owner
+ * 2026-12-06). On the SMK-37 the screen only: the protocol knows the FM-1's panel (14 buttons, 27 keys), not the SMK's.
+ * Silent with nobody asking: a DAW on the same port never sees a byte. FM1_BIG_SCREEN=0 leaves it out; it needs FELUCCA_OTA (its SysEx). */
+#ifndef FM1_BIG_SCREEN
+#define FM1_BIG_SCREEN FELUCCA_OTA
+#endif
+#if FM1_BIG_SCREEN
+#include <stdint.h>
+#if BOARD_SMK37
+#define FM1BS_NO_PANEL 1                      /* the screen only (above) */
+#else
+#define FM1BS_MASTER 1
+#define FM1BS_GLOW(c) (fm1_led_dim[c] | fm1_led_breath[c] | fm1_led_mid[c])   /* the softer lights, sent apart from the lit ones */
+#define FM1BS_HELD 1
+static volatile uint8_t fm1bs_held_raw[16];   /* the app's presses, per column, ORed into the key scan (hal/fm1_input.h) */
+static int32_t fm1bs_master = -1, fm1bs_master_pot = -1;   /* MASTER from the app until the real knob moves (fm1bs_panel.c) */
+#endif
+#define FM1BS_BUFFER sizeof(project_t)        /* the screen's send buffer: project.c's 3 KB proj_scratch, lent between its uses (owner 2026-12-07, "borrow the
+                                                 * 3 KB buffer": the slower mirror's 256 B broke big drawings on a slow link; the RAM keeps its 4 KB margin) */
+#define SM_BUFFER_AT (void *)&proj_scratch_mem
+#define FM1BS_CHUNK 40u                       /* a row converted 40 pixels at a time (fm1bs_mirror.c), not the whole 240 at once: 80 B of RAM; at most 3 messages, inside the 256 B buffer */
+#define FM1BS_NAME DUELL_VERSION_STR          /* (the firmware's name) */
+#define FM1BS_SOUND ""                        /* the sound's name to the app: none (owner 2026-12-07: FM-1 Live wrote the name it was given over the screen's header) */
+/* The MORPH lines (owner 2026-12-07: their motion over USB made the app slow and looked bad): the app gets the picture
+ * once, when the page opens or the whole screen is redrawn; after that it stays still there, and moves on the unit only.
+ * fm1bs_still: the picture of page pg is about to be drawn (force: a whole-screen draw); fm1bs_quiet keeps it from the app */
+static uint8_t fm1bs_quiet;
+static const void *fm1bs_still_pg;
+#define FM1BS_QUIET fm1bs_quiet
+/* The screen reader (announce.c) drops a message that finds no room in the USB queue, and the screen kept it full: FM-1 Live's
+ * Play page (the knob's name and value, huge) got almost nothing (owner's test 2026-12-07). While a reader listens, the screen
+ * leaves room for one whole SAY (ANN_MAX) */
+#define FM1BS_KEEP (ann_on() ? (ANN_MAX + 9u) / 3u + 1u : 0u)
+static void fm1bs_still(const void *pg, int force) { fm1bs_quiet = !force && pg && fm1bs_still_pg == pg; fm1bs_still_pg = pg; }
+static void fm1bs_service(void);   /* fm1bs_mirror.c */
+static void fm1bs_redraw(void);   /* the whole screen again: at the end of this file */
+#endif
+
 /* ------------------------------------------------------------- HAL --- */
 #include <stdint.h>
 #include "fm1_time.h"
@@ -79,6 +119,23 @@
 #include "fm1_timer.h"
 #include "fm1_audio.h"
 #include "fm1_adc.h"
+#ifdef FM1BS_MASTER
+/* MASTER set from the app (fm1bs_panel.c) until the real knob moves */
+static int32_t fm1bs_adc_read(uint32_t ch)
+{
+    int32_t v = fm1_adc_read(ch);
+    if (ch != FM1_ADC_MASTER || fm1bs_master < 0 || v < 0)
+        return v;
+    if (fm1bs_master_pot < 0)
+        fm1bs_master_pot = v;
+    else if (v > fm1bs_master_pot + 24 || v < fm1bs_master_pot - 24) {
+        fm1bs_master = -1;
+        return v;
+    }
+    return fm1bs_master;
+}
+#define fm1_adc_read fm1bs_adc_read
+#endif
 #endif
 #define FM1_LCD_BL_LATE 1        /* item 163: the backlight on only after the panel's first black frame (lcd.c lcd_init); the loader keeps 0 */
 #include "fm1_lcd_hw.h"
@@ -119,7 +176,8 @@
 #include "budget.c"             /* the NOTES budget (reads the master and bus settings of fx.c)*/
 
 /* ------------------------------------------------- MIDI, sequencer --- */
-#define SXQ 128u                 /* DUELL 1.4: the SysEx send queue holds a whole screen reader SAY ((ANN_MAX + 9) / 3 packets; the loader keeps 64) */
+#define SXQ 128u                 /* DUELL 1.4: the SysEx send queue holds a whole screen reader SAY ((ANN_MAX + 9) / 3 packets; the loader keeps 64).
+                                  * FM-1 Big Screen shares it (~25 KB/s; Patrick's 512 gives ~67 KB/s but its 1.5 KB of RAM is not there: owner 2026-12-06, "slower mirror") */
 #include "usb.c"
 /* DUELL 1.4: the screen reader (announce.c, included by ui.c; fm1-reader INTEGRATION.md section 2). The unit sends nothing until a reader page
  * says HELLO over USB, and stops 5 s after the last one */
@@ -197,6 +255,9 @@ static void ann_poll(void)       /* DUELL 1.4: a screen reader's SysEx (announce
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
 #include "bootguard.h"          /* the boot guard's rules (main.c; tests/bootguard_test.c runs the same lines) */
+#if FM1_BIG_SCREEN
+#include "fm1bs_mirror.c"        /* FM-1 Big Screen (MIT) */
+#endif
 #include "main.c"
 
 /* ------------------------------------------------- DUELL BENCH (bench builds only) --- */
@@ -211,4 +272,7 @@ static void ann_poll(void)       /* DUELL 1.4: a screen reader's SysEx (announce
 #define BENCH_RO __attribute__((section(".bench_rodata")))
 #define BENCH_BSS __attribute__((section(".bench_bss")))
 #include "bench.c"
+#endif
+#if FM1_BIG_SCREEN
+static void fm1bs_redraw(void) { ui.force = 1; }   /* FM-1 Big Screen: a new viewer gets the whole screen */
 #endif

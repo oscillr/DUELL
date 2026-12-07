@@ -81,8 +81,8 @@ static int page_is(uint32_t n)                          /* page n is up: the tit
     char tb[24], c[8];
     uint32_t pi, m = ui.guide_menu != 0u;
     head_page_title(tb, &pi);
-    snprintf(c, sizeof c, "%u/%u", m ? n - 2u : n, m ? 3u : GUIDE_N);   /* (2026-11-15: the copy in SETTINGS is pages 3 .. 5) */
-    return ui.guide == n && !strcmp(tb, (n == 1u || n == 2u) && !m ? "SETUP" : "GUIDE")   /* (2026-11-15: SETUP 1/5 the device, 2/5 the mode) */ && rows_has(215, 250, c);
+    snprintf(c, sizeof c, "%u/%u", m ? n - 3u : n, m ? 3u : GUIDE_N);   /* (DUELL 1.6: the copy in SETTINGS is pages 4 .. 6) */
+    return ui.guide == n && !strcmp(tb, n >= 1u && n <= 3u && !m ? "SETUP" : "GUIDE")   /* (SETUP 1 the device, 2 the mode, 3 chords and arp: DUELL 1.6) */ && rows_has(215, 250, c);
 }
 
 int main(void)
@@ -93,11 +93,11 @@ int main(void)
 
     /* the pages fit: every text drawn in the page's body within the text room (x GD_X .. GD_X + GD_W, ink to the pixel), above the key hints; every L heading and option name has its glyphs in the sparse L face */
     {
-        static const char *const GUIDE_L[] = {"LAYER", "STEREO", "DUEL", "PART MARKER", "PERFORM MODE", "QUICK EDIT", "STOP ALL", "RESET A KNOB", "SAVE OVER A PATCH", "PARAMETER LOCK", "KEYS", "CIRCUIT TRACKS", "MPC/FORCE"};
+        static const char *const GUIDE_L[] = {"LAYER", "STEREO", "DUEL", "PART MARKER", "PERFORM MODE", "QUICK EDIT", "STOP ALL", "RESET A KNOB", "SAVE OVER A PATCH", "PARAMETER LOCK", "ITS OWN KEYS", "OTHER MIDI", "CIRCUIT TRACKS", "MPC/FORCE", "ON", "OFF"};
         uint32_t p, m, q, ok = 1, glyphs = 1, maxw = 0, maxy = 0, seen = 0;
         const char *s;
         for (m = 0; m < 2u; m++)
-            for (p = m ? 3u : 1u; p <= GUIDE_N; p++) {
+            for (p = m ? 4u : 1u; p <= GUIDE_N; p++) {
                 ui_power_on();
                 guide_open(m);
                 ui.guide = (uint8_t)p;
@@ -140,37 +140,43 @@ int main(void)
     /* the keys: next, back, the ends. DUELL 1.1: SETUP 1/5 and 5/5 ask a question (SELECT and the knobs pick the option there, guide_setup_test.c; OCT+ / OCT- turn the page); the GUIDE pages 2/5 .. 4/5 turn with SELECT too */
     /* DUELL 1.3 (owner 2026-11-15): SETUP 1/5 asks the device and SETUP 2/5 the mode (SELECT and the knobs pick there); GUIDE 3/5 .. 5/5 turn with SELECT too; 5/5 is the last page */
     turn(EN_SELECT, 1);
-    expect("SETUP 1/5: SELECT right picks (CIRCUIT TRACKS), the page stays", page_is(1u) && guide_pick[0] == 1u);
+    expect("SETUP 1/6: SELECT right picks (CIRCUIT TRACKS), the page stays", page_is(1u) && guide_pick[0] == 1u);
     turn(EN_SELECT, -3);
-    expect("  .. SELECT left picks KEYS and stops, the page stays", page_is(1u) && guide_pick[0] == 0u);
+    expect("  .. SELECT left picks ITS OWN KEYS and stops, the page stays", page_is(1u) && guide_pick[0] == 0u);
     press(B_OCTUP);
-    expect("OCT+: page 2 (SETUP: the mode, LAYER ticked for KEYS)", page_is(2u) && guide_pick[1] == 0u);
+    expect("OCT+: page 2 (SETUP: the mode, LAYER ticked for ITS OWN KEYS)", page_is(2u) && guide_pick[1] == 0u);
     turn(EN_SELECT, 1);
-    expect("SETUP 2/5: SELECT right picks STEREO, the page stays", page_is(2u) && guide_pick[1] == 1u);
+    expect("SETUP 2/6: SELECT right picks STEREO, the page stays", page_is(2u) && guide_pick[1] == 1u);
     turn(EN_SELECT, -1);
     press(B_OCTUP);
-    expect("OCT+: page 3", page_is(3u));
+    expect("OCT+: page 3 (SETUP: chords and arp, CHORDS ON ticked for ITS OWN KEYS, ARP ON)", page_is(3u) && guide_pick[2] == 0u && guide_pick[3] == 0u);
     turn(EN_SELECT, 1);
-    expect("SELECT right: page 4", page_is(4u));
+    expect("SETUP 3/6: SELECT right picks CHORDS OFF, the page stays", page_is(3u) && guide_pick[2] == 1u);
+    turn(EN_SELECT, -1);
+    expect("  .. SELECT left picks CHORDS ON again", page_is(3u) && guide_pick[2] == 0u);
     press(B_OCTUP);
-    expect("OCT+: page 5", page_is(5u));
+    expect("OCT+: page 4", page_is(4u));
+    turn(EN_SELECT, 1);
+    expect("SELECT right: page 5", page_is(5u));
+    press(B_OCTUP);
+    expect("OCT+: page 6", page_is(6u));
     press(B_OCTDN);
-    expect("OCT-: page 4", page_is(4u));
+    expect("OCT-: page 5", page_is(5u));
     turn(EN_SELECT, -1);
-    expect("SELECT left: page 3", page_is(3u));
+    expect("SELECT left: page 4", page_is(4u));
     turn(EN_SELECT, -1);
-    expect("SELECT left again: page 2 (a question again)", page_is(2u));
-    press(B_OCTDN);
-    expect("OCT-: page 1", page_is(1u));
+    expect("SELECT left again: page 3 (a question again: the page stays)", page_is(3u));
+    press(B_OCTDN); press(B_OCTDN);
+    expect("OCT- twice: page 1", page_is(1u));
     turn(EN_SELECT, -3); press(B_OCTDN);
     expect("  .. and stays on page 1 at the start", page_is(1u));
-    press(B_OCTUP); press(B_OCTUP); press(B_OCTUP); press(B_OCTUP);
-    expect("OCT+ four times: the last page (GUIDE_N), GUIDE 5/5", page_is(GUIDE_N));
+    press(B_OCTUP); press(B_OCTUP); press(B_OCTUP); press(B_OCTUP); press(B_OCTUP);
+    expect("OCT+ five times: the last page (GUIDE_N), GUIDE 6/6", page_is(GUIDE_N));
     turn(EN_SELECT, 20);
     expect("SELECT right far on the last page: no further, the guide stays", page_is(GUIDE_N) && ui.guide);
     expect("the octave never moved (OCT- / OCT+ were the guide's)", (frames(200), song.octave == 0));
     press(B_OCTDN); press(B_OCTDN);
-    expect("OCT- twice: GUIDE 3/5, an information page (no question): the playing checks below are made here", page_is(3u));
+    expect("OCT- twice: GUIDE 4/6, an information page (no question): the playing checks below are made here", page_is(4u));
 
     /* playing under it */
     {
@@ -183,7 +189,7 @@ int main(void)
         frames(400);
         expect("KNOB 1-4, PRESETS, ALGORITHM: nothing changed (every parameter, the sound, the part, the morph fader, the page)",
                !memcmp(keep[0], trk[0].p, sizeof keep[0]) && !memcmp(keep[1], trk[1].p, sizeof keep[1]) && TSEL->preset == pre && song.sel == sel &&
-               trk[0].eng_req == s0 && morph_fader_of(0) == f0 && (uint32_t)song.octave == oct && ui.guide == 3u);
+               trk[0].eng_req == s0 && morph_fader_of(0) == f0 && (uint32_t)song.octave == oct && ui.guide == 4u);
         events_block(CTL);                              /* (the audio side takes the MODE: LAYER, as multi_test does) */
         key_down(7);
         for (k = 0, n = 0; n < 200u && !k; n++) {
@@ -192,7 +198,7 @@ int main(void)
                 k |= trk[0].v[i].active || trk[1].v[i].active;
         }
         key_up(7);
-        expect("a key sounds under it", k != 0u && ui.guide == 3u);
+        expect("a key sounds under it", k != 0u && ui.guide == 4u);
         frames(500);
         press(B_PLAY); frames(100);
         expect("PLAY/STOP plays", song.playing || transport_req == 1u || seq_counting());
@@ -203,20 +209,20 @@ int main(void)
         transport_req = 0;
         frames(500);
         btn_down(B_PLAY); frame(); btn_up(B_PLAY); frame(); btn_down(B_PLAY); frame(); btn_up(B_PLAY); frame();
-        expect("  .. twice: STOP ALL (the header says it)", transport_req == 4u && ui.guide == 3u && ui.msg_t && str_eq(ui.msg, "STOP ALL"));
+        expect("  .. twice: STOP ALL (the header says it)", transport_req == 4u && ui.guide == 4u && ui.msg_t && str_eq(ui.msg, "STOP ALL"));
         transport_req = 0; ui.msg_t = 0;
         song.playing = 0;                               /* (no audio here to stop it: the settings write waits for silence, the transport stopped too) */
         tails_over();
         TSEL->p[P_AHOLD] = 0;
         press(B_REC);
-        expect("REC: the HOLD switch (HOLD ON), still in the guide", TSEL->p[P_AHOLD] != 0 && ui.guide == 3u && str_eq(ui.msg, "HOLD ON"));
+        expect("REC: the HOLD switch (HOLD ON), still in the guide", TSEL->p[P_AHOLD] != 0 && ui.guide == 4u && str_eq(ui.msg, "HOLD ON"));
         press(B_REC);
-        expect("  .. again: HOLD OFF", TSEL->p[P_AHOLD] == 0 && ui.guide == 3u);
+        expect("  .. again: HOLD OFF", TSEL->p[P_AHOLD] == 0 && ui.guide == 4u);
         ui.msg_t = 0;
     }
 
     press(B_OCTUP); press(B_OCTUP);
-    expect("OCT+ twice: the last page again, GUIDE 5/5", page_is(GUIDE_N));
+    expect("OCT+ twice: the last page again, GUIDE 6/6", page_is(GUIDE_N));
 
     /* finishing: OCT+ on the last page sets the bit, one settings write */
     e0 = erases;
@@ -238,15 +244,15 @@ int main(void)
     ui.menu = 1; ui.menu_sel = MI_GUIDE; ui.force = 1; frame();
     e0 = erases;
     press(B_OCTUP);
-    expect("SETTINGS > SYSTEM > GUIDE, OCT+: the guide on its first page (3 of the five: the copy shows GUIDE 3/5 .. 5/5 as 1/3 .. 3/3), SETTINGS under it", page_is(3u) && ui.menu == 1u);
+    expect("SETTINGS > SYSTEM > GUIDE, OCT+: the guide on its first page (4 of the six: the copy shows GUIDE 4/6 .. 6/6 as 1/3 .. 3/3), SETTINGS under it", page_is(4u) && ui.menu == 1u);
     turn(EN_SELECT, 20);                                /* (a turn is one page a frame, whatever its size: page 3) */
-    expect("  SELECT right: the next page only (a turn moves one page), page 4 (the copy's 2/3)", page_is(4u));
+    expect("  SELECT right: the next page only (a turn moves one page), page 5 (the copy's 2/3)", page_is(5u));
     press(B_OCTUP);
-    expect("  OCT+: the copy's last page, GUIDE 3/3 (page 5)", page_is(5u));
+    expect("  OCT+: the copy's last page, GUIDE 3/3 (page 6)", page_is(6u));
     press(B_OCTUP);
     expect("  OCT+ at its end: back to the MENU at the GUIDE row", !ui.guide && ui.menu == 1u && ui.menu_sel == MI_GUIDE);
     press(B_OCTUP);
-    expect("  OCT+ on the row opens it again", page_is(3u));
+    expect("  OCT+ on the row opens it again", page_is(4u));
     press(B_HOME);
     frames(100);
     expect("  HOME: the guide and the menu closed, HOME's page (HOME OPENS: MORPH)", !ui.guide && !ui.menu && (at_home() || cur_fam() == FAM_TRK));

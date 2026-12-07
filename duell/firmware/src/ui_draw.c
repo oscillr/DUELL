@@ -352,7 +352,7 @@ static void head_page_title(char *tb, uint32_t *pi)
     } else if (ui.uboot) {
         str_cpy(tb, "UPDATE MODE", 24);
     } else if (ui.guide) {                              /* DUELL 1.1 (item 118): SETUP on the questions (1, 5), GUIDE on the info pages; the counter is the footer's (draw_foot: 1/5 .. 5/5, the MENU's copy 1/3 .. 3/3), no longer in the title (ui_guide.c) */
-        uint32_t pg = ui.guide, ask = pg == 1u || pg == 2u;   /* (DUELL 1.3: SETUP 1/5 the device, 2/5 the mode) */
+        uint32_t pg = ui.guide, ask = pg >= 1u && pg <= 3u;   /* (DUELL 1.3: SETUP 1 the device, 2 the mode; 1.6: 3 chords and arp) */
         str_cpy(tb, ask && !ui.guide_menu ? "SETUP" : "GUIDE", 24);
     } else if (seq_counting() && !ui.confirm && !name_on()) {
         str_cpy(tb, "COUNT-IN", 24);
@@ -2122,15 +2122,9 @@ static void draw_foot(void)
         layer_foot_title(ti, ct);
     } else if (ui.guide) {                             /* item 118: the GUIDE / SETUP page's counter, "1/5" (the MENU's copy "1/3"), where every other page has its number */
         ti[0] = 0;
-#if SMK_SCREEN
-        fmt_int(ct, (int32_t)ui.guide - (ui.guide_menu ? 2 : 1));   /* (the SMK-37: no device page: SETUP and GUIDE 1/7 .. 7/7, the MENU's copy 1/6 .. 6/6) */
+        fmt_int(ct, ui.guide_menu ? (int32_t)ui.guide - 3 : (int32_t)ui.guide);   /* (DUELL 1.5.5: the MENU's copy is pages 4 .. GUIDE_N; the SMK-37 starts with SETUP 1 too, owner 2026-12-06: 1/10 .. 10/10, the MENU's 1/7 .. 7/7) */
         str_cpy(ct + str_len(ct), "/", (uint32_t)sizeof ct - str_len(ct));
-        fmt_int(ct + str_len(ct), (int32_t)GUIDE_N - (ui.guide_menu ? 2 : 1));
-#else
-        fmt_int(ct, ui.guide_menu ? (int32_t)ui.guide - 2 : (int32_t)ui.guide);   /* (DUELL 1.3: the MENU's copy is pages 3 .. 5) */
-        str_cpy(ct + str_len(ct), "/", (uint32_t)sizeof ct - str_len(ct));
-        fmt_int(ct + str_len(ct), ui.guide_menu ? 3 : (int32_t)GUIDE_N);
-#endif
+        fmt_int(ct + str_len(ct), ui.guide_menu ? (int32_t)GUIDE_N - 3 : (int32_t)GUIDE_N);
     } else {
         page_parts(ti, ct);                            /* the name (header) and "6/7" (OVERVIEW 5/5 on HOME) */
     }
@@ -3661,6 +3655,8 @@ static void ui_draw_page(uint32_t counting)
             g = 6;
         if (!ui.perf && !page_over && cells_page(gp))   /* TEMPLATE 8 (item 156): the CELL pages, no picture, the cards that show as big cells */
             g = 14;
+        if (!ui.perf && !page_over && gp->scope == SC_MACRO)   /* DUELL 1.5.5 (owner 2026-12-06): MACROS 1/2 and 2/2 as the MORPH page, MORPH's lines on top, the four cells under them */
+            g = 1;
         if (!ui.perf && !page_over && off_module(gp))   /* item 125 (last, over every template): the notice of a switched-off module */
             g = 13;
 #if SMK_SCREEN
@@ -3702,6 +3698,9 @@ static void ui_draw_page(uint32_t counting)
     draw_columns();
     felucca_dbg.stage = 5;
     draw_graph();
+#if FM1_BIG_SCREEN
+    fm1bs_quiet = 0;                                 /* (only the picture is kept from the app) */
+#endif
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {     /* the second message (ui_notices) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
         ui.msg2[0] = 0;

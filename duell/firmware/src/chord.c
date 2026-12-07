@@ -85,7 +85,7 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
 static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_t *rp, uint16_t *maskp)
 {
     int32_t iv[CHORD_MAX + 1u], r = (int32_t)root, x;
-    uint32_t mode = (uint32_t)t->p[P_CHRD], n, i, j, m = 0;
+    uint32_t mode = (uint32_t)chrd_mode(t), n, i, j, m = 0;   /* (MENU > MODULES > CHORDS OFF: no chord, core.h) */
     uint16_t mask = 0;
     if (!(root & ~127u)) {                               /* OFF-SCALE SNAP: the played note first */
         r = clamp(note_snap(t, r), 0, 127);
@@ -229,7 +229,7 @@ static void mchord_forget(uint32_t track)               /* panic: the track's MI
 
 /* STRUM (item 144): whether part t's chords are strummed by its keys (the card shows only then: ui_draw.c card_hidden_vp; the editor's layout.js strumWhy):
  * chord keys on, POLY (one voice plays the root alone), the arp not playing (it sequences the tones itself; MODULES ARP OFF lets the keys play again) */
-static int strum_acts(const track_t *t) { return t->p[P_CHRD] && trk_vmode(t) == V_POLY && !arp_mode(t); }
+static int strum_acts(const track_t *t) { return chrd_mode(t) && trk_vmode(t) == V_POLY && !arp_mode(t); }
 /* the blocks between two tones of part t's chord, 0 = OFF (the stored ms, 0..100, in blocks of CTL samples, rounded; at least 1 when on) */
 static uint32_t strum_blocks(const track_t *t)
 {

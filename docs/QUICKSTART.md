@@ -4,7 +4,7 @@
 MultiMorphing Bitimbral Synthesizer
 by OSCILL/R
 
-DUELL turns the FM-1 and the SMK-37 into two synths in one box. This page is the short tour, with the FM-1's button names; the SMK-37's are on the [SMK-37 Cheat Sheet](https://oscillr.github.io/DUELL/cheatsheet/smk37/). [SPEC.md](../SPEC.md) is the full design. DUELL 1.5.4 ([INSTALL.md](INSTALL.md)) ([web emulator](https://oscillr.github.io/DUELL/emu/)).
+DUELL turns the FM-1 and the SMK-37 into two synths in one box. This page is the short tour, with the FM-1's button names; the SMK-37's are on the [SMK-37 Cheat Sheet](https://oscillr.github.io/DUELL/cheatsheet/smk37/). [SPEC.md](../SPEC.md) is the full design. DUELL 1.5.5 ([INSTALL.md](INSTALL.md)) ([web emulator](https://oscillr.github.io/DUELL/emu/)).
 
 
 ## The idea
@@ -16,7 +16,7 @@ DUELL turns the FM-1 and the SMK-37 into two synths in one box. This page is the
 - **MORPH**: every sound has two ends, A and B, and one fader between them.
 
 ## The first start
-The first time DUELL starts, SETUP asks two things. **SETUP 1/5:** what you play DUELL with: KEYS OR OTHER MIDI, CIRCUIT TRACKS or MPC/FORCE (this sets the MIDI PRESET). **SETUP 2/5:** the mode, with the one for your device recommended. Turn any knob or SELECT to choose, **OCT+** goes on, **OCT-** goes back, **HOME** skips. Three short GUIDE pages follow. The keys play while it is shown. To see the guide again: SETTINGS > SYSTEM > GUIDE.
+The first time DUELL starts, SETUP asks three things. **SETUP 1/6:** what you play DUELL with: ITS OWN KEYS, CIRCUIT TRACKS, MPC/FORCE or OTHER MIDI (this sets the MIDI PRESET). **SETUP 2/6:** the mode, with the one for your device recommended. **SETUP 3/6:** CHORDS (knob 1) and ARP (knob 2), ON or OFF. Turn any knob or SELECT to choose, **OCT+** goes on, **OCT-** goes back, **HOME** skips. Three short GUIDE pages follow. The keys play while it is shown. To see the guide again: SETTINGS > SYSTEM > GUIDE.
 
 ## The controls in one minute
 - **SELECT** switches sub-pages (and moves rows in lists). It never changes the tempo. **Knobs 1 to 4** adjust the four columns on screen. Every control does what its label says.
@@ -27,7 +27,7 @@ The first time DUELL starts, SETUP asks two things. **SETUP 1/5:** what you play
 - **OCT-/OCT+** change octave when you let go of them; in dialogs OCT- means back and OCT+ means do it. Hold **OCT-** and turn a knob to reset that knob's card to its default (the octave then does not change).
 
 ## SETTINGS
-Hold **HOME**. SETTINGS opens on its seven sections: **PLAYING** (MODE, XFADE, SPLIT in LAYER, MULTI LOAD, KEY VELOCITY, AFTERTOUCH, TUNE), **RECORDING** (CLICK, CLICK LEVEL, COUNT-IN, STEP KEYS, STEP PREVIEW), **MORPH** (SMART, ARP, PITCH), **PERFORM** (PERFORM KNOB 2 to 4, QUICK MACRO KNOB 1 to 4, LEAVING PERFORM), **MODULES**, **MIDI** (PART 1 CHANNEL, PART 2 CHANNEL, MIDI IN, MIDI PRESET, MIDI LEARN, SIDECHAIN) and **SYSTEM** (COLOR, LIGHTS, SCALE LIGHTS, ANIMATION, SCREEN OFF, NOTES LEFT, KNOB ACCELERATION, BUTTON HOLD, HOME OPENS, RESTORE LAST, GUIDE, ABOUT, ERASE DATA). The same rule on every page: **SELECT** moves, **OCT+** opens, **OCT-** goes back, the knobs change values; HOME closes SETTINGS. TUNE is the frequency of A4, 415.3 to 466.2 Hz in steps of 0.1 Hz, 440.0 at first. **BASS MONO** is a sound setting, on GLO's **STEREO MASTER** page (KNOB 1; 200 Hz on a new unit): the output is mono below the frequency you pick (40 to 400 Hz) so wide effects do not smear the bass; it belongs to the unit, works in STEREO and LAYER, and is not shown in DUEL.
+Hold **HOME**. SETTINGS opens on its seven sections: **PLAYING** (MODE, XFADE, SPLIT in LAYER, MULTI LOAD, KEY VELOCITY, AFTERTOUCH, TUNE; on the SMK-37 also PAD WAIT and PAD STRENGTH), **RECORDING** (CLICK, CLICK LEVEL, COUNT-IN, STEP KEYS, STEP PREVIEW), **MORPH** (SMART, ARP, PITCH), **PERFORM** (PERFORM KNOB 2 to 4, QUICK MACRO KNOB 1 to 4, LEAVING PERFORM), **MODULES** (CHORDS, ARP, SEQ, SENDS, PART FX), **MIDI** (PART 1 CHANNEL, PART 2 CHANNEL, MIDI IN, MIDI PRESET, MIDI LEARN, SIDECHAIN) and **SYSTEM** (COLOR, LIGHTS, SCALE LIGHTS, ANIMATION, SCREEN OFF, NOTES LEFT, KNOB ACCELERATION, BUTTON HOLD, HOME OPENS, RESTORE LAST, GUIDE, ABOUT, ERASE DATA). The same rule on every page: **SELECT** moves, **OCT+** opens, **OCT-** goes back, the knobs change values; HOME closes SETTINGS. TUNE is the frequency of A4, 415.3 to 466.2 Hz in steps of 0.1 Hz, 440.0 at first. **BASS MONO** is a sound setting, on GLO's **STEREO MASTER** page (KNOB 1; 200 Hz on a new unit): the output is mono below the frequency you pick (40 to 400 Hz) so wide effects do not smear the bass; it belongs to the unit, works in STEREO and LAYER, and is not shown in DUEL.
 - Defaults worth knowing: KNOB ACCELERATION ON, CLICK REC (the metronome only while you record on the sequencer pages). MULTI LOAD KEEPS MODE: loading a multi keeps your MODE, XFADE and SPLIT; set SETS MODE to take the multi's.
 
 ## Make a first sound

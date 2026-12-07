@@ -909,6 +909,9 @@ static void smk_strip(const page_t *pg)
         if (!ui.force && sig == smk_strip_sig)
             return;
         smk_strip_sig = sig;
+#if FM1_BIG_SCREEN
+        fm1bs_still(pg, ui.force);                     /* (the MORPH lines: to the app once, felucca.c) */
+#endif
         mv_levels(tk);
         st = mv_step == 0xFFFFFFFFu ? 0u : tk - mv_step;
         mv_listen(0, st);
@@ -983,9 +986,16 @@ static void smk_twin_draw(void)
     uint32_t k, p, key = (uint32_t)ui.page * 7919u + (uint32_t)trk[0].eng_req * 31u + (uint32_t)trk[1].eng_req * 977u + 1u;
     int strip = smk_strip_kind(pg) != 0u;
     smk_cell_t c[2];
-    if (strip)
+#if FM1_BIG_SCREEN
+    if (smk_strip_kind(pg) != 9u)
+        fm1bs_still(0, 1);                             /* (another page: MORPH's lines go to the app again when it comes back) */
+#endif
+    if (strip) {
         smk_strip(pg);
-    else
+#if FM1_BIG_SCREEN
+        fm1bs_quiet = 0;
+#endif
+    } else
         smk_head_line(pg);
     for (k = 0; k < 4u; k++) {
         uint32_t sig;

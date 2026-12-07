@@ -179,8 +179,14 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"FM-1 SCREEN READER", MC_TITLE},              /* DUELL 1.4: announce.c and tools/gen_words.py, MPL-2.0 */
     {"Charles Vestal / MPL-2.0", MC_TEXT},
     {"https://github.com/charlesvestal/fm1-reader", MC_URL},
+#if FM1_BIG_SCREEN
     {"", MC_TEXT},
-    {"SKIFF", MC_TITLE},                           /* ota.c: the way back to the official firmware writes V15's sound area from the official file, the method of Skiff (owner 2026-12-06: on the unit's credits too) */
+    {"FM-1 BIG SCREEN", MC_TITLE},                 /* DUELL 1.5.5 (owner 2026-12-06): screen_mirror.c, fm1bs_mirror.c, fm1bs_panel.c, MIT: the screen (and on the FM-1 the panel's lights and the remote panel) over USB */
+    {"Patrick F. Kellogg / MIT", MC_TEXT},
+    {"https://github.com/pfkellogg/fm1-big-screen-builds", MC_URL},
+#endif
+    {"", MC_TEXT},
+    {"SKIFF", MC_TITLE},                           /* ota.c: the way back to the official firmware writes V15's sound area from the official file, the method of Skiff (owner 2026-12-06: on the unit's credits too); and (DUELL 1.5.5) usb.c's 48 kHz filter in 16-bit taps, as Skiff 2.0 */
     {"illuminus5 / GPL-3.0", MC_TEXT},
     {"https://github.com/illuminus5/skiff", MC_URL},
 #if DUELL_VELO
@@ -699,6 +705,9 @@ static void draw_page_screen(const page_t *p)
     draw_head();
     draw_columns();
     draw_graph();
+#if FM1_BIG_SCREEN
+    fm1bs_quiet = 0;                                 /* (only the picture is kept from the app) */
+#endif
     if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
         ui.msg2[0] = 0;
