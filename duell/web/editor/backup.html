@@ -67,8 +67,8 @@
   </section>
 
   <section>
-    <h2><span class="n">3</span>Restore</h2>
-    <p>Choose a backup file made by this page (or the installer's backup file of a DUELL unit). The file is checked completely before anything is sent.</p>
+    <h2><span class="n">3</span>Upload a patch library</h2>
+    <p>Choose a patch library or a backup file made by this page (or the installer's backup file of a DUELL unit). The file is checked completely before anything is sent. Settings and the current music are only replaced when you tick them.</p>
     <p><input type="file" id="file" accept=".json,application/json"></p>
     <p class="status" id="filestate"></p>
     <details id="contents" hidden><summary>What is in this file</summary><div id="contents-list"></div></details>
@@ -76,17 +76,18 @@
       <p><b>Replace on the unit:</b></p>
       <div id="group-rows"></div>
       <p class="small">Everything of a chosen kind on the unit is replaced by what the file holds, including slots that are empty in the file. The unit stops playback by itself before it writes and checks every object (size, checksum, content) before it commits it; a power cut leaves each object as it was or as it is in the file.</p>
-      <div id="rawbox" hidden><p class="small warn" id="rawlines" style="white-space: pre-line"></p><label><input type="checkbox" id="includeraw"> Also restore the objects that could not be checked (the unit checks them itself and refuses what it cannot load)</label></div>
-      <p class="small warn" id="settingsnote">Settings include the button map (calibration) of the unit that made the file. Restore settings from another unit only if you mean to.</p>
+      <div id="rawbox" hidden><p class="small warn" id="rawlines" style="white-space: pre-line"></p><label><input type="checkbox" id="includeraw"> Also upload the objects that could not be checked (the unit checks them itself and refuses what it cannot load)</label></div>
+      <p class="small warn" id="settingsnote">Settings include the button map (calibration) of the unit that made the file. Upload settings from another unit only if you mean to.</p>
     </div>
-    <p><button id="restore" disabled>Restore to the unit</button></p>
+    <p><button id="restore" disabled>Upload to DUELL</button></p>
     <progress id="bar-restore" max="100" value="0" hidden></progress>
     <p class="status" id="status-restore"></p>
     <p class="result" id="result-restore"></p>
-    <p class="small">Before it writes, this page saves a safety backup of the unit to your downloads. If a restore stops half way, the safety file and the file you chose both stay valid: restore again.</p>
+    <p id="safetylink" hidden><a id="safetysave" href="#">Save the safety backup</a> <span class="small">(what was on the unit before this upload)</span></p>
+    <p class="small">Before it writes, this page reads a safety backup of the unit and keeps it here, without downloading anything; save it with the link above if you want it. If the upload stops half way, upload the same file again.</p>
   </section>
 
-  <p class="small" id="foot">Firmware before DUELL 0.2.14 cannot back up or restore multis and pattern slots; update with the <a href="../install/">installer</a>. This page never updates the firmware. DUELL is released under the GPL-3.0 with no warranty; see <a href="https://github.com/oscillr/DUELL/blob/main/NOTICE.md">NOTICE</a>.</p>
+  <p class="small" id="foot">Firmware before DUELL 0.2.14 cannot back up or upload multis and pattern slots; update with the <a href="../install/">installer</a>. This page never updates the firmware. DUELL is released under the GPL-3.0 with no warranty; see <a href="https://github.com/oscillr/DUELL/blob/main/NOTICE.md">NOTICE</a>.</p>
 </main>
 <script>{ const q = location.search; if (q) document.getElementById("tosound").href = "./" + q; }</script>
 <script type="module" src="./backup.js"></script>

@@ -71,10 +71,10 @@ async function connect() {
     link = link || {};    // (mock: a placeholder so the buttons know a unit is there)
     say("unit", `Connected: ${unitName()}`, "good");
     say("unitnote", hasCaps() && hasPatchRecords()
-      ? "This firmware backs up and restores patches (one at a time), multis, pattern slots, settings and the current music."
+      ? "This firmware backs up and uploads patches (one at a time), multis, pattern slots, settings and the current music."
       : hasCaps()
-        ? "This firmware cannot back up or restore patches in this editor's form (it needs a newer DUELL firmware). A backup from it holds multis, pattern slots, settings and the current music. Update the firmware with the installer for a complete backup."
-        : "This firmware (DUELL 0.2.13 or older) cannot back up or restore patches, multis and pattern slots. A backup from it holds settings and the current music. Update the firmware with the installer for a complete backup.");
+        ? "This firmware cannot back up or upload patches in this editor's form (it needs a newer DUELL firmware). A backup from it holds multis, pattern slots, settings and the current music. Update the firmware with the installer for a complete backup."
+        : "This firmware (DUELL 0.2.13 or older) cannot back up or upload patches, multis and pattern slots. A backup from it holds settings and the current music. Update the firmware with the installer for a complete backup.");
     if (!hasCaps() || !hasPatchRecords()) $("unitnote").className = "small warn";
     else $("unitnote").className = "small";
   } catch (e) {
@@ -139,8 +139,8 @@ function groupRows() {   // what each group would do, from the file and (when co
   return GROUPS.map((g) => {
     const inFile = archive && (g.dynamic ? archive.hasPatches : g.ids.every((id) => archive.objects.has(id)));
     let off = null;
-    if (!inFile) off = g.dynamic && archive?.oldPatchChunks ? "patches saved by an older firmware (physical chunks) are in this file but cannot be restored" : "not in this file";
-    else if (info && g.caps && ((info.caps ?? 0) & g.caps) !== g.caps) off = g.dynamic ? "this unit's firmware cannot restore patches one at a time (update it first)" : "this unit's firmware cannot restore them (update it first)";
+    if (!inFile) off = g.dynamic && archive?.oldPatchChunks ? "patches saved by an older firmware (physical chunks) are in this file but cannot be loaded" : "not in this file";
+    else if (info && g.caps && ((info.caps ?? 0) & g.caps) !== g.caps) off = g.dynamic ? "this unit's firmware cannot upload patches one at a time (update it first)" : "this unit's firmware cannot upload them (update it first)";
     return { g, off };
   });
 }
@@ -151,7 +151,7 @@ function renderGroups() {
   const d = describe(new Map([...archive.objects].map(([id, o]) => [id, o.bytes])), archive.engines, archive.oldPatchChunks);
   const counts = { patches: plural(d.patches.length, "saved patch", "saved patches"), multis: plural(d.multis.length, "multi"), patterns: plural(d.patterns.length, "pattern slot"), settings: "", music: "" };
   for (const { g, off } of groupRows()) {
-    if (off) sel.delete(g.key); else if (!touched.has(g.key)) sel.add(g.key);
+    if (off) sel.delete(g.key); else if (!touched.has(g.key)) { if (g.key === "settings" || g.key === "music") sel.delete(g.key); else sel.add(g.key); }   // settings and the current music only when ticked (owner 2026-12-11: an upload of patches)
     const label = document.createElement("label"), box = document.createElement("input");
     box.type = "checkbox"; box.dataset.key = g.key; box.checked = sel.has(g.key) && !off; box.dataset.off = off ? "1" : "0"; box.disabled = !!off;
     box.addEventListener("change", () => { touched.add(g.key); if (box.checked) sel.add(g.key); else sel.delete(g.key); refresh(); });
@@ -161,7 +161,7 @@ function renderGroups() {
   }
 }
 $("file").addEventListener("change", async () => {
-  archive = null; $("contents").hidden = true; say("result-restore", ""); say("status-restore", ""); sel.clear(); touched.clear();
+  archive = null; $("contents").hidden = true; $("safetylink").hidden = true; say("result-restore", ""); say("status-restore", ""); sel.clear(); touched.clear();
   const f = $("file").files[0];
   if (f) {
     try {
@@ -187,42 +187,37 @@ async function restore() {
   try {
     unitList = await listUnit(request, info.caps);
     const plan = planRestore(archive, unitList, info.caps, sel, { includeRaw: $("includeraw").checked });
-    if (!plan.steps.length) { say("status-restore", "Nothing to restore.", "warn"); say("result-restore", plan.excluded.map((x) => `${x.label}: ${x.reason}`).join("\n")); return; }
+    if (!plan.steps.length) { say("status-restore", "Nothing to upload.", "warn"); say("result-restore", plan.excluded.map((x) => `${x.label}: ${x.reason}`).join("\n")); return; }
     const kinds = [...new Set(plan.steps.map((s) => s.group))].map((k) => GROUPS.find((g) => g.key === k).label.toLowerCase());
-    const pw = plan.steps.filter((s) => s.key !== undefined), put = pw.filter((s) => s.size).length, gone = pw.length - put;
-    const text = `Replace on ${unitName()}: ${kinds.join(", ")}.\n\n` +
-      (pw.length || plan.skipped.length ? `Patches: ${plural(put, "patch", "patches")} written, ${plural(gone, "saved patch", "saved patches")} on the unit that the file does not have removed, ${plural(plan.skipped.length, "patch", "patches")} already identical.\n\n` : "") +
-      (plan.excluded.length ? `Not restored: ${plan.excluded.map((x) => `${x.label.toLowerCase()} (${x.reason})`).join("; ")}.\n\n` : "") +
-      "What the unit holds of these kinds is overwritten, empty slots in the file included. Playback on the unit is stopped. " +
-      "A safety backup of the unit is saved to your downloads first; the restore does not start without it.\n\nRestore now?";
-    if (!window.confirm(text)) { say("status-restore", "Cancelled. Nothing was written.", ""); return; }
+    // owner 2026-12-11: the button is the go; no question window. What is replaced is shown on the page (the ticked kinds above) and in the result.
     say("status-restore", "Saving a safety backup of the unit first ..");
     const safety = await captureBackup(request, info);
     safetyName = fileName("DUELL-safety-backup");
-    download(safetyName, safety);
-    say("status-restore", "Restoring 0%"); bar("bar-restore", 0);
-    const r = await runRestore(request, plan, (d, t) => { const pc = d / Math.max(1, t) * 100; say("status-restore", `Restoring ${Math.round(pc)}%`); bar("bar-restore", pc); });
+    // owner 2026-12-11: no download during the upload (Chrome shows it); kept on the page, saved only when the user clicks the link
+    { const name = safetyName; $("safetysave").onclick = (e) => { e.preventDefault(); download(name, safety); }; $("safetylink").hidden = false; }
+    say("status-restore", "Uploading 0%"); bar("bar-restore", 0);
+    const r = await runRestore(request, plan, (d, t) => { const pc = d / Math.max(1, t) * 100; say("status-restore", `Uploading ${Math.round(pc)}%`); bar("bar-restore", pc); });
     const names = (ids) => ids.length ? ids.join(", ") : "none";
     if (r.failed) {
-      say("status-restore", "The restore stopped. Do not power off; restore again.", "warn");
+      say("status-restore", "The upload stopped. Do not power off; upload again.", "warn");
       say("result-restore", `${r.failed.message} (${isPatchKey(r.failed.id) ? "" : "object "}${objName(r.failed.id)}).\nWritten before it stopped: ${names(r.written.map(objName))}. Not written: ${isPatchKey(r.failed.id) ? "" : "object "}${objName(r.failed.id)} and everything after it.\n` +
-        `The unit holds a mix of its old data and the file's. Fix the cause, then restore the same file again. The safety backup ${safetyName} holds what was on the unit before.`);
+        `The unit holds a mix of its old data and the file's. Fix the cause, then upload the same file again. The safety backup (link below) holds what was on the unit before.`);
       return;
     }
     say("status-restore", "Checking what was written ..");
     const v = await verifyRestore(request, plan);
     if (v.differ.length) {
-      say("status-restore", "The restore ran but the check found a difference.", "warn");
-      say("result-restore", `Objects that do not match the file: ${names(v.differ.map(objName))}. Restore again; if it stays, keep ${safetyName} and the file and report it.`);
+      say("status-restore", "The upload ran but the check found a difference.", "warn");
+      say("result-restore", `Objects that do not match the file: ${names(v.differ.map(objName))}. Upload again; if it stays, save the safety backup (link below), keep it with the file and report it.`);
     } else {
       say("status-restore", "Done.", "good");
-      say("result-restore", `Restored ${kinds.join(", ")}. ${v.same.length} stored objects were read back and match the file exactly` +
+      say("result-restore", `Uploaded ${kinds.join(", ")}. ${v.same.length} stored objects were read back and match the file exactly` +
         `${v.notCompared.length ? "; the settings and the current music were accepted by the unit's own check (it may store them in its current form)" : ""}.` +
-        `${plan.excluded.length ? `\nNot restored: ${plan.excluded.map((x) => `${x.label.toLowerCase()} (${x.reason})`).join("; ")}.` : ""}\nSafety backup of the unit as it was: ${safetyName}.`);
+        `${plan.excluded.length ? `\nNot uploaded: ${plan.excluded.map((x) => `${x.label.toLowerCase()} (${x.reason})`).join("; ")}.` : ""}\nThe unit as it was before is kept as a safety backup on this page (link below).`);
     }
   } catch (e) {
-    say("status-restore", safetyName ? "The restore stopped." : "Nothing was written.", "warn");
-    say("result-restore", e.message + (safetyName ? `\nThe safety backup ${safetyName} was saved.` : ""));
+    say("status-restore", safetyName ? "The upload stopped." : "Nothing was written.", "warn");
+    say("result-restore", e.message + (safetyName ? "\nThe unit as it was before is kept as a safety backup on this page (link below)." : ""));
   } finally { bar("bar-restore", null); busy = false; refresh(); }
 }
 $("restore").addEventListener("click", restore);
