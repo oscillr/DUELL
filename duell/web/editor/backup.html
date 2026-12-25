@@ -17,7 +17,6 @@
   h2 { font-size: 18px; margin: 0 0 8px; }
   p { margin: 0 0 12px; }
   section { border-top: 1px solid var(--line); padding: 20px 0 8px; margin-top: 20px; }
-  .n { display: inline-block; width: 1.6em; height: 1.6em; line-height: 1.6em; text-align: center; border: 1px solid var(--fg); border-radius: 50%; margin-right: 8px; font-size: 14px; }
   button { font: inherit; background: var(--fg); color: var(--bg); border: 0; padding: 8px 20px; cursor: pointer; }
   button:disabled { opacity: .3; cursor: default; }
   label { display: block; margin: 4px 0; }
@@ -35,6 +34,9 @@
   ul.names { columns: 2; padding-left: 20px; margin: 6px 0; font-size: 14px; }
   a { color: inherit; }
   code { font-size: 14px; }
+  h2.bank { margin: 2px 0 14px; } h2.bank img { width: 132px; height: auto; display: block; }
+  #bank-rows button { background: #ff1c8b; color: #120b26; } #bank-rows button:not(:disabled):hover { background: #ff4aa3; }
+  h2.own { margin: 44px 0 6px; }
 </style>
 <link rel="stylesheet" href="../brand.css">
 <link rel="stylesheet" href="../header.css">
@@ -54,15 +56,30 @@
   <p class="small" id="browser"></p>
 
   <section>
-    <h2><span class="n">1</span>Connect</h2>
+    <h2>Connect</h2>
     <p>Connect the FM-1 by USB and press the button. Chrome or Edge asks for MIDI access with SysEx.</p>
     <p><button id="connect">Connect the FM-1</button></p>
     <p id="unit" class="status"></p>
     <p id="unitnote" class="small"></p>
   </section>
 
+  <section id="banks" hidden>
+    <h2 class="bank"><img src="./img/duellganger-logo.webp" alt="DUELLGANGER" width="720" height="307"></h2>
+    <p>128 patches and 16 multis, inspired by famous synth sounds. Press the button and this page puts them on your unit.</p>
+    <div id="bank-rows"></div>
+    <p class="small" id="bankhint">Connect the FM-1 first, then the button works.</p>
+    <p class="small">DUELLGANGER replaces the patches, multis and pattern slots on the unit; your settings stay. This page makes a safety backup first, and you can save it here afterwards.</p>
+    <progress id="bar-bank" max="100" value="0" hidden></progress>
+    <p class="status" id="status-bank"></p>
+    <p class="result" id="result-bank"></p>
+    <p id="banksafety" hidden><a id="banksafetysave" href="#">Save the safety backup</a> <span class="small">(what was on the unit before)</span></p>
+  </section>
+
+  <h2 class="own">Your own sounds</h2>
+  <p>Save everything on your unit to a file, or put a saved file back. Connect the FM-1 first.</p>
+
   <section>
-    <h2><span class="n">2</span>Back up</h2>
+    <h2>Back up</h2>
     <p>Saves one file to your downloads: your patches, multis, pattern slots, settings and the current music of both parts. Backing up stops playback on the unit. Nothing is written to the unit.</p>
     <p><button id="backup" disabled>Back up to a file</button></p>
     <progress id="bar-backup" max="100" value="0" hidden></progress>
@@ -72,8 +89,8 @@
   </section>
 
   <section>
-    <h2><span class="n">3</span>Upload a patch library</h2>
-    <p>Choose a patch library or a backup file made by this page (or the installer's backup file of a DUELL unit). The file is checked completely before anything is sent. Settings and the current music are only replaced when you tick them.</p>
+    <h2>Load your own file</h2>
+    <p>Choose a backup file made by this page or by the installer, or a patch library you have as a file. The file is checked completely before anything is sent. Settings and the current music are only replaced when you tick them.</p>
     <p><input type="file" id="file" accept=".json,application/json"></p>
     <p class="status" id="filestate"></p>
     <details id="contents" hidden><summary>What is in this file</summary><div id="contents-list"></div></details>
@@ -90,16 +107,6 @@
     <p class="result" id="result-restore"></p>
     <p id="safetylink" hidden><a id="safetysave" href="#">Save the safety backup</a> <span class="small">(what was on the unit before this upload)</span></p>
     <p class="small">Before it writes, this page reads a safety backup of the unit and keeps it here, without downloading anything; save it with the link above if you want it. If the upload stops half way, upload the same file again.</p>
-  </section>
-
-  <section id="banks" hidden>
-    <h2><span class="n">4</span>Load a patch bank</h2>
-    <p>Replaces the patches, multis and pattern slots on the unit. Your settings stay. A safety backup of the unit is kept on this page first.</p>
-    <div id="bank-rows"></div>
-    <progress id="bar-bank" max="100" value="0" hidden></progress>
-    <p class="status" id="status-bank"></p>
-    <p class="result" id="result-bank"></p>
-    <p id="banksafety" hidden><a id="banksafetysave" href="#">Save the safety backup</a> <span class="small">(what was on the unit before)</span></p>
   </section>
 
   <p class="small" id="foot">Firmware before DUELL 0.2.14 cannot back up or upload multis and pattern slots; update with the <a href="../install/">installer</a>. This page never updates the firmware. DUELL is released under the GPL-3.0 with no warranty; see <a href="https://github.com/oscillr/DUELL/blob/main/NOTICE.md">NOTICE</a>.</p>

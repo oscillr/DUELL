@@ -28,6 +28,7 @@ function refresh() {
   $("restore").disabled = !canRestore;
   $("file").disabled = busy;
   document.querySelectorAll("#bank-rows button").forEach((b) => { b.disabled = busy || !link || !isDuell(); });
+  $("bankhint").hidden = busy || !!link && isDuell();
   $("settingsnote").hidden = !archive || !sel.has("settings");
   document.querySelectorAll("#group-rows input").forEach((c) => { c.disabled = busy || c.dataset.off === "1"; });
 }
