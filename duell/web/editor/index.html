@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     DUELL editor: the sound editor. Copyright (C) 2026 OSCILL/R (DUELL). Part of DUELL, a modified version of Felucca by Leo Kuroshita, Hügelton Instruments. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUELL editor</title>
+<link rel="stylesheet" href="./editor.css">
+<link rel="stylesheet" href="./look11.css">
+<link rel="stylesheet" href="../header.css">
+</head>
+<body>
+<div class="sitebar wide"><div class="sb">
+ <div class="who"><a href="../"><img class="lg" src="../home/logo.webp" alt="DUELL"></a><a href="../#oscillr"><img class="byl" src="../home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
+ <nav aria-label="Pages"><a href="../emu/">Emulator</a><a href="../editor/" aria-current="page">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="../home/lrry.webp" alt="L/RRY"></a></nav>
+ <a class="in" href="../install/">Install</a>
+ <details><summary>Menu</summary><div><a href="../emu/">Emulator</a><a href="../editor/" aria-current="page">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
+</div></div>
+
+<header id="top">
+  <a href="../"><img id="logoslot" class="hdr" src="./img/editor-header.png" alt="DUELL, MultiMorphing Bitimbral Synthesizer, by OSCILL/R" width="960" height="180"></a>
+  <span class="grow"></span>
+  <button id="demosw" class="demosw" type="button" aria-pressed="false" title="DEMO: the editor with a simulated unit, no unit, no MIDI, nothing saved">DEMO</button>
+  <span class="viewsw" id="viewsw" role="group" aria-label="View"><button id="vparts" class="ghost small" type="button">PARTS</button><button id="vglobal" class="ghost small" type="button">GLOBAL</button></span>
+  <span id="unit" class="unit" role="status"></span>
+  <button id="connect" class="small">Connect</button><button id="disconnect" class="ghost small" hidden>Disconnect</button>
+  <a id="backuplink" class="btnlink" href="./backup.html">Backup and restore</a>
+  <a id="cheatlink" class="btnlink" href="../cheatsheet/" target="_blank" rel="noopener">FM-1 Cheat Sheet</a>
+  <button id="octbtn" class="octbtn" type="button" hidden title="OCTAVE: the octave of the keys (its own view, as on the unit)">OCTAVE <b id="octval">0</b></button>
+  <span id="markers" class="markers" aria-label="Parts"></span>
+  <span id="batt" class="batt" hidden title="Battery (demo value)"><i></i></span>
+</header>
+<div id="demobar" class="demobar" hidden><b>DEMO</b><span>No unit is connected. Everything here is simulated and nothing is saved. Click through every tab.</span><button id="demoleave" class="small ghost" type="button">Leave DEMO</button></div>
+<main id="main"></main>
+<footer id="foot"><span id="msg" class="msg" role="status" aria-live="polite"></span>
+  <span id="mockbar" class="mockbar" hidden><b>SIMULATED UNIT</b>
+    <button id="mockturn" class="small" title="The unit's panel changes PART 1's CUT; the page follows (WATCH)">knob</button>
+    <button id="mockselect" class="small" title="ALGORITHM on the unit: the other part is selected">ALGORITHM</button>
+    <button id="mockcolor" class="small" title="SETTINGS > SYSTEM > COLOR on the unit: the next palette; the page follows">COLOR</button></span></footer>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

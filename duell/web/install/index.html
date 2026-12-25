@@ -1,0 +1,467 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     DUELL installer page. Adapted from Felucca's installer (web/index_pkg.html):
+     Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUELL installer</title>
+<style>
+  :root { --bg: #fff; --fg: #000; --dim: #666; --line: #ccc; --warn: #b00020; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #fff; --dim: #999; --line: #444; --warn: #ff6b81; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 600px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-size: 30px; font-weight: 700; margin: 0; letter-spacing: .02em; }
+  .tag { margin: 0 0 4px; color: var(--dim); }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  section { border-top: 1px solid var(--line); padding: 20px 0 8px; margin-top: 20px; }
+  .n { display: inline-block; width: 1.6em; height: 1.6em; line-height: 1.6em; text-align: center; border: 1px solid var(--fg); border-radius: 50%; margin-right: 8px; font-size: 14px; }
+  button { font: inherit; background: var(--fg); color: var(--bg); border: 0; padding: 8px 20px; cursor: pointer; }
+  button:disabled { opacity: .3; cursor: default; }
+  label { display: block; margin: 4px 0; }
+  .small { color: var(--dim); font-size: 13px; }
+  .warn { color: var(--warn); }
+  .box { border: 1px solid var(--warn); padding: 10px 14px; margin: 16px 0; }
+  progress { width: 100%; height: 4px; margin-top: 8px; }
+  #status { min-height: 1.6em; margin-top: 12px; }
+  pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; }
+  a { color: inherit; }
+  code { font-size: 14px; }
+  #banner { position: sticky; top: 0; z-index: 10; padding: 12px 16px; font-weight: 700; border-bottom: 3px solid; }
+  #banner[data-kind="return"] { background: #ffb347; color: #000; border-color: #b35f00; }
+  #banner[data-kind="install"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  #banner[data-kind="backup"] { background: var(--bg); color: var(--fg); border-color: var(--fg); border-top: 3px solid var(--fg); }
+  .card { border: 1px solid var(--line); padding: 14px 16px 6px; margin: 12px 0; }
+  .card.install { border: 3px solid var(--fg); }
+  .card.return { border: 3px solid #e08a00; }
+  .card.return h2 { color: #b35f00; }
+  @media (prefers-color-scheme: dark) { .card.return { border-color: #ffb347; } .card.return h2 { color: #ffb347; } }
+  .card .bar { width: 100%; height: 8px; margin: 8px 0; }
+  .card .status { min-height: 1.6em; margin: 4px 0; font-weight: 700; }
+  .card .result { min-height: 1.2em; margin: 4px 0 8px; }
+  .card .lock { color: var(--dim); font-size: 13px; min-height: 1.2em; margin: 0 0 8px; }
+  .retwarn { border: 2px solid #e08a00; padding: 8px 12px; margin: 8px 0 12px; font-weight: 700; }
+  .pagetitle { font-size: 26px; margin: 8px 0 12px; }
+</style>
+<link rel="stylesheet" href="../brand.css">
+<link rel="stylesheet" href="../header.css">
+</head>
+<body>
+<div class="sitebar"><div class="sb">
+ <div class="who"><a href="../"><img class="lg" src="../home/logo.webp" alt="DUELL"></a><a href="../#oscillr"><img class="byl" src="../home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
+ <nav aria-label="Pages"><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="../home/lrry.webp" alt="L/RRY"></a></nav>
+ <a class="in" href="../install/" aria-current="page">Install</a>
+ <details><summary>Menu</summary><div><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
+</div></div>
+
+<div id="banner" role="alert" hidden></div>
+<header class="brandhead"><a href="../"><img class="logo" src="../editor/img/duell-logo-white.png" alt="DUELL"></a><img class="desc" src="../editor/img/multimorphing-bitimbral-white.png" alt="MultiMorphing Bitimbral Synthesizer by OSCILL/R"></header>
+<main>
+  <h1 class="pagetitle"><span class="ver">DUELL</span> Installer</h1>
+  <p class="box"><b>Install at your own risk.</b> For the FM-1 (also the Donner POCKET FM) and the SMK-37.</p>
+
+  <div class="box" id="notreleased">
+    <p><b>Not released yet.</b> <a href="../emu/">Web Emulator</a></p>
+  </div>
+
+  <p class="small" id="browser"></p>
+
+  <section>
+    <details id="backup-details">
+    <summary><b>Back Up</b></summary>
+    <div class="card backup" id="card-backup">
+      <p class="small">Saves your sounds and settings to a file. Restore it in the editor.</p>
+      <p><button id="backup" disabled>Save a backup file</button></p>
+      <p class="lock" id="lock-backup"></p>
+      <progress class="bar" id="bar-backup" max="100" value="0" hidden></progress>
+      <p class="status" id="status-backup"></p>
+      <p class="result" id="result-backup"></p>
+    </div>
+    </details>
+  </section>
+
+  <div class="needpkg" hidden>
+  <section>
+    <h2>Install</h2>
+    <p class="small" id="pkgstate">Looking for the build ...</p>
+    <p class="small" id="pkginfo"></p>
+    <p class="small" id="smkinfo"></p>
+    <div class="card install" id="card-install">
+      <p>Connect the unit by USB. Allow MIDI when the browser asks.</p>
+      <p class="small"><b id="erase-detect"></b> <button id="detect" type="button" disabled>Check the unit</button></p>
+      <label><input type="checkbox" id="erase-after"> <b id="erase-label">Erase my saved data (start from scratch)</b></label>
+      <p class="small" id="erase-smart"></p>
+      <p class="small" id="erase-help">Erases your patches, multis, patterns and settings. Back up first.</p>
+      <p class="small" id="erase-lock"></p>
+      <div id="bankbox" hidden>
+        <p><label>Patches <select id="bank"><option value="">DUELL, or your own if you keep them</option></select></label></p>
+        <p class="small" id="bank-help" hidden>Replaces the patches, multis and patterns on the unit. Back up first.</p>
+      </div>
+      <p><b>Do not unplug while it installs.</b></p>
+      <p><button id="go" disabled>Install <span class="ver">DUELL</span></button></p>
+      <p class="lock" id="lock-install"></p>
+      <progress class="bar" id="bar-install" max="100" value="0" hidden></progress>
+      <p class="status" id="status-install"></p>
+      <p class="result" id="result-install"></p>
+    </div>
+  </section>
+  </div>
+
+  <section>
+    <h2>Back to the Official Firmware</h2>
+    <div class="card return" id="card-return">
+      <p class="retwarn">This removes DUELL. Keep the cable connected until DONE.</p>
+      <p>Official file from M-VAVE: <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">FM-1</a> (V15 or V16) · <a href="https://open.m-vave.com" target="_blank" rel="noopener">SMK-37 Elite</a>. SMK-37 Pro and MKE-P37: M-VAVE's own updater.</p>
+      <p><label>Official firmware file (.fwsc)<br><input id="stock-file" type="file" accept=".fwsc"></label></p>
+      <p><button id="stock-go" disabled>Back up and return to the official firmware</button></p>
+      <p class="lock" id="lock-return"></p>
+      <progress class="bar" id="bar-return" max="100" value="0" hidden></progress>
+      <p class="status" id="status-return"></p>
+      <p class="result" id="result-return"></p>
+      <p class="small">DUELL sounds do not open on the official firmware.</p>
+      <p class="small"><label><input id="stock-recovery" type="checkbox"> Resume an interrupted return (backup already saved)</label></p>
+      <p class="small" id="stockstate"></p>
+    </div>
+  </section>
+
+  <p class="small" style="margin-top:32px"><a href="https://github.com/oscillr/DUELL/blob/main/docs/INSTALL.md">Install Guide</a> · <a href="https://github.com/oscillr/DUELL/blob/main/docs/RECOVERY.md">Recovery</a> · <a href="https://github.com/oscillr/DUELL/blob/main/docs/TROUBLESHOOTING.md">Troubleshooting</a></p>
+  <p class="small"><a href="https://www.patreon.com/oscillr" target="_blank" rel="noopener">Support OSCILL/R on Patreon</a></p>
+  <pre id="log"></pre>
+  <p class="small">GPL-3.0, no warranty. Based on Felucca by Leo Kuroshita, Hügelton Instruments. <a href="./LICENSES/">Licence texts</a> · <a href="https://github.com/oscillr/DUELL">Source Code</a>. Not affiliated with M-VAVE.</p>
+</main>
+<script type="module">
+import { productOf, logicalImage, sha256hex, validateStockPackage } from "../fm1pkg.js";
+import { Updater } from "../fm1ota.js";
+import { BackupConnection, eraseAllData } from "../fm1backup.js";
+import { captureBackup, parseInfo, fileName } from "../editor/duellbackup.js";
+import { bankList, fetchBank, loadBank } from "../editor/bank.js";
+import { uiState, TEXT, SWITCH_OFF_ON, ERASE, eraseOutcome, SMART, detectUnit, eraseDecision } from "../installer_state.js";
+
+const $ = (id) => document.getElementById(id);
+const PKG_URLS = ["./duell-latest.fwsc", "./duell-0.1-beta.fwsc", "./felucca-0.1-beta.fwsc"];
+let VERSION = "DUELL";
+const showVersion = (v) => {
+  const beta = /^0\./.test(v) ? " beta" : "";
+  VERSION = `DUELL ${v}${beta}`;
+  document.querySelectorAll(".ver").forEach((e) => { e.textContent = VERSION; });
+  document.querySelectorAll(".verfile").forEach((e) => { e.textContent = v; });
+  document.title = `${VERSION} installer`;
+  PKG_URLS.splice(1, 0, `./duell-${v}${beta ? "-beta" : ""}.fwsc`);
+};
+const versionReady = (async () => {
+  try {
+    const r = await fetch("./duell-version.json", { cache: "no-store" });
+    const v = r.ok ? String((await r.json()).version || "") : "";
+    if (/^\d+\.\d+(\.\d+)?(-test\d+)?$/.test(v)) showVersion(v);
+  } catch {   }
+})();
+const log = (t) => { $("log").textContent += t + "\n"; };
+const say = (card, t) => { $("status-" + card).textContent = t; };
+const result = (card, t, bad = false) => { const e = $("result-" + card); e.textContent = t; e.classList.toggle("warn", bad); };
+
+let image = null, product = null, stock = null, busy = null, ready = false;
+let detected = null, touched = false, probing = false, midiAccess = null;
+const BTN = { backup: "backup", install: "go", return: "stock-go" };
+
+function showErase() {
+  const d = eraseDecision({ detected, touched, current: $("erase-after").checked });
+  if (!busy) $("erase-after").checked = d.checked;
+  $("erase-detect").textContent = d.line;
+  $("erase-smart").textContent = d.help;
+}
+function refresh() {
+  const u = uiState({ busy, ready, hasImage: !!image, hasStock: !!stock });
+  for (const a of Object.keys(BTN)) {
+    $(BTN[a]).disabled = !u.buttons[a].enabled;
+    $("lock-" + a).textContent = u.buttons[a].note;
+    $("bar-" + a).hidden = !u.bars[a];
+    if (!u.bars[a]) $("bar-" + a).value = 0;
+  }
+  const b = $("banner");
+  b.hidden = !u.banner;
+  if (u.banner) { b.dataset.kind = u.banner.kind; b.textContent = u.banner.text; }
+  for (const id of ["stock-file", "stock-recovery"]) $(id).disabled = u.inputsLocked;
+  $("erase-after").disabled = u.eraseBox.disabled;
+  $("bank").disabled = u.eraseBox.disabled;
+  $("erase-lock").textContent = u.eraseBox.note || (probing ? SMART.checking : "");
+  if (probing) for (const a of Object.keys(BTN)) $(BTN[a]).disabled = true;
+  $("detect").disabled = !ready || !!busy || probing;
+  showErase();
+}
+function begin(card) {
+  for (const c of Object.keys(BTN)) { say(c, ""); result(c, ""); }
+  busy = card; refresh();
+}
+function end(card) { say(card, ""); busy = null; refresh(); }
+window.addEventListener("beforeunload", (e) => { if (busy) { e.preventDefault(); e.returnValue = "Writing. Do not close the page."; } });
+
+if (!navigator.requestMIDIAccess) {
+  $("browser").textContent = "This browser cannot talk to the unit. Open this page in Chrome or Edge on a computer.";
+  $("browser").classList.add("warn");
+} else { ready = true; $("browser").textContent = "Browser OK (WebMIDI available)."; }
+
+const SMK_MODELS = { pro: "SMK-37 Pro", elite: "SMK-37 Elite", mke: "MKE-P37" };
+const smk = {};
+const modelOf = (id) => String(id || "").split("_")[0];
+async function acceptSmkPackage(bytes, source, model) {
+  const id = productOf(bytes);
+  if (modelOf(id) !== model || !/_9\d\d$/.test(id)) return;
+  smk[model] = { image: logicalImage(bytes), product: id, source };
+  $("smkinfo").textContent = "Also for the SMK-37: " + Object.keys(smk).join(", ") + " (the install picks the package of the unit that is connected).";
+  document.querySelectorAll(".needpkg").forEach((e) => { e.hidden = false; }); $("notreleased").hidden = true;
+  refresh();
+}
+async function acceptPackage(bytes, source) {
+  try {
+    const id = productOf(bytes);
+    if (!/^FM-1_9\d\d$/.test(id)) throw new Error(`identity ${id || "(none)"} is not a DUELL/Felucca package (expected FM-1_9xx)`);
+    image = logicalImage(bytes); product = id;
+    document.querySelectorAll(".needpkg").forEach((e) => { e.hidden = false; }); $("notreleased").hidden = true;
+    const sha = await sha256hex(bytes);
+    $("pkgstate").textContent = `Ready: ${source}`;
+    $("pkginfo").textContent = `${VERSION} · identity ${id} · ${bytes.length} bytes · SHA-256 ${sha}. Compare it with the SHA256SUMS file of the release.`;
+  } catch (e) {
+    image = null; product = null;
+    $("pkgstate").textContent = "This file cannot be installed: " + e.message;
+    $("pkginfo").textContent = "";
+  }
+  refresh();
+}
+(async () => {
+  await versionReady;
+  try {
+    let r = null, url = "";
+    for (url of PKG_URLS) {
+      try { r = await fetch(url, { cache: "no-store" }); } catch { r = null; }
+      if (r && r.ok) break;
+      r = null;
+    }
+    if (!r) throw new Error("not found");
+    await acceptPackage(new Uint8Array(await r.arrayBuffer()), url);
+    for (const [k, model] of Object.entries(SMK_MODELS)) {
+      try {
+        const rs = await fetch(`./duell-latest-smk37-${k}.fwsc`, { cache: "no-store" });
+        if (rs.ok) await acceptSmkPackage(new Uint8Array(await rs.arrayBuffer()), rs.url, model);
+      } catch {   }
+    }
+  } catch {
+    $("pkgstate").innerHTML = "<b>Build not yet attached.</b> No DUELL firmware file is published with this page yet, so there is nothing to install.";
+    refresh();
+  }
+})();
+
+const STEPS = { start: "Starting", verify: "Verifying", loader: "Switching to update mode", reboot: "Restarting" };
+const ERR = {
+  nomidi: "This browser cannot do it. Open the page in Chrome or Edge.",
+  denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and try again.",
+  notfound: "No FM-1 or SMK-37 found. Check that the cable is a data cable, plugged straight into the computer, and close other programs that use MIDI.",
+  model: "There is no DUELL package for the connected device.",
+  lost: "The USB connection was lost. Replug and press the same button again. Do not unplug while it says it is writing.",
+  stopped: "Stopped. Replug the USB cable and press the same button again.",
+  noloader: "The unit in update mode was not found. Replug the USB cable and press the same button again (it stays in update mode until it is finished). If it still does not start: the firmware on the unit refused this package (DUELL 1.1 and some other firmwares accept only their own update loader). Then use USB RESCUE on thefirmwarehub.com once, and install DUELL again.",
+  noreturn: "The unit did not come back. Switch it off and on again.",
+  mismatch: "Written, but the unit reports another version: ",
+};
+const fail = (card, e) => { result(card, e && e.code && ERR[e.code] ? ERR[e.code] + (e.detail || "") : "Error: " + (e && e.message), true); log(String(e && e.stack || e)); };
+const progress = (card, total) => (k, a) => {
+  log(`${card} ${k} ${a ?? ""}`);
+  if (STEPS[k]) say(card, STEPS[k]);
+  if (k === "write") say(card, TEXT.writing[card]);
+  if (k === "verify") $("bar-" + card).value = (a / total) * 100;
+  if (k === "write") $("bar-" + card).value = ((74 + a) / total) * 100;
+  if (k === "done") $("bar-" + card).value = 100;
+};
+
+const infoString = (a) => { const z = a.indexOf(0); return z < 0 ? "" : String.fromCharCode(...a.slice(0, z)); };
+async function probeUnit(midi) {
+  const outs = [...midi.outputs.values()];
+  let talked = false;
+  for (const input of midi.inputs.values()) {
+    if (input.state === "disconnected") continue;
+    const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
+    if (!output) continue;
+    try { await input.open(); await output.open(); } catch { continue; }
+    const link = new BackupConnection(input, output);
+    try { const v = infoString(await link.request([1, []], { timeout: 1500 })); talked = true; if (detectUnit(v).kind === "duell") return v; }
+    catch {   }
+    finally { link.close(); }
+  }
+  return talked ? "" : null;
+}
+async function checkUnit(midi) {
+  if (busy || probing) return;
+  probing = true; refresh();
+  try {
+    const v = await probeUnit(midi);
+    detected = detectUnit(v);
+  } catch { detected = detectUnit(null); }
+  finally { probing = false; refresh(); }
+}
+function watchUnit(midi) {
+  midiAccess = midi;
+  midi.onstatechange = (e) => {
+    const p = e.port;
+    if (busy || probing || !p) return;
+    if (p.state === "disconnected") { detected = null; refresh(); }
+    else if (p.state === "connected" && p.connection === "closed") setTimeout(() => checkUnit(midi), 1500);
+  };
+}
+$("erase-after").addEventListener("change", () => { touched = true; showErase(); });
+$("detect").addEventListener("click", async () => {
+  if (busy || probing) return;
+  try { if (!midiAccess) watchUnit(await navigator.requestMIDIAccess({ sysex: true })); } catch { result("install", ERR.denied, true); return; }
+  await checkUnit(midiAccess);
+});
+(async () => {
+  try {
+    if (!ready || !navigator.permissions) return;
+    const st = await navigator.permissions.query({ name: "midi", sysex: true });
+    if (st.state !== "granted") return;
+    watchUnit(await navigator.requestMIDIAccess({ sysex: true }));
+    await checkUnit(midiAccess);
+  } catch {   }
+})();
+
+async function eraseAfterInstall(midi, model = "FM-1") {
+  say("install", ERASE.status);
+  $("bar-install").value = 100;
+  try {
+    const up = new Updater(midi, log);
+    const device = await up.waitFor((id) => id.model === model, 30000);
+    if (!device) return eraseOutcome(null, "notfound");
+    const input = device.link.input, output = device.link.output;
+    device.link.close();
+    const link = new BackupConnection(input, output);
+    try { return eraseOutcome(await eraseAllData((r, o) => link.request(r, o))); }
+    finally { link.close(); }
+  } catch (e) { log(String(e && e.stack || e)); return eraseOutcome(null, e); }
+}
+const BANKS = "../banks/";
+let banks = [];
+bankList(BANKS).then((list) => {
+  banks = list;
+  list.forEach((b, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = b.name; $("bank").append(o); });
+  $("bankbox").hidden = !list.length;
+});
+$("bank").addEventListener("change", () => { $("bank-help").hidden = !$("bank").value; });
+async function bankAfterInstall(midi, model, bank, archive) {
+  say("install", `Loading ${bank.name} ..`);
+  const up = new Updater(midi, log);
+  await new Promise((r) => setTimeout(r, 4000));
+  const device = await up.waitFor((id) => id.model === model, 40000);
+  if (!device) return { ok: false, text: `${bank.name} was not loaded: the unit was not found. Load it on the editor's backup page.` };
+  const input = device.link.input, output = device.link.output; device.link.close();
+  const link = new BackupConnection(input, output);
+  try { return await loadBank((r, o) => link.request(r, o), archive, bank.name, { safety: false, onStatus: (t) => say("install", t), onProgress: (d, t) => { $("bar-install").value = d / Math.max(1, t) * 100; } }); }
+  finally { link.close(); }
+}
+$("go").addEventListener("click", async () => {
+  if (busy || !image) return;
+  const wantErase = $("erase-after").checked;
+  const bank = $("bank").value ? banks[+$("bank").value] : null;
+  begin("install");
+  try {
+    const bankFile = bank ? await fetchBank(BANKS, bank) : null;
+    let midi;
+    try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { result("install", ERR.denied, true); return; }
+    const up = new Updater(midi, log), step = progress("install", 74 + 1167);
+    const ota = await up.find((id) => /^ota-/i.test(id.model));
+    const dev = ota ? null : await up.find((id) => !/^ota-/i.test(id.model));
+    const model = ota ? ota.id.model.replace(/^ota-/i, "") : dev ? dev.id.model : "FM-1";
+    if (dev) dev.link.close();
+    const pkg = model === "FM-1" ? (image ? { image, product } : null) : smk[model];
+    if (!pkg) { if (ota) ota.link.close(); result("install", ERR.model + " (" + model + ")", true); return; }
+    let installed = false;
+    if (ota) {
+      ota.link.close();
+      if (await up.resume(pkg.image, step, pkg.product)) installed = true; else result("install", ERR.stopped, true);
+    } else { await up.install(pkg.image, pkg.product, step); installed = true; }
+    if (!installed) return;
+    let text = TEXT.done.install, bad = false;
+    if (wantErase) { const o = await eraseAfterInstall(midi, model); text = o.text + " " + SWITCH_OFF_ON; bad = o.bad; }
+    if (bank) { const b = await bankAfterInstall(midi, model, bank, bankFile); text = b.text + " " + text; bad = bad || !b.ok; }
+    result("install", text, bad);
+  } catch (e) { fail("install", e); }
+  finally { end("install"); }
+});
+
+function saveArchive(archive) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
+  const a = document.createElement("a"); a.href = url; a.download = fileName("DUELL-backup");
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function archiveInfo(a) {
+  const info = parseInfo(a);
+  const supported = /^(FELUCCA )?DUELL /i.test(info.version) && info.caps !== null && !!(info.caps & 1);
+  return { ...info, supported, caps: info.caps ?? 0 };
+}
+async function doBackup(up, card) {
+  const device = await up.find((id) => !/^ota-/i.test(id.model));
+  if (!device) { result(card, ERR.notfound, true); return false; }
+  const input = device.link.input, output = device.link.output; device.link.close();
+  const link = new BackupConnection(input, output);
+  try {
+    const info = archiveInfo(await link.request([1, []]));
+    if (!detected) { detected = detectUnit(info.version); refresh(); }
+    if (!info.supported) { result(card, "This firmware cannot make a complete backup (the official firmware, or an old build). Nothing was saved.", card === "backup"); return false; }
+    const archive = await captureBackup((r, o) => link.request(r, o), info,
+      (d, t) => { const pc = d / Math.max(1, t) * 100; say(card, `Saving backup ${Math.round(pc)}%`); if (card === "backup") $("bar-backup").value = pc; });
+    saveArchive(archive);
+    result(card, "Backup saved to your downloads." + (info.caps & 4 ? "" : " MULTIs and PATTERN slots are not in it (this firmware cannot save them)."));
+    return true;
+  } finally { link.close(); }
+}
+$("backup").addEventListener("click", async () => {
+  if (busy) return;
+  begin("backup");
+  try {
+    let midi;
+    try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { result("backup", ERR.denied, true); return; }
+    await doBackup(new Updater(midi, log), "backup");
+  } catch (e) { fail("backup", e); }
+  finally { end("backup"); }
+});
+
+$("stock-file").addEventListener("change", async () => {
+  stock = null; refresh();
+  const f = $("stock-file").files[0]; if (!f) return;
+  try {
+    stock = await validateStockPackage(new Uint8Array(await f.arrayBuffer()));
+    $("stockstate").textContent = "Official " + stock.version + " verified.";
+  } catch (e) { $("stockstate").textContent = "Cannot use this file: " + e.message; }
+  refresh();
+});
+$("stock-go").addEventListener("click", async () => {
+  if (!stock || busy) return;
+  const selected = stock;
+  begin("return");
+  try {
+    let midi;
+    try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { result("return", ERR.denied, true); return; }
+    const up = new Updater(midi, log), step = progress("return", 74 + selected.blocks);
+    const loader = await up.find((id) => id.model === "ota-" + selected.product.split("_")[0]);
+    if (loader) {
+      loader.link.close();
+      if (!$("stock-recovery").checked) { result("return", "The unit is in update mode, so no backup can be made now. Tick \"Resume an interrupted return\" only if you already saved a backup.", true); return; }
+      if (!confirm("Return to official " + selected.version + "? DUELL music cannot be opened by the official firmware.")) return;
+      if (await up.resume(selected.image, step, selected.product)) result("return", TEXT.done.return); else result("return", ERR.stopped, true);
+    } else {
+      say("return", "Backing up before the return (nothing is written yet)");
+      if (!(await doBackup(up, "return"))) { if (!confirm("No backup was made. Return to official " + selected.version + " anyway?")) return; }
+      else if (!confirm("The backup file was downloaded. Has it been saved on this computer? Continue to return to official " + selected.version + ".")) return;
+      result("return", "");
+      await up.install(selected.image, selected.product, step);
+      result("return", TEXT.done.return);
+    }
+  } catch (e) {
+    fail("return", e);
+    if (e && e.code === "stopped") result("return", ERR.stopped + " If the FM-1 screen showed Failed -5: this official version does not match the start area your FM-1 boots from, so nothing was written and DUELL is still installed. Select the other official version (V15 or V16) and press the button again.", true);
+  }
+  finally { end("return"); }
+});
+refresh();
+</script>
+</body>
+</html>

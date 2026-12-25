@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+import os
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+def open_font(spec, px):
+    spec, _, wght = spec.partition("@")
+    path, _, idx = spec.partition("#")
+    path = os.path.expanduser(path)
+    if not os.path.exists(path):
+        raise SystemExit(f"font not found: {path}")
+    f = ImageFont.truetype(path, px, index=int(idx) if idx else 0, layout_engine=ImageFont.Layout.RAQM)
+    if wght:
+        f.set_variation_by_axes([float(wght)])
+    return f
+
+def alpha4(v, gamma=1.0):
+    return min(15, int(round(15.0 * ((v / 255.0) ** gamma))))
+
+def pack(nibbles):
+    if len(nibbles) & 1:
+        nibbles = nibbles + [0]
+    return bytes((nibbles[i] << 4) | nibbles[i + 1] for i in range(0, len(nibbles), 2))
+
+def render_cell(font, ch, size, ox, oy, features=None, anchor="ls"):
+    img = Image.new("L", size, 0)
+    ImageDraw.Draw(img).text((ox, oy), ch, font=font, fill=255, anchor=anchor, features=features)
+    return img
+
+SS = 16
+
+def _ss_cell(font_hi, ch, w, h, ox16, base, features=None):
+    img = render_cell(font_hi, ch, (w * SS, h * SS), ox16, base * SS, features=features)
+    return img.reduce(SS)
+
+def _centroid_x(img):
+    w, v = img.width, img.tobytes()
+    cols = [sum(v[x::w]) for x in range(w)]
+    m = sum(cols)
+    return sum((x + 0.5) * c for x, c in enumerate(cols)) / m if m else None
+
+def _phase(font_hi, ch, w, h, ox16, base, features, gamma, plain=False):
+    if plain:
+        cell = _ss_cell(font_hi, ch, w, h, ox16, base, features)
+        return cell.point(lambda v: alpha4(v, gamma)) if _centroid_x(cell) is not None else None
+    o = int(round(ox16))
+    true = _centroid_x(_ss_cell(font_hi, ch, w, h, o, base, features))
+    if true is None:
+        return None
+    true += (ox16 - o) / SS
+    best = None
+    for d in (0, -1, 1, -2, 2):
+        nib = _ss_cell(font_hi, ch, w, h, o + d, base, features).point(lambda v: alpha4(v, gamma))
+        c = _centroid_x(nib)
+        if c is None:
+            continue
+        err = abs(c - true)
+        if best is None or err < best[0] - 1e-9:
+            best = (err, nib)
+    return best and best[1]
+
+FIXED = "0123456789."
+WHOLE = "0123456789."
+
+def raster_font(spec, px, chars, tracking=0.0, gamma=1.0, tabular=True, kern_min=1, phases=1, plain=False):
+    assert phases in (1, 2, 4, 8)
+    font = open_font(spec, px)
+    font_hi = open_font(spec, px * SS)
+    asc, desc = font.getmetrics()
+    pad = px
+    cw, chh = px * 3, asc + desc + 2 * pad
+    base = pad + asc
+    feats = ["tnum"] if tabular and not plain else None
+    glyphs, adv, nat = {}, {}, {}
+    for ch in chars:
+        f = feats if ch.isdigit() else None
+        nat[ch] = adv[ch] = font_hi.getlength(ch, features=f) / SS + tracking * px
+    if tabular:
+        digits = [c for c in chars if c.isdigit()]
+        if digits:
+            wide = max(adv[c] for c in digits)
+            for c in digits:
+                adv[c] = wide
+        for c in chars:
+            if c in WHOLE:
+                adv[c] = float(max(1, round(adv[c])))
+    bot_max = 0
+    for ch in chars:
+        a16 = int(round(adv[ch] * 16))
+        f = feats if ch.isdigit() else None
+        shift = (adv[ch] - nat[ch]) / 2 if tabular and ch in WHOLE else 0.0
+        ph = []
+        for p in range(1 if ch in FIXED else phases):
+            nib = None if ch == " " else _phase(font_hi, ch, cw, chh, (pad + shift + p / phases) * SS, base, f, gamma, plain)
+            bb = nib and nib.getbbox()
+            if not bb:
+                ph.append((0, 0, 0, 0, b""))
+                continue
+            x0, y0, x1, y1 = bb
+            ph.append((x0 - pad, y0 - pad, x1 - x0, y1 - y0, pack(list(nib.crop(bb).tobytes()))))
+            bot_max = max(bot_max, y1 - pad)
+        glyphs[ch] = (a16, ph)
+    h = max(asc + desc, bot_max)
+    kern = {}
+    lens = {c: font_hi.getlength(c, features=feats) for c in chars if c != " "}
+    for a in chars:
+        for b in chars:
+            if a == " " or b == " ":
+                continue
+            if plain or (a.isdigit() and b.isdigit()):
+                continue
+            d = (font_hi.getlength(a + b, features=feats) - lens[a] - lens[b]) / SS
+            d16 = int(round(d * 16))
+            if abs(d16) >= kern_min:
+                kern[(a, b)] = max(-127, min(127, d16))
+    return {"h": h, "asc": asc, "glyphs": glyphs, "kern": kern, "px": px, "phases": phases}
+
+def raster_icon(spec, px, codepoint, gamma=1.0):
+    font = open_font(spec, px * SS)
+    img = render_cell(font, chr(codepoint), (px * SS, px * SS), 0, 0, anchor="la").reduce(SS)
+    return pack([alpha4(v, gamma) for v in img.tobytes()]), img.getbbox() is not None
+
+def c_array(name, ctype, values, per_line=16, fmt="{}"):
+    lines = [f"static const {ctype} {name}[{len(values)}] = {{"]
+    for i in range(0, len(values), per_line):
+        lines.append("    " + ", ".join(fmt.format(v) for v in values[i:i + per_line]) + ",")
+    lines.append("};")
+    return "\n".join(lines)

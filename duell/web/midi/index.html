@@ -1,0 +1,138 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     DUELL with an MPC, a Force or a Circuit Tracks (GitHub Pages). Copyright (C) 2026 OSCILL/R (DUELL). Part of DUELL, a modified version of Felucca. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUELL with MPC, Force and Circuit Tracks</title>
+<link rel="stylesheet" href="../brand.css">
+<style>
+  body { margin: 0; }
+  body main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; box-sizing: border-box; }
+  .pick { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 28px; }
+  .pick a { flex: 1 1 200px; text-align: center; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--fg); text-decoration: none; font-weight: 600; font-size: 18px; }
+  .pick a.on { border-color: var(--acc); color: var(--acc); }
+  .pick a.pdf { flex: 0 1 auto; background: var(--acc); border-color: var(--acc); color: #000; }
+  .js .side { display: none; } .js .side.on { display: block; }
+  .sh img { display: block; width: 260px; max-width: 70%; height: auto; } .sh .lb { display: none; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 14px 0 0; }
+  section { margin: 22px 0; }
+  .kn { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .k { position: relative; border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 10px; text-align: center; background: #000; min-width: 0; }
+  .k.m { border-color: var(--acc); }
+  .k small { display: block; color: var(--dim); font-size: 14px; line-height: 1.2; padding: 0 16px; }
+  .k b { display: block; font-size: 18px; line-height: 1.15; margin: 7px 0 4px; }
+  .k.m b { color: var(--acc); }
+  .k p { margin: 0; font-size: 14px; line-height: 1.25; text-wrap: balance; }
+  .num { position: absolute; left: 9px; top: 8px; color: var(--dim); font-size: 13px; line-height: 1.3; }
+  .key { color: var(--dim); font-size: 15px; margin: 8px 0; }
+  .key i { font-style: normal; color: var(--acc); }
+  ol, ul { padding-left: 22px; margin: 8px 0; } li { margin: 6px 0; }
+  .side footer { display: none; }
+  @media screen and (max-width: 640px) { .kn { grid-template-columns: repeat(2, 1fr); } }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    :root, :root:not(#brand) { --bg: #fff; --fg: #000; --dim: #444; --line: #999; --acc: #9414b8; --panel: #fff; color-scheme: light; }
+    html, body { background: #fff; color: #000; }
+    body main { max-width: none; padding: 0; } .pick { display: none; }
+    .js .side, .js .side.on, .side { display: flex; flex-direction: column; height: 272mm; break-inside: avoid; } #mpc { break-after: page; }
+    .sh { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2px solid var(--acc); padding-bottom: 4mm; }
+    .sh img { width: 62mm; max-width: none; } .sh .lw { display: none; } .sh .lb { display: block; }
+    h1 { font-size: 20pt; margin: 0; line-height: 1; }
+    section { margin: 5mm 0 0; padding: 0; border: 0; background: none; } h2 { font-size: 13pt; margin: 0 0 1.5mm; }
+    li, p { font-size: 11.5pt; line-height: 1.35; } li { margin: 1.2mm 0; }
+    .kn { gap: 2.5mm; margin: 3mm .3mm; } .k { background: #fff; padding: 2.5mm 1.5mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .k small { font-size: 9.5pt; } .k b { font-size: 13pt; margin: 1.5mm 0 1mm; } .k p { font-size: 10pt; } .num { font-size: 9pt; top: 2.5mm; } .key { font-size: 10pt; margin: 1mm 0; }
+    .side footer { display: block; margin-top: auto; font-size: 9pt; color: #444; }
+  }
+</style>
+<link rel="stylesheet" href="../header.css">
+</head>
+<body>
+<div class="sitebar"><div class="sb">
+ <div class="who"><a href="../"><img class="lg" src="../home/logo.webp" alt="DUELL"></a><a href="../#oscillr"><img class="byl" src="../home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
+ <nav aria-label="Pages"><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="../home/lrry.webp" alt="L/RRY"></a></nav>
+ <a class="in" href="../install/">Install</a>
+ <details><summary>Menu</summary><div><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
+</div></div>
+<main>
+<div class="pick"><a href="#mpc">Akai MPC and Force</a><a href="#circuit">Novation Circuit Tracks</a><a class="pdf" href="duell-mpc-force-circuit-tracks.pdf">Printable Sheet</a></div>
+<article class="side" id="mpc">
+<header class="sh"><div><img class="lw" src="../editor/img/duell-logo-white.png" alt="DUELL"><img class="lb" src="../editor/img/duell-logo-black.png" alt=""></div><h1>with Akai MPC and Force</h1></header>
+<section><h2>Set it up once</h2><ol>
+<li>Connect DUELL to a USB port of the MPC or Force.</li>
+<li>On DUELL, hold <b>HOME</b> to open SETTINGS, go to <b>MIDI</b> and set <b>MIDI PRESET</b> to <b>MPC/FORCE</b>.</li>
+<li>On the MPC or Force, make a MIDI track that sends to DUELL on <b>channel 1</b>. It plays part 1.</li>
+<li>For two different sounds, add a second MIDI track on <b>channel 2</b> for part 2, and set DUELL to <b>STEREO</b> or <b>DUEL</b> mode. In <b>LAYER</b> mode the first track plays both parts together.</li>
+</ol></section>
+<section><h2>The 16 Q-Links</h2><p class="key">Q-Link 1 is at the bottom left. The small text is the name the Force shows on a new MIDI track.</p>
+<div class="kn">
+<div class="k m"><span class="num">13</span><small>Soft Ped</small><b>TIMBRE</b><p>Right is brighter and richer</p></div>
+<div class="k"><span class="num">14</span><small>Sost</small><b>TWIN BLEND</b><p>From MULTI FILTER to TWIN FILTER</p></div>
+<div class="k m"><span class="num">15</span><small>Pmento</small><b>KILL</b><p>Left cuts the highs, right cuts the lows</p></div>
+<div class="k m"><span class="num">16</span><small>Sustain</small><b>SPACE</b><p>Right is more space, left is drier</p></div>
+<div class="k"><span class="num">9</span><small>Send 1</small><b>REVERB</b><p>How much reverb</p></div>
+<div class="k"><span class="num">10</span><small>Send 2</small><b>DELAY</b><p>How much delay</p></div>
+<div class="k"><span class="num">11</span><small>Send 3</small><b>CHORUS</b><p>How much chorus</p></div>
+<div class="k"><span class="num">12</span><small>Send 5</small><b>INSERT MIX</b><p>How much of the insert effect</p></div>
+<div class="k"><span class="num">5</span><small>Snd Control 4</small><b>MULTI RESONANCE</b><p>Resonance of the MULTI FILTER</p></div>
+<div class="k m"><span class="num">6</span><small>Snd Control 6</small><b>CHARACTER</b><p>Right is more aggressive</p></div>
+<div class="k m"><span class="num">7</span><small>Snd Control 3</small><b>ENV MACRO</b><p>Right is longer and softer, left is shorter</p></div>
+<div class="k m"><span class="num">8</span><small>Snd Control 5</small><b>MOTION</b><p>Right is stronger, faster LFOs</p></div>
+<div class="k"><span class="num">1</span><small>Volume</small><b>LEVEL</b><p>Volume of the part</p></div>
+<div class="k"><span class="num">2</span><small>Pan</small><b>PAN</b><p>Left and right</p></div>
+<div class="k m"><span class="num">3</span><small>Expression</small><b>MORPH</b><p>From End A to End B</p></div>
+<div class="k m"><span class="num">4</span><small>Modulation</small><b>FILTER MACRO</b><p>Right opens the filters, left closes them</p></div>
+</div>
+<p class="key"><i>Violet</i> = one knob that moves several settings at once. In the middle it changes nothing. MORPH starts at End A, all the way left.</p></section>
+<section><h2>Good to know</h2><ul>
+<li><b>Pads:</b> they play in DUELL's own range, so you don't have to change the octave.</li>
+<li><b>Tempo:</b> DUELL follows the MPC's or Force's clock, START and STOP. To ignore START and STOP, set <b>MIDI START/STOP</b> to OFF in SETTINGS &gt; MIDI.</li>
+<li><b>Another knob for something else?</b> <b>MIDI LEARN</b> in SETTINGS &gt; MIDI teaches it to DUELL.</li>
+</ul></section>
+<footer>oscillr.github.io/DUELL &middot; by OSCILL/R</footer>
+</article>
+<article class="side" id="circuit">
+<header class="sh"><div><img class="lw" src="../editor/img/duell-logo-white.png" alt="DUELL"><img class="lb" src="../editor/img/duell-logo-black.png" alt=""></div><h1>with Novation Circuit Tracks</h1></header>
+<section><h2>Set it up once</h2><ol>
+<li>Connect the Circuit Tracks' <b>MIDI Out</b> to the FM-1's MIDI input. You need an adapter cable, from the round 5-pin socket to the small jack.</li>
+<li>On DUELL, hold <b>HOME</b> to open SETTINGS, go to <b>MIDI</b> and set <b>MIDI PRESET</b> to <b>CIRCUIT TRACKS</b>.</li>
+<li>On the same page, set <b>PART 1 CHANNEL</b> to <b>3</b> and <b>PART 2 CHANNEL</b> to <b>4</b>.</li>
+<li>On the Circuit Tracks, use the <b>MIDI 1</b> track for part 1 and the <b>MIDI 2</b> track for part 2, with any of the default templates. For two different sounds, set DUELL to <b>STEREO</b> or <b>DUEL</b> mode. In <b>LAYER</b> mode the MIDI 1 track plays both parts together.</li>
+</ol></section>
+<section><h2>The 8 Macro knobs</h2><p class="key">The small text is what is printed on the Circuit Tracks.</p>
+<div class="kn">
+<div class="k m"><span class="num">1</span><small>Oscillator</small><b>TIMBRE</b><p>Right is brighter and richer</p></div>
+<div class="k m"><span class="num">2</span><small>Oscillator Mod</small><b>MORPH</b><p>From End A to End B</p></div>
+<div class="k m"><span class="num">3</span><small>Amp Envelope</small><b>ENV MACRO</b><p>Right is longer and softer, left is shorter</p></div>
+<div class="k"><span class="num">4</span><small>Filter Envelope</small><b>FILTER ENV DEPTH</b><p>How far the envelope moves the filter</p></div>
+<div class="k m"><span class="num">5</span><small>Filter Frequency</small><b>FILTER MACRO</b><p>Right opens the filters, left closes them</p></div>
+<div class="k"><span class="num">6</span><small>Resonance</small><b>MULTI RESONANCE</b><p>Resonance of the MULTI FILTER</p></div>
+<div class="k m"><span class="num">7</span><small>Modulation</small><b>MOTION</b><p>Right is stronger, faster LFOs</p></div>
+<div class="k m"><span class="num">8</span><small>FX</small><b>CHARACTER</b><p>Right is more aggressive</p></div>
+</div>
+<p class="key"><i>Violet</i> = one knob that moves several settings at once. In the middle it changes nothing. MORPH starts at End A, all the way left.</p></section>
+<section><h2>Good to know</h2><ul>
+<li><b>Recording:</b> your knob moves can be recorded on the Circuit Tracks, and they play back on DUELL.</li>
+<li><b>Tempo:</b> DUELL follows the Circuit Tracks' clock, START and STOP. To ignore START and STOP, set <b>MIDI START/STOP</b> to OFF in SETTINGS &gt; MIDI.</li>
+<li><b>Another knob for something else?</b> <b>MIDI LEARN</b> in SETTINGS &gt; MIDI teaches it to DUELL.</li>
+</ul></section>
+<footer>oscillr.github.io/DUELL &middot; by OSCILL/R</footer>
+</article>
+</main>
+<script>
+(function () {
+  var s = document.querySelectorAll('.side'), l = document.querySelectorAll('.pick a:not(.pdf)');
+  function show() {
+    var id = location.hash === '#circuit' ? 'circuit' : 'mpc', i;
+    for (i = 0; i < s.length; i++) s[i].classList.toggle('on', s[i].id === id);
+    for (i = 0; i < l.length; i++) l[i].classList.toggle('on', l[i].getAttribute('href') === '#' + id);
+    scrollTo(0, 0);
+  }
+  document.documentElement.classList.add('js');
+  addEventListener('hashchange', show); show();
+})();
+</script>
+</body>
+</html>

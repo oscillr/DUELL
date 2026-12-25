@@ -1,0 +1,157 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     The DUELL home page (GitHub Pages). Copyright (C) 2026 OSCILL/R (DUELL). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DUELL - MultiMorphing Bitimbral Synthesizer by OSCILL/R</title>
+<meta name="description" content="DUELL turns the M-VAVE FM-1 and SMK-37 into two synths in one small box. Play it in your browser.">
+<style>:root{--bg:#120b26;--bar:rgba(18,11,38,.86);--panel:#1a1233;--fg:#fffbff;--soft:#c3b9d6;--line:#2d2250;--edge:#46376f;--btn:rgba(18,11,38,.7);--acc:#dc38ff;--acc2:#e873ff;--two:#ff1c8b;--ink:#120b26;--try:#ff6a1a;color-scheme:dark}
+.hero .unit{width:108%;max-width:none;height:auto;margin-left:-5%}
+.smk{display:flex;justify-content:center}.smk .scr{width:300px;height:300px;margin:10px}
+@media(max-width:760px){.hero .unit{width:102%;margin-left:-1%}}.keyboard{margin:56px auto 0;width:min(540px,100%);height:auto}.setup{margin-top:48px}.btn.main.two{background:var(--two);border-color:var(--two)}.btn.main.two:hover{background:#ff4aa3;border-color:#ff4aa3}</style>
+<link rel="stylesheet" href="site.css"><link rel="stylesheet" href="header.css">
+</head>
+<body data-lines="122,98,232;214,92,158">
+<div class="sitebar stick"><div class="sb">
+ <div class="who"><a href="./"><img class="lg" src="home/logo.webp" alt="DUELL"></a><a href="#oscillr"><img class="byl" src="home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
+ <nav aria-label="Pages"><a href="emu/">Emulator</a><a href="editor/">Editor</a><a href="manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="home/lrry.webp" alt="L/RRY"></a></nav>
+ <a class="in" href="install/">Install</a>
+ <details><summary>Menu</summary><div><a href="emu/">Emulator</a><a href="editor/">Editor</a><a href="manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
+</div></div>
+<main>
+<div class="hero"><canvas class="lines" data-draw="waves" aria-hidden="true"></canvas><div class="w">
+ <div>
+  <h1><img class="logo" src="home/logo.webp" alt="DUELL"><img class="desc" src="home/descriptor.webp" alt="MultiMorphing Bitimbral Synthesizer"></h1>
+  <p class="by"><a href="#oscillr"><img src="home/by-oscillr.svg" alt="by OSCILL/R"></a></p>
+  <p class="lead"><b>Two synths in one small box.</b> Two complete parts, three ways to play them together, and a morph that glides between two versions of every sound.</p>
+  <div class="btns"><a class="btn main" href="emu/">Play it in your browser</a><a class="btn" href="install/">Install DUELL</a></div>
+  <p class="fine">DUELL 1.6.2 for the <span class="n">M-VAVE FM-1</span> and <span class="n">SMK-37</span></p>
+ </div>
+ <img class="unit" src="home/unit.webp" alt="A purple FM-1 with DUELL on its screen">
+</div></div>
+
+<section id="watch" class="watch" aria-label="Videos"><div class="w films">
+ <div><div class="stage"><iframe src="https://www.youtube.com/embed/GaO4BiVt8RI?rel=0" title="DUELL 1.6 Tutorial" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  <h3>DUELL 1.6 Tutorial</h3><p>Turn your <span class="n">FM-1</span> into two synths.</p>
+  <div class="btns"><a class="btn" href="manual/">Read the manual</a></div></div>
+ <div id="duellganger"><div class="stage"><a href="https://www.youtube.com/@oscillr"><img src="home/video-duellganger.webp" alt="The DUELLGANGER video"></a></div>
+  <h3>A tribute to famous synth sounds and to the artists who made them</h3><p>128 patches and 16 multis, each multi with its own riff. The sounds are inspired by the originals. They are not meant to be exact copies.</p>
+  <div class="btns"><a class="btn main two" href="editor/backup.html">Get DUELLGANGER</a></div>
+  <p class="fine">It replaces the patches, multis and patterns on the unit. The page makes a safety backup first.</p></div>
+</div></section>
+
+<section><div class="w">
+ <h2>Two parts, <b>three modes</b></h2>
+ <ul class="three">
+  <li><canvas data-draw="mode" data-mode="layer" aria-hidden="true"></canvas><h3>LAYER</h3><p>Both parts combined, with velocity crossfade and key split. Perfect for complex sounds and DAWless performances.</p></li>
+  <li><canvas data-draw="mode" data-mode="duel" aria-hidden="true"></canvas><h3>DUEL</h3><p>Dual mono. Part 1 hard left, part 2 hard right. Fully isolated for use with your external effects.</p></li>
+  <li><canvas data-draw="mode" data-mode="stereo" aria-hidden="true"></canvas><h3>STEREO</h3><p>Both parts in one stereo field, obviously.</p></li>
+ </ul>
+</div></section>
+
+<section class="band"><div class="w morph">
+ <canvas id="morph" width="720" height="720" data-src="home/morph.webp" role="img" aria-label="DUELL's MORPH page moving from A to B"></canvas>
+ <div>
+  <h2><b>MORPH</b> from A to B</h2>
+  <p class="lead">Glide between two versions of the same patch. Mad drones, crazy complex results. A smart randomizer creates new variants from your starting point, and you can edit them.</p>
+  <label class="fader"><span>A</span><input id="fader" type="range" min="0" max="42" step="any" value="21" aria-label="MORPH"><span>B</span></label>
+  <p class="fine">Move the fader: this is DUELL's real screen.</p>
+ </div>
+</div></section>
+
+<section><div class="w">
+ <h2>Start in <b>three steps</b></h2>
+ <ol class="three steps">
+  <li><h3>1. Try it</h3><p>Play DUELL in your browser, no <span class="n">FM-1</span> needed.</p><a class="btn" href="emu/">Open the emulator</a></li>
+  <li><h3>2. Install it</h3><p>Use Chrome or Edge on a computer and a USB data cable. Save a backup, press Install and wait for Done. The same page takes you back to the official firmware.</p><a class="btn" href="install/">Open the installer</a></li>
+  <li><h3>3. Play it</h3><p>Turn PRESETS to hear the patches. Press HOME for MORPH, roll a new B and glide.</p><a class="btn" href="manual/">Read the manual</a></li>
+ </ol>
+ <p class="fine">Install at your own risk. If something goes wrong, <a href="manual/#recovery">here is how to recover</a>.</p>
+</div></section>
+
+<section id="features" class="band"><div class="w">
+ <h2>What is <b>in it</b></h2>
+ <ul class="grid">
+  <li><img class="scr" src="home/screen-engine.png" alt="The ENGINE page"><h3>Ten engines</h3><p>ANALOG, PHASE, LOFI, VOICE, TRIO, WHEEL, PHYSICAL, NOISE, FM6 and WAVE. Load your own wavetables.</p></li>
+  <li><img class="scr" src="home/screen-filter.png" alt="The TWIN FILTER page"><h3>Two filters</h3><p>MULTI FILTER and TWIN FILTER on every note, in series or parallel, with LADDER and COMB.</p></li>
+  <li><img class="scr" src="home/screen-matrix.png" alt="The MATRIX page"><h3>Modulation</h3><p>Two envelopes, two LFOs, a CYCLE envelope and an 8-slot matrix for each part, note by note.</p></li>
+  <li><img class="scr" src="home/screen-macros.png" alt="The MACROS page"><h3>MACROS</h3><p>One knob, many settings. The middle is always your patch as saved.</p></li>
+  <li><img class="scr" src="home/screen-perform.png" alt="The PERFORM page"><h3>PERFORM</h3><p>Hold FX and the 16 keys become effects. Hold a key, the effect plays.</p></li>
+  <li><img class="scr" src="home/screen-sequencer.png" alt="The SEQUENCER page"><h3>Arp and sequencer</h3><p>Each part has its own arp and a step pattern of up to 64 steps.</p></li>
+  <li><img class="scr" src="home/screen-reverb.png" alt="The REVERB page"><h3>Effects</h3><p>Insert, EQ and ducker for each part. CHORUS, DELAY and six REVERB types for both.</p></li>
+  <li><img class="scr" src="home/screen-patches.png" alt="The PATCHES page"><h3>Patches</h3><p>128 patches, 16 multis and 32 patterns to start from.</p></li>
+ </ul>
+</div></section>
+
+<section><div class="w">
+ <h2>Edit it <b>on your computer</b></h2>
+ <p class="lead">Part 1 and part 2 side by side in your browser, while the unit plays. Manage your patches, load wavetables and back up everything.</p>
+ <a href="editor/"><img class="shot wide" src="home/editor.webp" alt="The DUELL web editor"></a>
+ <div class="btns"><a class="btn" href="editor/">Open the editor</a></div>
+</div></section>
+
+<section class="band"><div class="w">
+ <h2>With your <b>MPC, Force or Circuit Tracks</b></h2>
+ <p class="lead">DUELL asks what you play it with and sets itself up. The <span class="n">Q-Links</span> or the Circuit's knobs turn the macros.</p>
+ <div class="btns"><a class="btn" href="midi/">How to connect them</a></div>
+</div><div class="w films setup">
+ <div><div class="stage"><iframe src="https://www.youtube.com/embed/C7rwugeJlj8?rel=0" title="DUELL with the Akai MPC and Force" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  <h3>Akai MPC and Force</h3></div>
+ <div><div class="stage"><iframe src="https://www.youtube.com/embed/H2sbmrl6-ZU?rel=0" title="DUELL with the Novation Circuit Tracks" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  <h3>Novation Circuit Tracks</h3></div>
+</div></section>
+
+<section><div class="w side flip">
+ <div>
+  <h2>On the <b><span class="n">SMK-37</span></b> too</h2>
+  <p class="lead">The same DUELL runs on the <span class="n">SMK-37 Pro</span>, <span class="n">SMK-37 Elite</span> and <span class="n">MKE-P37</span>. Both parts on one screen, faders for LEVEL and MORPH, and 16 pads for the PERFORM effects.</p>
+  <div class="btns"><a class="btn" href="cheatsheet/smk37/">SMK-37 Cheat Sheet</a></div>
+ </div>
+ <div class="smk"><img class="scr" src="home/screen-smk37.png" alt="DUELL's mixer on the SMK-37"></div>
+</div><div class="w"><img class="keyboard" src="home/smk37.webp" alt="The M-VAVE SMK-37 Elite with DUELL on its screen"></div></section>
+
+<section class="band"><div class="w">
+ <h2>On a bigger screen, <b>or read aloud</b></h2>
+ <div class="also" style="border:0;margin-top:20px;padding-top:20px">
+  <div><h3><a href="https://apps.apple.com/app/fm-1-live/id6836087409"><span class="n">FM-1</span> Live</a></h3><p>DUELL's screen, buttons, keys and knobs on your iPhone, iPad, Mac or Android.</p></div>
+  <div><h3><a href="https://github.com/pfkellogg/fm1-big-screen-builds"><span class="n">FM-1</span> Big Screen</a></h3><p>The screen on your computer or phone over USB. You can play the <span class="n">FM-1</span> from it.</p></div>
+  <div><h3><a href="https://charlesvestal.github.io/fm1-reader/"><span class="n">FM-1</span> Screen Reader</a></h3><p>DUELL says what is on its screen, through your screen reader or the page's voice.</p></div>
+ </div>
+</div></section>
+
+<section id="oscillr"><div class="w">
+ <div class="maker">
+  <img class="record" src="home/oscillr-record.webp" alt="The OSCILL/R record">
+  <div>
+   <h2><img class="wm" src="home/oscillr.svg" alt="OSCILL/R"></h2>
+   <p class="hi">Hi, I'm OSCILL/R, and I make synths out of synths.</p>
+   <p>It started with one I was building for myself on a Teensy, a little circuit board. Now a version of it lives inside the <span class="n">FM-1</span>. It's called L/RRY, and it's for people who like crazy stereo sounds. (I'm making it for the MPC as well)</p>
+   <p>DUELL is the other one: two synths in one small box. Roll the dice on a patch, and if you like what comes out better than what you had, keep it.</p>
+   <p>I read what you write to me, and some of it turns straight into fixes or features. So try them, break them, and tell me what you think, good or bad.</p>
+   <div class="btns"><a class="btn" href="https://oscillr.github.io/LRRY/">Meet L/RRY</a><a class="btn" href="https://www.youtube.com/@oscillr">YouTube</a></div>
+  </div>
+ </div>
+ <div class="patreon">
+  <div class="ask"><p>If you want to help me spend more time on sounds and synths, you can support me.</p><a class="btn main" href="https://www.patreon.com/oscillr">Support me on Patreon</a></div>
+  <ul class="gives">
+   <li><h3>Hands-on help</h3><p>Lost in DUELL or L/RRY? Write to me and we'll work it out together.</p></li>
+   <li><h3>A new patch bank every month</h3><p>Made from what you ask for.</p></li>
+   <li><h3>Sneak peeks</h3><p>See and hear what's coming before everybody else.</p></li>
+   <li><h3>Special thanks</h3><p>Your name goes on the list of people who keep this going.</p></li>
+  </ul>
+ </div>
+</div></section>
+</main>
+<footer><div class="w">
+ <div class="top">
+  <ul><li><b>Learn</b></li><li><a href="manual/">Manual</a></li><li><a href="cheatsheet/"><span class="n">FM-1</span> Cheat Sheet</a></li><li><a href="cheatsheet/smk37/"><span class="n">SMK-37</span> Cheat Sheet</a></li><li><a href="midi/">MPC, Force, Circuit</a></li></ul>
+  <ul><li><b>Get it</b></li><li><a href="install/">Installer</a></li><li><a href="https://github.com/oscillr/DUELL/releases">Releases</a></li><li><a href="https://github.com/oscillr/DUELL">Source code</a></li><li><a href="https://github.com/oscillr/DUELL/issues/new/choose">Report a bug</a></li></ul>
+  <ul><li><b>More by OSCILL/R</b></li><li><a href="https://oscillr.github.io/LRRY/">L/RRY</a></li><li><a href="https://www.youtube.com/@oscillr">YouTube</a></li></ul>
+ </div>
+ <p class="legal">DUELL is based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita, Hügelton Instruments. GPL-3.0, no warranty. <a href="https://github.com/oscillr/DUELL/blob/main/CREDITS.md">All credits</a>. Not affiliated with M-VAVE. All product names belong to their owners.</p>
+</div></footer>
+<script src="site.js"></script>
+</body>
+</html>

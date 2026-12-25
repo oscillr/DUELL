@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+.man{display:grid;grid-template-columns:230px minmax(0,1fr);gap:64px;align-items:start}
+.man main{padding:56px 0 40px;max-width:860px}
+.man h1{margin:0;font-size:clamp(46px,6vw,76px);line-height:1;font-weight:700;letter-spacing:-.01em}
+.man section{padding:56px 0 0}
+.man h2{font-size:clamp(32px,3.6vw,42px);font-weight:700;padding-top:22px;border-top:3px solid var(--acc)}
+.man h3{margin-top:38px}
+.man p,.man .dots,.man .num{margin-top:14px;max-width:40em;text-wrap:pretty}
+.man p,.man li,.man dd,.man td{color:var(--soft)}
+.man b,.man dt,.man h4{color:var(--fg);font-weight:700}
+.man main a{color:var(--fg)}
+.man .dots li,.man .num li{margin-top:8px;padding-left:24px;position:relative}
+.man .dots li:before{content:"";position:absolute;left:4px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.man .num{counter-reset:n}.man .num li{counter-increment:n;padding-left:36px}
+.man .num li:before{content:counter(n);position:absolute;left:0;top:.1em;width:24px;height:24px;border-radius:50%;background:var(--acc);color:var(--ink);font-weight:700;font-size:16px;line-height:24px;text-align:center}
+.man .note{font-size:20px;line-height:1.45;border-left:3px solid var(--acc);padding:2px 0 2px 18px;color:var(--fg)}
+.man kbd{display:inline-block;padding:0 7px;border-radius:5px;background:#c9c5cf;color:#0c0b0b;font:600 .82em/1.45 "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.toc{position:sticky;top:64px;max-height:calc(100vh - 64px);overflow:auto;padding:56px 0 24px;font-size:17px}
+.toc summary{display:none}
+.toc a{display:block;padding:5px 0 5px 14px;border-left:2px solid var(--line);color:var(--soft);text-decoration:none}
+.toc a:hover{color:var(--fg)}.toc a[aria-current]{color:var(--fg);border-color:var(--acc);font-weight:600}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,258px);gap:32px 34px;margin-top:30px}
+.shots figure{width:258px}.shots .scr{margin:9px}
+.shots figcaption{margin:20px 9px 0;font-size:17px;line-height:1.4;color:var(--soft)}
+.kv{margin:22px 0 0}.kv div{display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px;padding:11px 0;border-top:1px solid var(--line)}
+.kv dd{margin:0}
+.pgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:24px}
+.pg{padding:14px 18px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.pg h4{margin:0 0 6px;font-size:19px}.pg li{display:grid;grid-template-columns:26px minmax(0,1fr);font-size:17px;line-height:1.35;padding:3px 0}
+.pg i{width:18px;height:18px;margin-top:2px;border-radius:50%;background:var(--fg);color:var(--ink);font:700 13px/18px "Barlow Semi Condensed",sans-serif;text-align:center}
+.tw{margin-top:22px;overflow-x:auto}.man table{border-collapse:collapse;width:100%;font-size:17px}
+.man th{text-align:left;color:var(--fg);padding:8px 14px 8px 0}.man td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top}
+.man td:first-child{color:var(--fg);font-weight:600}
+.path{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;color:var(--soft);font-size:17px;align-items:center}
+.path span{padding:5px 12px;border-radius:8px;background:var(--panel);border:1px solid var(--line);color:var(--fg)}
+@media(max-width:960px){
+.man{display:block}.man main{padding-top:28px}.man section{padding-top:44px}
+.toc{position:static;max-height:none;padding:20px 0 0}.toc summary{display:block;cursor:pointer;padding:12px 16px;border:1px solid var(--edge);border-radius:10px;color:var(--fg);font-weight:700}
+.toc ol{margin-top:10px}.toc a{padding:9px 14px}
+}
+@media(max-width:620px){
+.shots{display:flex;overflow-x:auto;gap:14px;margin-inline:-20px;padding:2px 11px 10px;scroll-snap-type:x proximity}.shots figure{flex:none;scroll-snap-align:center}
+.kv div{grid-template-columns:1fr;gap:2px}
+}
+@media print{.toc{display:none}.man{display:block}body{background:#fff;color:#000}.man *{color:#000!important}}

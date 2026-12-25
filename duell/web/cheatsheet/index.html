@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>DUELL FM-1 Cheat Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,600;0,700;1,400;1,700&family=Krona+One&family=Oswald:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120b26;--panel:#1e1330;--fg:#f2eefa;--mute:#b9b0d0;--line:#2e1b4e;--pink:#fe8cc1;--vio:#8a3ebf;--vio2:#6545b7;--acc:#fe8cc1;--chip:#2e1b4e;--chipfg:#f2eefa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 "DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px}
+header{padding:18px 0 10px;border-bottom:2px solid var(--vio2)}
+header h1{margin:0;font:400 clamp(40px,9vw,72px)/1 "Krona One","DM Sans",sans-serif;letter-spacing:.01em;color:var(--fg)}
+header .tag{margin:10px 0 0;font-size:clamp(16px,3.4vw,22px);text-transform:uppercase;color:var(--fg)}
+header .tag i{font-weight:400}header .tag b{font-weight:700}
+header .by{margin:12px 0 0}header .by img{display:block;height:22px;width:auto}
+header .sub{margin:8px 0 0;color:var(--mute)}
+header .stamp{margin:4px 0 0;font-size:12px;color:var(--mute)}
+.bar{margin:12px 0 4px}
+button{font:inherit;font-family:"Oswald","DM Sans",sans-serif;font-weight:600;letter-spacing:.08em;padding:6px 18px;border:0;background:var(--pink);color:#0e0c1b;border-radius:10px;cursor:pointer}
+button:hover{background:#ffa6d0}
+.cols{columns:2 420px;column-gap:24px}
+section{break-inside:avoid;margin:0 0 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 14px 10px}
+h2{font:600 16px/1.2 "Oswald","DM Sans",sans-serif;margin:10px 0 4px;padding-bottom:3px;border-bottom:2px solid var(--vio);color:var(--pink);text-transform:uppercase;letter-spacing:.1em}
+.row{display:grid;grid-template-columns:42% 1fr;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+.g{font-weight:600}
+.g b{display:inline-block;padding:0 6px;border-radius:5px;background:var(--chip);color:var(--chipfg);border:1px solid var(--vio2);font-size:.92em}
+.e{color:var(--fg)}
+ul{margin:4px 0 0;padding-left:18px}
+li{margin:3px 0;break-inside:avoid}
+li::marker{color:var(--pink)}
+.dg{display:grid;gap:5px;margin:6px 0 4px;font-size:.85em;text-align:center}
+.dg .r{display:flex;gap:5px;align-items:stretch}
+.dg .r>div{flex:1;border:1px solid var(--vio2);border-radius:6px;padding:3px 2px;background:var(--chip)}
+.dg .scr{flex:1.6;color:var(--mute)}
+.dg .keys{border-style:dashed}
+footer{margin-top:10px;font-size:12px;color:var(--mute)}
+@media (max-width:560px){.row{grid-template-columns:1fr;gap:2px}section{padding:4px 12px 10px}}
+header .logo{display:block;width:300px;max-width:100%;height:auto}
+header .desc{display:block;width:210px;max-width:100%;height:auto;margin:22px 0 6px}
+@media print{
+ header .logo,header .desc{filter:invert(1)}
+ header .logo{width:200px} header .desc{width:150px;margin:10px 0 4px}
+ @page{size:A4;margin:8mm}
+ :root{--bg:#fff;--panel:#fff;--fg:#000;--mute:#333;--line:#bbb;--acc:#b0206a;--pink:#d6247f;--vio:#6a2c9a;--vio2:#6a2c9a;--chip:#fff;--chipfg:#000}
+ body{font-size:9pt;line-height:1.15;background:#fff;color:#000}
+ main{max-width:none;padding:0}
+ header{padding:0 0 1.5mm;border-bottom:1.5px solid var(--vio)}
+ header h1{font-size:20pt;color:#000}
+ header .tag{font-size:10pt;margin-top:1mm;color:#000}
+ header .by{margin-top:.5mm}header .by img{height:9pt;filter:invert(1)}
+ header .sub{margin-top:1mm}
+ header .sub,header .stamp,footer{font-size:9pt}
+ .bar{display:none}
+ footer{display:none}
+ .cols{columns:2;column-gap:5mm}
+ section{break-inside:auto;margin:0 0 1.2mm;border:0;border-radius:0;padding:0;background:#fff}
+ h2{font-size:10pt;margin:2mm 0 1mm;color:var(--vio);border-bottom-color:var(--pink)}
+ .row{padding:.3px 0;gap:4px;grid-template-columns:34% 1fr}
+ .g b{border-color:var(--vio)}
+ li{margin:0}
+}
+</style>
+<link rel="stylesheet" href="../header.css">
+</head>
+<body>
+<div class="sitebar"><div class="sb">
+ <div class="who"><a href="../"><img class="lg" src="../home/logo.webp" alt="DUELL"></a><a href="../#oscillr"><img class="byl" src="../home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
+ <nav aria-label="Pages"><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="../home/lrry.webp" alt="L/RRY"></a></nav>
+ <a class="in" href="../install/">Install</a>
+ <details><summary>Menu</summary><div><a href="../emu/">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
+</div></div>
+
+<main>
+<header>
+ <h1><a href="../"><img class="logo" src="../editor/img/duell-logo-white.png" alt="DUELL"></a></h1>
+ <p class="tag"><img class="desc" src="../editor/img/multimorphing-bitimbral-white.png" alt="MultiMorphing Bitimbral Synthesizer"></p>
+ <p class="by"><img src="../home/by-oscillr.svg" alt="by OSCILL/R"></p>
+ <p class="sub">FM-1 Cheat Sheet</p>
+ <p class="stamp">DUELL 1.6.2 &middot; <a href="smk37/" style="color:var(--pink)">SMK-37 Cheat Sheet</a></p>
+ <p class="bar"><button type="button" onclick="window.print()">Print</button></p>
+</header>
+
+<div class="cols">
+
+<section>
+<h2>Part marker</h2>
+<svg viewBox="0 0 440 150" width="100%" role="img" aria-label="The part marker at the top of a page: part number, morph end letter, voices" style="display:block;max-width:440px;color:var(--fg);font:12px/1.2 sans-serif">
+<g fill="none" stroke="var(--mute)" stroke-width="1"><path d="M160 46V70H205"/><path d="M100 46V96H205"/><path d="M40 46V122H205"/></g>
+<rect x="10" y="10" width="180" height="36" rx="18" fill="var(--pink)"/>
+<path d="M70 11H172A17 17 0 0 1 172 45H70Z" fill="var(--chip)"/>
+<g text-anchor="middle" font-size="18" font-weight="700"><text x="40" y="35" fill="#fff">1</text><text x="100" y="35" fill="currentColor">A</text><text x="160" y="35" fill="currentColor">8</text></g>
+<g fill="currentColor"><text x="212" y="50">In POLY: the notes this part can still play.</text><text x="212" y="66">It drops while the other part plays.</text><text x="212" y="82">M, L in MONO, LEGATO.</text>
+<text x="212" y="100">The letter shows which morph end you edit, A or B.</text>
+<text x="212" y="126">The number marks part 1 or part 2.</text></g>
+</svg>
+</section>
+
+<section>
+<h2>Getting around</h2>
+<div class="row"><div class="g">Turn <b>SELECT</b></div><div class="e">Switches between the pages of a module; in lists and SETTINGS it moves the row.</div></div>
+<div class="row"><div class="g">Tap <b>FX</b> / <b>SEL</b> / <b>ENV</b> / <b>LFO</b> / <b>EDIT</b> / <b>GLO</b> / <b>ARP</b> / <b>SEQ</b></div><div class="e">Switches between the modules.</div></div>
+<div class="row"><div class="g">Tap <b>HOME</b></div><div class="e">MORPH page; turn <b>SELECT</b> for MACROS 1/2 and 2/2.</div></div>
+<div class="row"><div class="g">Hold <b>HOME</b></div><div class="e">Opens SETTINGS: <b>SELECT</b> moves, <b>OCT+</b> opens, <b>OCT-</b> goes back, <b>HOME</b> closes.</div></div>
+<div class="row"><div class="g">Press <b>ALGORITHM</b></div><div class="e">Selects the part you edit. On MORPH, MACROS and PERFORM: PART 1, BOTH, PART 2; each multi remembers it.</div></div>
+<div class="row"><div class="g">Hold <b>EDIT</b> / <b>LFO</b> / <b>ENV</b> / <b>ARP</b> / <b>GLO</b> / <b>SEQ</b> / <b>REC</b></div><div class="e">Quick page: the four knobs become performance controls. Let go to go back.</div></div>
+<div class="row"><div class="g">Hold <b>FX</b></div><div class="e">PERFORM page: knob 1 is DEPTH, knobs 2, 3 and 4 are your picks (SETTINGS &gt; PERFORM). Tap <b>FX</b> to leave.</div></div>
+<div class="row"><div class="g">Hold <b>SEL</b></div><div class="e">QUICK MACRO: the four knobs play four macros, picked in SETTINGS &gt; PERFORM. Let go to go back.</div></div>
+<div class="row"><div class="g">Hold <b>OCT-</b> + turn a knob</div><div class="e">Resets that knob's card to its default. In a dialog or SETTINGS <b>OCT-</b> means back / no, <b>OCT+</b> do it / yes.</div></div>
+</section>
+
+<section>
+<h2>Playing</h2>
+<div class="row"><div class="g">Tap <b>OCT-</b> / <b>OCT+</b></div><div class="e">Octave down / up of the keys. Both together reset the octave to 0.</div></div>
+<div class="row"><div class="g">Tap <b>REC</b> (not on sequencer pages)</div><div class="e">HOLD for both parts. Tap again to release.</div></div>
+<div class="row"><div class="g">Tap <b>PLAY/STOP</b></div><div class="e">Stopped: starts when you let go. Running: stops at once.</div></div>
+<div class="row"><div class="g">Hold <b>PLAY/STOP</b>, or press it twice</div><div class="e">STOP ALL: silences everything, delay, chorus and reverb tails too.</div></div>
+<div class="row"><div class="g">Hold <b>GLO</b> + <b>OCT-</b> / <b>OCT+</b></div><div class="e">Mutes / unmutes part 1 / part 2.</div></div>
+<div class="row"><div class="g">Mod wheel (CC1)</div><div class="e">Moves the MORPH fader.</div></div>
+</section>
+
+<section>
+<h2>Sound</h2>
+<div class="row"><div class="g">MORPH page</div><div class="e">Knob 1 glides from End A to End B. Knob 2 ROLL: turn left to roll End A, right to roll End B. Knob 3 UNDO goes back up to 2 rolls. End B is saved exactly as it sounds, with the patch.</div></div>
+<div class="row"><div class="g">MACROS</div><div class="e">TIMBRE, ENV MACRO, FILTER MACRO, CHARACTER and MOTION, with MORPH, SPACE and KILL. The middle is the sound as saved; loading a sound puts them back. MIDI CC 56 to 62.</div></div>
+<div class="row"><div class="g">UNISON (<b>EDIT</b>, VOICE 1/3)</div><div class="e">2x or 3x on every note, chords too. 4x and 5x in MONO and LEGATO: one note on 4 or 5 voices. UNISON DETUNE spreads them.</div></div>
+<div class="row"><div class="g">Chords in POLY</div><div class="e">Velocity, key, random and the envelopes move each note on its own. <b>LFO</b>, TRIGGER at EACH NOTE: every note has its own LFO.</div></div>
+</section>
+
+<section>
+<h2>Sequencer / patterns</h2>
+<div class="row"><div class="g"><b>ARP</b> page 1/3, MODE SEQUENCE</div><div class="e">ORDER plays the steps FORWARD, REVERSE, PING-PONG or RANDOM.</div></div>
+<div class="row"><div class="g">Turn a knob with <b>REC</b> armed</div><div class="e">Records a parameter lock. Tap <b>SEQ</b>, turn <b>SELECT</b> to PARAMETER LOCKS to change or delete them.</div></div>
+<div class="row"><div class="g">Hold <b>SEQ</b></div><div class="e">QUICK SEQ tools on the white keys from F3.</div></div>
+</section>
+
+<section>
+<h2>Saving &amp; loading</h2>
+<div class="row"><div class="g">Tap <b>SAVE</b></div><div class="e">Opens the page that fits: PATTERNS on a sequencer page, otherwise MULTIS in LAYER and PATCHES in DUEL and STEREO. <b>SELECT</b> moves between PATCHES, PATTERNS, MULTIS, TOOLS.</div></div>
+<div class="row"><div class="g">Hold <b>SAVE</b></div><div class="e">Overwrites the slot your sound came from; <b>OCT+</b> yes, <b>OCT-</b> no. On the MORPH page with TARGET BOTH, each part goes over its own slot.</div></div>
+<div class="row"><div class="g">MIDI program change</div><div class="e">LAYER: program 0 to 15 on part 1's channel loads multis M01 to M16 (bank 0). DUEL and STEREO: bank 0, program n loads entry n of the PATCHES list; bank 1, program n loads patch slot n.</div></div>
+<div class="row"><div class="g">Backup (installer page or editor Backup page)</div><div class="e">Saves patches, multis, patterns, user wavetables and settings. A flash keeps your saved data; back up before every flash. Room for 128 patches, 16 multis (M01 to M16), 32 patterns (P01 to P32).</div></div>
+</section>
+
+<section>
+<h2>Good to know</h2>
+<ul>
+<li>The <b>PATCH LEVEL</b> is saved with the patch; the <b>PART LEVEL</b> on the mixer is yours.</li>
+<li><b>KEY VELOCITY</b> and <b>AFTERTOUCH</b> are on by default; switch them off in SETTINGS &gt; PLAYING.</li>
+<li><b>CHORDS</b> (SETTINGS &gt; MODULES) OFF: no patch plays its chord, every key plays one note.</li>
+<li>The <b>FM-1 Big Screen</b> and <b>FM-1 Live</b> apps show DUELL's screen over USB.</li>
+<li><b>MIDI PRESET</b> (SETTINGS &gt; MIDI) sets DUELL up for Novation Circuit Tracks or Akai MPC / Force; the first start asks.</li>
+<li>Teach a CC with SETTINGS &gt; MIDI &gt; MIDI LEARN. CC1 mod wheel, CC11 expression, CC64 sustain pedal are inputs.</li>
+<li><b>USB HOST</b> (SETTINGS &gt; MIDI): a USB MIDI keyboard plays DUELL with no computer, through a powered USB hub.</li>
+</ul>
+</section>
+
+</div>
+<footer>DUELL 1.6.2</footer>
+</main>
+</body>
+</html>
