@@ -234,7 +234,7 @@ export async function sha256hex(bytes) {
 export async function validateStockPackage(bytes) {
   const sha = await sha256hex(bytes);
   const s = STOCKS.find((k) => k.size === bytes.length && k.sha256 === sha);
-  if (!s) throw new Error("Select the unmodified official file from M-VAVE (FM-1.fwsc V15 or V16, or the SMK-37 Elite's SMK37-Elite-V16.fwsc).");
+  if (!s) throw new Error("Select the unmodified official file from M-VAVE (FM-1.fwsc V15 or V16, or the SMK-37 Elite's SMK-37 Elite_016.fwsc).");
   const pkg = new Package(bytes);
   if (pkg.product !== s.product || pkg.flashSize !== s.flashSize || pkg.appBase !== 16384 ||
       !pkg.entries.some((e) => e.type === 100 && e.name === "ota.bin" && e.size === s.otaSize))

@@ -74,5 +74,5 @@ Your DUELL data cannot be opened by the official firmware. This path is the same
 DUELL 1.6.2 also runs on the M-VAVE SMK-37. Each model has its own package (`duell-1.6.2-smk37-pro.fwsc`, `duell-1.6.2-smk37-elite.fwsc`, `duell-1.6.2-smk37-mke.fwsc`), and the same installer page picks the one for the keyboard you connect: it asks the unit (or its update mode) which model it is.
 
 - **Install:** the same steps as above, with the SMK-37 connected. After a clean install the unit shows a start-up guide for its buttons.
-- **Back to the official firmware:** on the installer page, the SMK-37 Elite's official `SMK37-Elite-V16.fwsc` from M-VAVE (<https://open.m-vave.com>) is accepted under "Return to the official firmware". For the SMK-37 Pro and the MKE-P37 use M-VAVE's own updater: DUELL's update mode answers to it with the keyboard's own name.
+- **Back to the official firmware:** on the installer page, the SMK-37 Elite's official `SMK-37 Elite_016.fwsc` from M-VAVE (<https://www.m-vave.com/download>) is accepted under "Return to the official firmware". For the SMK-37 Pro and the MKE-P37 use M-VAVE's own updater: DUELL's update mode answers to it with the keyboard's own name.
 - **SMK-37 Cheat Sheet:** <https://oscillr.github.io/DUELL/cheatsheet/smk37/>
