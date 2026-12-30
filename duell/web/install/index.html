@@ -457,7 +457,7 @@ $("stock-go").addEventListener("click", async () => {
     }
   } catch (e) {
     fail("return", e);
-    if (e && e.code === "stopped") result("return", ERR.stopped + " If the FM-1 screen showed Failed -5: this official version does not match the start area your FM-1 boots from, so nothing was written and DUELL is still installed. Select the other official version (V15 or V16) and press the button again.", true);
+    if (e && e.code === "stopped") result("return", ERR.stopped + " If the FM-1 screen showed Failed -5: this official version does not match the start area your FM-1 boots from, so nothing was written and DUELL is still installed. Select the other official version (V15 or V16) and press the button again. If you installed a custom bootloader (for example with M-Flasher), going back also stops with \"Failed -5\". Nothing on the unit is changed. In M-Flasher, choose \"Put back the stock bootloader\" with the same official file, then go back again.", true);
   }
   finally { end("return"); }
 });

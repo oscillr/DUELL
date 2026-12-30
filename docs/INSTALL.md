@@ -64,7 +64,7 @@ If anything stops: replug the cable and press Install again. The device stays in
 
 ## Return to the official firmware
 1. Download the official FM-1 firmware (`FM-1.fwsc`, **V16** today, or V15) yourself from M-VAVE: <https://www.m-vave.com/download>. This project does not host M-VAVE's files.
-2. On the installer page, choose that file under "Return to the official firmware". It is checked in your browser (size and SHA-256 must match the unmodified V15 or V16; nothing is uploaded). If the FM-1 shows Failed -5, that version does not fit your unit: nothing was written, DUELL is still there; choose the other version.
+2. On the installer page, choose that file under "Return to the official firmware". It is checked in your browser (size and SHA-256 must match the unmodified V15 or V16; nothing is uploaded). If the FM-1 shows Failed -5, that version does not fit your unit: nothing was written, DUELL is still there; choose the other version. If you installed a custom bootloader (for example with M-Flasher), going back also stops with "Failed -5". Nothing on the unit is changed. In M-Flasher, choose "Put back the stock bootloader" with the same official file, then go back again.
 3. Press "Back up and return to the official firmware" in the amber RETURN card. The page saves a backup first (if the unit runs DUELL), then writes the official firmware. All progress shows in that card only, under an amber banner. Keep the cable connected until the card says "Done. The official firmware is back. Switch the unit off and on." Then switch the unit off and on.
 
 Your DUELL data cannot be opened by the official firmware. This path is the same method as for installing. It has worked on the author's unit about three times; it is untested on other units.
