@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Copyright (C) 2026 OSCILL/R (DUELL)
 """{"version": "VER"} (VER is read from the file name; + LICENSE, LICENSING.md, LICENSES/: the
-                              package holds JieLi SDK files under Apache-2.0, see LICENSING.md)"""
+package holds JieLi SDK files under Apache-2.0, see LICENSING.md)"""
 import argparse
 import json
 import re

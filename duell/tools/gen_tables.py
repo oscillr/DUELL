@@ -56,7 +56,7 @@ def main(path):
     lo = [0.0] + [20.0 * (100 ** ((v - 1) / 126)) for v in range(1, 128)]
     L += arr("LOCUT_HZ", "uint16_t", [int(round(f)) for f in lo])
     L += arr("LOCUT_K", "uint16_t", [locut_k(f) for f in lo])
-    L += arr("SVF_G", "uint16_t", [int(4096 * math.tan(math.pi * min(f, 0.45 * FS) / FS)) for f in fc])
+    L += arr("SVF_G", "uint32_t", [int(round(2 ** 20 * math.tan(math.pi * min(f, 0.45 * FS) / FS))) for f in fc])
     db = [None] + [(v - 112) / 2 for v in range(1, 128)]
     L += arr("LEVEL_Q12", "uint16_t", [0] + [int(round(4096 * 10 ** (d / 20))) for d in db[1:]])
     L += arr("LEVEL_DB_X10", "int16_t", [-999] + [int(round(d * 10)) for d in db[1:]])

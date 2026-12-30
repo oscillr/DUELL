@@ -1,5 +1,5 @@
 {
-  "what": "A MULTIMORPHING bitimbral synth: two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. Ten engines with wavetables, twin filters, effects and a mod matrix. Macros and MIDI presets for Circuit Tracks and MPC/Force. Velocity, aftertouch.",
+  "what": "A MULTIMORPHING bitimbral synth: two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. Nine engines with wavetables, twin filters, effects and a mod matrix. Macros and MIDI presets for Circuit Tracks and MPC/Force. Velocity, aftertouch.",
   "author": "OSCILL/R",
   "kinds": [
     "synth"
@@ -9,6 +9,12 @@
   "editor": "https://oscillr.github.io/DUELL/editor/",
   "cheat": "https://oscillr.github.io/DUELL/cheatsheet/",
   "video": "https://youtu.be/GaO4BiVt8RI",
+  "devices": [
+    "m-vave-fm-1",
+    "m-vave-smk-37-pro",
+    "m-vave-smk-37-elite",
+    "m-vave-mke-p37"
+  ],
   "color": "#8B5CF6",
   "sounds": "own: the patches and multis made for DUELL",
   "smk37": {

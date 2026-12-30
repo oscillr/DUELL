@@ -166,11 +166,13 @@ static inline __attribute__((always_inline)) void lofi_body(track_t *t, voice_t 
     v->s[5]++;
     pitch = m->pitch16 - v->s[3] + ARPS[ar & 3][(v->s[5] / 28) % 3] * 16;
     inc = pitch_inc(clamp(pitch, 0, 2047));
+    inc += (uint32_t)((int32_t)(inc >> 12) * m->fine);
     if (p[P_E5])
         inc += (uint32_t)(((int32_t)(inc >> 12) * (((osc_sine(v->ph[1]) >> 8) * p[P_E5]) >> 4)) >> 4);
     v->ph[1] += 0x01000000u;
     if (lpk > 32767)
         lpk = 32767;
+    AMP_RAMP(m);
     for (i = 0; i < n; i++) {
         int32_t s, pdc = 0;
         duty += (uint32_t)dd;
@@ -224,7 +226,7 @@ static inline __attribute__((always_inline)) void lofi_body(track_t *t, voice_t 
         }
         ph0 += inc;
         lp += mulq15(clamp(held - lp, -65536, 65536), lpk);
-        out[i] += voice_amp(lp, m, i);
+        out[i] += voice_amp_r(lp, AMP_NEXT());
     }
     v->ph[0] = ph0;
     v->s[0] = held;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { h, clear, ask } from "./ui_util.js";
 import { Cell } from "./controls.js";
-import { xdescOf, X, twinWhy, twinX, twinComb, twinTypeOffered, twinFlow } from "./layout.js";
+import { xdescOf, X, XW_BASE, partVal, twinWhy, twinX, twinComb, twinTypeOffered, twinFlow } from "./layout.js";
 import { L, ID, P_E0, valueText, PART_TABS, GLOBAL_TABS, partTabs, SEQ_PARAMS, descOf, gdescOf, ginert, dmdAfterMode, inertReason, dstWhy, dstOffered, dlyMode, pageByTitle, pageVisible, pageControls, matrixSlots, engineLabel, pickable, unusedLabel } from "./layout.js";
 import { Unit } from "./unit.js";
 import { Link } from "./link.js";
@@ -255,7 +255,7 @@ function filterEnvCard(p) {
   return boxCard("FILTER ENV", [
     [kp(p, ID.P_E2ATK, 1), kp(p, ID.P_E2DEC, 2), kp(p, ID.P_E2SUS, 3), kp(p, ID.P_E2REL, 4)],
     [kp(p, ID.P_E2FLT, 1, "MULTI CUTOFF"), kx(p, "X_E2BLND", 2, "FILTER BLEND", { twin: true }), kx(p, "X_E2DRV", 3, "FILTER DRIVE", { twin: true }), kx(p, "X_E2RES", 4, "MULTI RES")]],
-  { bypass: `p${p}:fenv`, tip: "The second envelope and the amounts it sends. MULTI CUTOFF is the same value as FILTER ENV DEPTH on the MULTI FILTER box (FILTER tab)." });
+  { bypass: `p${p}:fenv`, tip: "The second envelope and the amounts it sends. MULTI CUTOFF is the same value as ENV DEPTH on the MULTI FILTER box (FILTER tab)." });
 }
 function cycleCard(p) {
   return boxCard("CYCLE ENV", [
@@ -275,12 +275,20 @@ function boxCard(title, rows, opt = {}) {
   rows = rows.map((r) => r.filter(Boolean)).filter((r) => r.length);
   return card(title, rows.flat(), { ...opt, rows });
 }
+function analogCard(p) {
+  const e = (k, knob) => kp(p, P_E0 + k, knob);
+  return boxCard(ENGINE_CARD.ANALOG, [
+    [kx(p, "X_OW1", 2), kx(p, "X_OW2", 3), kx(p, "X_OW3", 4), e(7, 1), e(5, 2)],
+    [e(3, 4), e(1, 2), e(2, 3), kx(p, "X_OSYNC", 1), kx(p, "X_ODRV", 4)],
+    [e(0, 1), e(4, 2), e(6, 3)]],
+  { cls: "osc3", tip: "Three OSCs, each with its own wave, pitch and level. TIMBRE moves the width of a pulse, the fold of WAVEFOLD and, with SYNC, the pitch of OSC 2." });
+}
 function twinCards(p) {
   const part = () => app.unit.parts[p];
   const type = partCell(p, ID.P_TWTYPE, { knob: 1, src: { optHidden: (v) => !twinTypeOffered(part(), v) } });
   const filter = boxCard("TWIN FILTER", [
     [type, kx(p, "X_LINK", 2, null, { twin: true }), partCell(p, ID.P_CUT2, { knob: 3 }), partCell(p, ID.P_RES2, { knob: 4 })],
-    [kx(p, "X_KTRK2", 1, "KEY TRACK", { twin: true }), kx(p, "X_ENV2", 2, "FILTER ENV DEPTH", { twin: true }), kx(p, "X_LFO1", 3, "LFO 1 DEPTH", { twin: true }), kx(p, "X_LFO2", 4, "LFO 2 DEPTH", { twin: true })]],
+    [kx(p, "X_KTRK2", 1, "KEY TRACK", { twin: true }), kx(p, "X_ENV2", 2, "ENV DEPTH", { twin: true }), kx(p, "X_LFO1", 3, "LFO 1 DEPTH", { twin: true }), kx(p, "X_LFO2", 4, "LFO 2 DEPTH", { twin: true })]],
     { bypass: `p${p}:tfilter`, tip: "The second filter, after MULTI FILTER. TYPE OFF leaves it out. LINK ON: its cutoff follows MULTI FILTER's and OFFSET is the distance between them. COMB is a row of peaks tuned to the note." });
   const chain = card("TWIN CHAIN", [kx(p, "X_ROUTE", 1, null, { twin: true }), partCell(p, ID.P_DRV2, { knob: 2 }), partCell(p, ID.P_BLEND, { knob: 3 }), kx(p, "X_BGUARD", 4, null, { twin: true })],
     { hideEmpty: true, tip: "How the two filters are connected. DRIVE overloads the sound softly (OFF is not run). BLEND mixes the two filters: the centre is both." });
@@ -293,16 +301,17 @@ function multiFilterCard(p) {
   const e = L.ENG[app.unit.parts[p].eng], own2 = e?.ufilt === 2;
   return boxCard("MULTI FILTER", [
     [kp(p, ID.P_FREEA, 1), kp(p, 46, 2), kp(p, ID.P_FREEC, 3), kp(p, 48, 4)],
-    [own2 ? null : kp(p, ID.P_KTRK, 1), kp(p, ID.P_E2FLT, 2, "FILTER ENV DEPTH"), kp(p, ID.P_LD_FLT, 3, "LFO 1 DEPTH")]],
+    [own2 ? null : kp(p, ID.P_KTRK, 1), kp(p, ID.P_E2FLT, 2, "ENV DEPTH"), kp(p, ID.P_LD_FLT, 3, "LFO 1 DEPTH")]],
     { bypass: `p${p}:mfilter`, tip: own2 ? `The multimode filter, in series after ${e.name}'s own filter.` : "The part's filter and how far the FILTER ENV, the played key and the LFOs move its cutoff (the same values as on the FILTER ENV and LFO boxes)." });
 }
 function buildPartTab(p, tab) {
-  const u = app.unit, part = u.parts[p], e = L.ENG[part.eng], out = h("div", { class: "tabbody" + (tab === "matrix" ? " matrix" : "") });
+  const u = app.unit, part = u.parts[p], e = L.ENG[part.eng], out = h("div", { class: "tabbody" + (tab === "matrix" ? " matrix" : tab === "engine" ? " engine" : "") });
   const add = (el) => el && out.append(el), seen = new Set();
   const own2 = e?.ufilt === 2;
   if (tab === "engine") {
     out.append(app.cols[p].engLine);
-    if (e && e.name !== "-") {
+    if (e?.name === "ANALOG") { add(analogCard(p)); for (let k = 0; k < 8; k++) seen.add(P_E0 + k); }
+    else if (e && e.name !== "-") {
       const ids = [0, 1, 2, 3, 4, 5, 6, 7].map((j) => P_E0 + (e.uiord ? e.uiord[j] : j));
       if (e.name === "WAVE") { const st = ids.indexOf(P_E0 + 6); ids.splice(st, 1); ids.splice(ids.indexOf(P_E0 + 1) + 1, 0, P_E0 + 6); }
       ids.forEach((id) => seen.add(id));
@@ -314,7 +323,9 @@ function buildPartTab(p, tab) {
     }
     if (e?.name === "WAVE") readTables();
     seen.add(ID.P_TRIM);
-    add(card("SUB OSC", [X.X_SUBWAVE, X.X_SUBOCT, X.X_SUBLVL, X.X_SUBCLEAN].map((k, i) => xCell(p, k, { knob: i + 1 })), { hideEmpty: true, tip: "A wave one or two octaves below the played note, added to the engine's sound. LEVEL 0 switches it off. CLEAN sends it around both filters." }));
+    const sub = card("SUB OSC", [X.X_SUBWAVE, X.X_SUBOCT, X.X_SUBLVL, X.X_SUBCLEAN].map((k, i) => xCell(p, k, { knob: i + 1 })), { hideEmpty: true, tip: "A wave one or two octaves below the played note, added to the engine's sound. LEVEL 0 switches it off. CLEAN sends it around both filters." });
+    const noise = card("NOISE", [kx(p, "X_NCOL", 1), kx(p, "X_NLVL", 2)], { hideEmpty: true, tip: "Noise added to the engine's sound, before the filters. LEVEL OFF does not run it." });
+    add(sub);
     {
       pageIds(p, ["VOICE 3/3"], seen);
       const ids = pageIds(p, ["VOICE 1/3", "VOICE 2/3"], seen).filter((id) => id < 128), gi = ids.indexOf(ID.P_GLIDE), ti = ids.indexOf(ID.P_GLMODE);
@@ -324,9 +335,10 @@ function buildPartTab(p, tab) {
       cells.push(partCell(p, 28, { knob: 2 }));
       if (ids.length) add(card("VOICE", [...cells, ...(X.X_DRIFT !== undefined ? [xCell(p, X.X_DRIFT, { knob: 1 })] : [])], { tip: "How the part plays its notes. ANALOG DRIFT: each voice slightly out of tune, its own filter and envelope, wandering like an old polysynth." }));
     }
-    add(card("CHORD", [...cellsOf(p, pageIds(p, ["CHORD"], seen), {}, knobsFor(["CHORD"])),
+    const chord = card("CHORD", [...cellsOf(p, pageIds(p, ["CHORD"], seen), {}, knobsFor(["CHORD"])),
       xCell(p, X.X_STRUM, { knob: 3, why: (part) => strumWhy(part, app.unit.menu) })],
-      { tip: "One key plays a chord. TYPE and VOICING belong to the part; STRUM is saved with the patch." }));
+      { tip: "One key plays a chord. TYPE and VOICING belong to the part; STRUM is saved with the patch." });
+    out.append(h("div", { class: "twocards" }, noise, chord));
     if (e?.name === "FM6") {
       const open = !!app.opsOpen[p];
       out.append(h("div", { class: "opsbar" }, h("button", { type: "button", class: "ghost small opsbtn" + (open ? " on" : ""), text: "OPERATORS", "aria-expanded": String(open),
@@ -459,20 +471,22 @@ app.matrixDstName = matrixDstName;
 function matrixList(p) {
   const u = app.unit, part = () => u.parts[p];
   const rows = [];
-  for (const title of ["MATRIX 1-4", "MATRIX 5-8"]) for (const s of matrixSlots(pageByTitle(title, "LFO"))) {
+  const wDesc = (w) => (w >= XW_BASE ? xdescOf(part(), w - XW_BASE) : descOf(part(), w)), wKey = (w) => (w >= XW_BASE ? `x${w - XW_BASE}` : w);
+  const wEdit = (w, v) => (w >= XW_BASE ? editX(p, w - XW_BASE, v) : edit(p, w, v)), val = (w) => partVal(part(), w);
+  for (const title of ["MATRIX 1-4", "MATRIX 5-8", "MATRIX 9-12"]) for (const s of matrixSlots(pageByTitle(title, "LFO"))) {
     const cs = reg(new Cell({
-      desc: () => longDesc(descOf(part(), s.src), s.src), value: () => part().p[s.src], set: (v) => edit(p, s.src, v), inert: () => null,
-      tip: (d) => tipOf(s.src, d), groups: MATRIX_GROUPS.src,
+      desc: () => longDesc(wDesc(s.src), wKey(s.src)), value: () => val(s.src), set: (v) => wEdit(s.src, v), inert: () => null,
+      tip: (d) => tipOf(wKey(s.src), d), groups: MATRIX_GROUPS.src,
     }, { bare: true }));
     const cd = reg(new Cell({
-      desc: () => longDesc(descOf(part(), s.dst), s.dst), value: () => part().p[s.dst], set: (v) => edit(p, s.dst, v),
-      inert: () => dstWhy(part(), part().p[s.dst], u.g), whyText, optLabel: (v) => { const n = matrixDstName(part(), v), w = GROUP_WORD[v]; return w && n.startsWith(w) ? n.slice(w.length) : n; }, optHidden: (v) => !dstOffered(part(), v, u.g), groups: MATRIX_GROUPS.dst,
-      tip: (d) => tipOf(s.dst, d),
+      desc: () => longDesc(wDesc(s.dst), wKey(s.dst)), value: () => val(s.dst), set: (v) => wEdit(s.dst, v),
+      inert: () => dstWhy(part(), val(s.dst), u.g), whyText, optLabel: (v) => { const n = matrixDstName(part(), v), w = GROUP_WORD[v]; return w && n.startsWith(w) ? n.slice(w.length) : n; }, optHidden: (v) => !dstOffered(part(), v, u.g), groups: MATRIX_GROUPS.dst,
+      tip: (d) => tipOf(wKey(s.dst), d),
     }, { soft: true, bare: true }));
-    const ca = partCell(p, s.amt, { bare: true });
+    const ca = s.amt >= XW_BASE ? xCell(p, s.amt - XW_BASE, { bare: true }) : partCell(p, s.amt, { bare: true });
     const catOf = (groups, v) => groups.find(([hd, vs]) => hd && vs.includes(v))?.[0] ?? "";
     const scat = h("span", { class: "mcat" }), dcat = h("span", { class: "mcat" });
-    addRef(p, () => { scat.textContent = catOf(MATRIX_GROUPS.src, part().p[s.src]); dcat.textContent = catOf(MATRIX_GROUPS.dst, part().p[s.dst]); });
+    addRef(p, () => { scat.textContent = catOf(MATRIX_GROUPS.src, val(s.src)); dcat.textContent = catOf(MATRIX_GROUPS.dst, val(s.dst)); });
     rows.push(h("div", { class: "mrow", dataset: { slot: s.n } }, h("span", { class: "mn", text: String(s.n) }), h("div", { class: "mcol" }, scat, cs.el), h("div", { class: "mcol" }, dcat, cd.el), ca.el));
   }
   const km = (n) => h("span", { class: "km", text: String(n) });
@@ -806,9 +820,10 @@ function fitColumns() {
   const off = document.documentElement.classList.contains("nofit");
   for (const c of app.cols) {
     const t = c?.body.firstElementChild; if (!t || !t.classList.contains("tabbody") || t.classList.contains("rolltab")) continue;
-    t.style.zoom = "";
+    t.style.zoom = ""; t.classList.remove("snug");
     if (off) continue;
-    const room = c.body.clientHeight - 2, need = t.scrollHeight + 2 * parseFloat(getComputedStyle(c.body).paddingTop || 0);
+    const pad = 2 * parseFloat(getComputedStyle(c.body).paddingTop || 0), room = c.body.clientHeight - 2; let need = t.scrollHeight + pad;
+    if (room > 0 && need * 0.85 > room) { t.classList.add("snug"); need = t.scrollHeight + pad; }
     if (need > room + 1 && room > 0) t.style.zoom = String(Math.max(0.85, room / need));
   }
 }
@@ -928,7 +943,7 @@ async function connect() {
     let link;
     if (MOCK) {
       const { MockUnit, MockLink } = await import("./mockunit.js");
-      app.mock = new MockUnit({ pat32: MOCK === "pat32", caps: MOCK === "old" ? 3 : 31, playing: MOCK === "playing", patchRaw: MOCK !== "old", version: MOCK === "old" ? "FELUCCA DUELL 0.2.13 bet" : undefined });
+      app.mock = new MockUnit({ pat32: MOCK === "pat32", caps: MOCK === "old" ? 3 : 31, playing: MOCK === "playing", patchRaw: MOCK !== "old", version: MOCK === "old" ? "FELUCCA DUELL 0.2.13 bet" : `FELUCCA ${L.version}` });
       link = new MockLink(app.mock, 2);
       if (DEMO) seedDemo(app.mock);
     } else {

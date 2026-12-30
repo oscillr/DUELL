@@ -783,8 +783,9 @@ static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     mg = *m;
     mg.amp0 = mulq15(m->amp0, g0);
     mg.amp1 = mulq15(m->amp1, g1);
+    AMP_RAMP(&mg);
     for (i = 0; i < n; i++)
-        out[i] += voice_amp(s1[i], &mg, i);
+        out[i] += voice_amp_r(s1[i], AMP_NEXT());
 }
 
 static const char *const N_WV_STEPS[19] = {"OFF", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19"};

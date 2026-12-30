@@ -5,17 +5,18 @@ import struct
 import sys
 
 GROUPS = {
-    1: ["uf_run", "uf_voice", "fm6_op_run", "fm6_op_fb", "wave_render", "wv_lvl", "wv_warp"],
+    1: ["uf_run", "uf_lps", "uf_lpm", "knee_top", "uf_voice", "fm6_op_run", "fm6_op_fb", "wave_render", "wv_lvl", "wv_warp"],
     2: ["eq_run", "ins_swept", "track_dist", "duck_run", "mix_spread", "track_insert",
-        "rev_room", "rev_shim", "dly_mod", "fx_buses_mod"],
+        "rev_room", "rev_shim", "dly_mod_p", "cho_run_p", "cho_write_p", "dlyev_run_p", "dlyev_mix_p"],
     3: ["fm6_note_compute", "fm6_render", "fm6_carriers", "fm6_note_of", "wv_line", "sine_i", "osc_sine",
-        "uf_coef", "spread_clear", "mod_voice", "mod_voice_add", "morph_end", "perf_flanger", "perf_drive",
+        "uf_coef", "uf_sh", "spread_clear", "mod_voice", "mod_voice_add", "morph_end", "perf_flanger", "perf_drive",
+        "mod_busoff", "pn_open", "uf_line", "dly_top",
         "warm_side"],
 }
 WITHOUT = {
     4: ["eq_run"],
     5: ["eq_run", "ins_swept", "track_insert", "track_dist", "duck_run", "mix_spread"],
-    6: ["rev_room", "rev_shim", "dly_mod", "fx_buses_mod"],
+    6: ["rev_room", "rev_shim", "dly_mod_p", "cho_run_p", "cho_write_p", "dlyev_run_p", "dlyev_mix_p"],
 }
 WITHOUT[7] = []
 WITHOUT[8] = GROUPS[1]
@@ -23,11 +24,14 @@ ONLY = {7: [1]}
 PAD = {7: 12320}
 OLD, NEW = b".text.", b".hotx."
 
+NOT_HERE = []
+SMK37_FLASH = ["cho_write_p", "dlyev_run_p", "dlyev_mix_p"]
+
 def names(level):
     if level in ONLY:
         return [f for g in ONLY[level] for f in GROUPS[g]]
     top, skip = (3, WITHOUT[level]) if level in WITHOUT else (level, [])
-    return [f for g in range(1, top + 1) for f in GROUPS[g] if f not in skip]
+    return [f for g in range(1, top + 1) for f in GROUPS[g] if f not in skip and f not in NOT_HERE]
 
 def hot_place(obj, level):
     d = bytearray(obj)

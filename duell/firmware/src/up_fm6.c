@@ -7,10 +7,10 @@ static int upf_get(uint32_t k, uint8_t *pk)
 {
     const uint8_t *p = pt_raw(k);
     uint32_t sh, mb, pr, pat, fm;
-    if (!p || p[5] != ENGI_FM6 || !(p[4] & PTF_FM6))
+    if (!p || PT_ENG(p) != ENGI_FM6 || !(p[4] & PTF_FM6))
         return 1;
     pt_layout(p, &sh, &mb, &pr, &pat, &fm);
-    upf_pk_get(p + fm, pk);
+    upf_pt_get(p + fm, pk);
     return 0;
 }
 

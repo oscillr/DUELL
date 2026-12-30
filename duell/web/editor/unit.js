@@ -29,7 +29,8 @@ export class Unit {
     if (i.pcount !== L.P_COUNT || i.gcount !== L.G_COUNT || i.pe0 !== L.P_E0 || i.nEng !== L.NENGINES) {
       this.compat = `This unit reports ${i.pcount} parameters (engine parameters from ${i.pe0}); this editor knows ${L.P_COUNT} (from ${L.P_E0}). Nothing is written.`;
     } else if (i.engines.some((n, k) => n !== L.ENG[k].name)) {
-      this.compat = "This unit's engine list differs from the one this editor was built for. Nothing is written.";
+      this.compat = i.engines.includes("TRIO") ? "This unit has an older DUELL (ANALOG and TRIO are two engines there): update it to use this editor. Nothing is written."
+        : "This unit's engine list differs from the one this editor was built for. Nothing is written.";
     } else this.compat = null;
     this.ntrk = Math.min(i.ntrk || 2, 4);
     await this.req(CMD.WATCH, [7]);

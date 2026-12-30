@@ -217,70 +217,41 @@ static void phase_note_on(track_t *t, voice_t *v)
     v->s[1] = 0;
 }
 
-#define PD_LINE_BEGIN                                                                                              \
-    uint32_t ph = *php, tg = *tgp, i;                                                                              \
-    for (i = 0; i < n; i++) {                                                                                      \
-        const pdw_t *w = wp[tg];                                                                                   \
-        uint32_t p = ph >> 16, old = ph;
-#define PD_LINE_END                                                                                                \
+#define PD_RUN(BODY)                                                                                               \
+    do {                                                                                                           \
+        const uint32_t p = ph >> 16, old = ph;                                                                     \
+        i++;                                                                                                       \
+        dst[i - 1u] = BODY;                                                                                        \
         inc += (uint32_t)di;                               \
         ph += inc;                                                                                                 \
-        tg ^= ph < old;                                                                                            \
-    }                                                                                                              \
-    *php = ph;                                                                                                     \
-    *tgp = tg;
-
-static void pd_line_bent1(const pdw_t *const *wp, uint32_t *php, uint32_t inc, int32_t di, uint32_t *tgp, int32_t *dst, uint32_t n)
-{
-    PD_LINE_BEGIN
-    dst[i] = pd_cos(pd_bend1(w, p));
-    PD_LINE_END
-}
-
-static void pd_line_bent(const pdw_t *const *wp, uint32_t *php, uint32_t inc, int32_t di, uint32_t *tgp, int32_t *dst, uint32_t n)
-{
-    PD_LINE_BEGIN
-    dst[i] = pd_dip(w, p, pd_cos(pd_bend(w, p)), i);
-    PD_LINE_END
-}
-
-#define PD_LINE_REZ(NAME, WIN)                                                                                     \
-    static void NAME(const pdw_t *const *wp, uint32_t *php, uint32_t inc, int32_t di, uint32_t *tgp, int32_t *dst, uint32_t n)  \
-    {                                                                                                              \
-        PD_LINE_BEGIN                                                                                              \
-        dst[i] = pd_rez(w, p, WIN, i);                                                                                \
-        PD_LINE_END                                                                                                \
-    }
-PD_LINE_REZ(pd_line_r5, 65535u - p)
-PD_LINE_REZ(pd_line_r6, (p < 32768u ? p : 65535u - p) << 1)
-PD_LINE_REZ(pd_line_r7, p > 49152u ? (65535u - p) << 2 : p < 16384u ? p << 2 : 65535u)
-PD_LINE_REZ(pd_line_rx, pd_win(w->w, p))
-
-static void pd_line_gen(const pdw_t *const *wp, uint32_t *php, uint32_t inc, int32_t di, uint32_t *tgp, int32_t *dst, uint32_t n)
-{
-    PD_LINE_BEGIN
-    dst[i] = pd_wave_i(w, p, i);
-    PD_LINE_END
-}
-
+        if (ph < old) {                                                                                            \
+            tg ^= 1u;                                                                                              \
+            break;                                                                                                 \
+        }                                                                                                          \
+    } while (i < n);
+static inline __attribute__((always_inline)) int32_t pd_rez1(uint32_t p, uint32_t rez, uint32_t win) { return (((pd_cos((p + ((p * rez) >> 16) * 7u) & 0xFFFFu) * 5) >> 3) * (int32_t)win) >> 16; }
 static void pd_line(const pdw_t *const *wp, uint32_t *php, uint32_t inc, int32_t di, uint32_t *tgp, int32_t *dst, uint32_t n)
 {
-    uint32_t a = wp[0]->w, b = wp[1]->w;
-    if (a < 5u && b < 5u) {
-        if (((1u << a | 1u << b) & ~13u) || (wp[0]->b[1] & wp[1]->b[1]) != 65536u)
-            pd_line_bent(wp, php, inc, di, tgp, dst, n);
-        else
-            pd_line_bent1(wp, php, inc, di, tgp, dst, n);
-    } else if (a < 5u || b < 5u)
-        pd_line_gen(wp, php, inc, di, tgp, dst, n);
-    else if (a != b)
-        pd_line_rx(wp, php, inc, di, tgp, dst, n);
-    else if (a == 5u)
-        pd_line_r5(wp, php, inc, di, tgp, dst, n);
-    else if (a == 6u)
-        pd_line_r6(wp, php, inc, di, tgp, dst, n);
-    else
-        pd_line_r7(wp, php, inc, di, tgp, dst, n);
+    uint32_t ph = *php, tg = *tgp, i = 0;
+    while (i < n) {
+        const pdw_t *w = wp[tg];
+        if (w->w < 5u) {
+            if ((1u << w->w & 13u) && w->b[1] == 65536u)
+                PD_RUN(pd_cos(pd_bend1(w, p)))
+            else
+                PD_RUN(pd_dip(w, p, pd_cos(pd_bend(w, p)), i - 1u))
+        } else if (w->pad | w->s[0].st)
+            PD_RUN(pd_rez(w, p, pd_win(w->w, p), i - 1u))
+        else {
+            const uint32_t rez = w->rez;
+            if (w->w == 5u)
+                PD_RUN(pd_rez1(p, rez, 65535u - p))
+            else
+                PD_RUN(pd_rez1(p, rez, pd_win(w->w, p)))
+        }
+    }
+    *php = ph;
+    *tgp = tg;
 }
 
 #define PD_MIX(L)                                                                                                  \
@@ -317,7 +288,6 @@ static void (*volatile const pd_pair_x)(const pdw_t **, pdw_t *, pdw_t *, uint32
 static void (*volatile const pd_glide_x)(pdw_t *, uint32_t, uint32_t) = pd_glide;
 static void (*volatile const pd_seam_x)(int32_t *, const pdw_t *const *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const uint32_t *, const uint32_t *, const int32_t *, uint32_t) = pd_seam;
 static int32_t (*volatile const pd_sl_x)(int32_t *, int32_t, int32_t) = pd_sl;
-static __attribute__((noinline)) int32_t pd_wave_f(const pdw_t *b, uint32_t p, uint32_t i) { return pd_wave_i(b, p, i); }
 static __attribute__((noinline)) void pd_olds(const pdw_t **ow, pdw_t *o1, pdw_t *o2, const pdw_t *const *wp, uint32_t w1, uint32_t w2, uint32_t os)
 {
     pd_pair_x(ow, o1, o2, w1, w2, (os & 65535u) - 1u, os >> 16);
@@ -327,25 +297,59 @@ static __attribute__((noinline)) void pd_olds(const pdw_t **ow, pdw_t *o1, pdw_t
         ow[1] = wp[1];
 }
 
-static __attribute__((noinline)) void pd_fade(int32_t *dst, const pdw_t *const *ow, uint32_t ph, uint32_t inc, int32_t di, uint32_t tg, uint32_t n)
+static void (*volatile const pd_line_x)(const pdw_t *const *, uint32_t *, uint32_t, int32_t, uint32_t *, int32_t *, uint32_t) = pd_line;
+static void pd_mold(int32_t *dst, const int32_t *o, uint32_t n)
 {
     uint32_t i;
+    for (i = 0; i < n; i++)
+        dst[i] += ((o[i] - dst[i]) * (pd_xw(i) >> 1)) >> 14;
+}
+static __attribute__((noinline)) void pd_fade(int32_t *dst, const pdw_t *const *ow, uint32_t ph, uint32_t inc, int32_t di, uint32_t tg, uint32_t n)
+{
+    int32_t o[CTL];
+    pd_line_x(ow, &ph, inc, di, &tg, o, n);
+    pd_mold(dst, o, n);
+}
+typedef struct { int32_t h1, h2, g1, g2; } pd_wt_t;
+static __attribute__((noinline)) void pd_blend(int32_t *dst, const int32_t *tmp, uint32_t ph, uint32_t inc, int32_t di, uint32_t tg, const pd_wt_t *w, uint32_t n)
+{
+    int32_t h1 = w->h1, h2 = w->h2;
+    uint32_t i;
     for (i = 0; i < n; i++) {
-        uint32_t old = ph;
-        dst[i] += ((pd_wave_f(ow[tg], ph >> 16, i) - dst[i]) * (pd_xw(i) >> 1)) >> 14;
+        const uint32_t old = ph;
+        h1 += w->g1, h2 += w->g2;
+        dst[i] += ((tmp[i] - dst[i]) * ((tg ? h2 : h1) >> CTL_LOG2)) >> 15;
         inc += (uint32_t)di;
         ph += inc;
         tg ^= ph < old;
     }
 }
-
-static int32_t pd_mold(int32_t s, const pdw_t *a, const pdw_t *b, uint32_t p, int32_t g, uint32_t i)
+typedef struct { const pdw_t *const *wp[2]; uint32_t w[2][2], os; int32_t di; const pd_wt_t *wt; } pd_farm_t;
+static __attribute__((noinline)) void phase_far_m(const pd_farm_t *a, int32_t *d, int32_t *tmp, uint32_t ph, uint32_t inc, uint32_t tg, uint32_t n)
 {
-    int32_t o = pd_wave_f(a, p, i);
-    if (g)
-        o += ((pd_wave_f(b, p, i) - o) * g) >> 15;
-    return s + (((o - s) * (pd_xw(i) >> 1)) >> 14);
+    pdw_t o1, o2;
+    const pdw_t *ow[2];
+    uint32_t k, i;
+    for (k = 0; k < 2u; k++) {
+        uint32_t p = ph, t = tg, ic = inc;
+        int32_t h1 = a->wt->h1, h2 = a->wt->h2;
+        pd_olds(ow, &o1, &o2, a->wp[k], a->w[k][0], a->w[k][1], a->os);
+        pd_line_x(ow, &p, ic, a->di, &t, tmp, n);
+        p = ph, t = tg;
+        for (i = 0; i < n; i++) {
+            const uint32_t old = p;
+            const int32_t x = pd_xw(i) >> 1;
+            int32_t h;
+            h1 += a->wt->g1, h2 += a->wt->g2;
+            h = (t ? h2 : h1) >> CTL_LOG2;
+            d[i] += (k ? tmp[i] * ((x * h) >> 15) : tmp[i] * (x - ((x * h) >> 15)) - d[i] * x) >> 14;
+            ic += (uint32_t)a->di;
+            p += ic;
+            t ^= p < old;
+        }
+    }
 }
+
 typedef struct { const pdw_t *const *wp; uint32_t w1, w2, os, i0, inc2; int32_t di; } pd_far_t;
 static __attribute__((noinline)) void phase_far(const pd_far_t *a, const voice_t *v, int32_t *s1, int32_t *s2, uint32_t n)
 {
@@ -374,7 +378,7 @@ static __attribute__((noinline)) void phase_render_m(track_t *t, voice_t *v, int
     int32_t det = p[P_E4], ring = p[P_E5], lt = det != 0 || ring ? 256 : 0, lw = v->s[6] && !ring ? v->s[6] - 1 : lt, line2 = lt | lw;
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];
-    int32_t tg0 = v->s[0], tg1 = v->s[1] & 1;
+    uint32_t tg0 = (uint32_t)v->s[0], tg1 = (uint32_t)v->s[1] & 1u;
     const uint32_t o2 = (uint32_t)v->s[1] >> 1;
     pdw_t b1, b2, c1, c2;
     const pdw_t *bp[2], *cp[2];
@@ -382,7 +386,7 @@ static __attribute__((noinline)) void phase_render_m(track_t *t, voice_t *v, int
     dcw = (uint32_t)depth * 65535u / (127u << 8);
     dcw = (dcw * 56000u) >> 16;
     inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
-    inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
+    inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000 + m->fine));
     const uint32_t os = (uint32_t)v->s[5], mw = pd_mw(inc);
     v->ph[2] = inc;
     inc2 += i0 - inc;
@@ -397,64 +401,53 @@ static __attribute__((noinline)) void phase_render_m(track_t *t, voice_t *v, int
     if (cp[1] != &c1)
         pd_glide_x(&c2, os, o2);
     const uint32_t far = pd_far(os, dcw);
-    pdw_t d1, d2, e1, e2;
-    const pdw_t *dp[2], *ep[2];
-    if (far) {
-        pd_olds(dp, &d1, &d2, bp, w1, w2, os);
-        pd_olds(ep, &e1, &e2, cp, x1, x2, os);
-    } else if (os && (os & 65535u) - 1u != dcw) {
-        const uint32_t sp[2] = {ph0, ph1}, st[2] = {(uint32_t)tg0, (uint32_t)tg1};
+    if (!far && os && (os & 65535u) - 1u != dcw) {
+        const uint32_t sp[2] = {ph0, ph1}, st[2] = {tg0, tg1};
         const int32_t ga[2] = {32768 - h1, 32768 - h2}, gb[2] = {h1, h2};
         pd_seam_x(sc, bp, (os & 65535u) - 1u, os >> 16, inc, w1, w2, sp, st, ga, line2 ? 2u : 1u);
         pd_seam_x(sc, cp, (os & 65535u) - 1u, os >> 16, inc, x1, x2, sp, st, gb, line2 ? 2u : 1u);
     }
     v->s[5] = (int32_t)((dcw + 1u) | mw << 16);
-    g1 -= h1, g2 -= h2, h1 <<= CTL_LOG2, h2 <<= CTL_LOG2;
+    const pd_wt_t wt = {h1 << CTL_LOG2, h2 << CTL_LOG2, g1 - h1, g2 - h2};
+    int32_t s1[CTL], s2[CTL], tmp[CTL];
+    uint32_t k;
+    for (k = 0; k < (line2 ? 2u : 1u); k++) {
+        int32_t *d = k ? s2 : s1;
+        uint32_t *ph = k ? &ph1 : &ph0, *tg = k ? &tg1 : &tg0, p0 = *ph, t0 = *tg;
+        const uint32_t ic = k ? inc2 : inc;
+        int32_t c = sc[2u * k], e = sc[2u * k + 1u];
+        uint32_t p2 = p0, t2 = t0;
+        pd_line_x(bp, ph, ic, di, tg, d, n);
+        pd_line_x(cp, &p2, ic, di, &t2, tmp, n);
+        pd_blend(d, tmp, p0, ic, di, t0, &wt, n);
+        if (far && !(bp[0]->w >= 5u && bp[1]->w >= 5u && cp[0]->w >= 5u && cp[1]->w >= 5u)) {
+            const pd_farm_t fa = {{bp, cp}, {{w1, w2}, {x1, x2}}, os, di, &wt};
+            phase_far_m(&fa, d, tmp, p0, ic, t0, n);
+        } else if (c | e)
+            for (i = 0; i < n; i++) {
+                d[i] += c >> 6;
+                c += e;
+                e -= (c >> 4) + (e >> 1);
+            }
+    }
+    AMP_RAMP(m);
     for (i = 0; i < n; i++) {
-        uint32_t old = ph0;
-        int32_t s, g;
-        h1 += g1, h2 += g2;
-        g = (tg0 ? h2 : h1) >> CTL_LOG2;
-        s = pd_wave_f(bp[tg0], ph0 >> 16, i);
-        if (g)
-            s += ((pd_wave_f(cp[tg0], ph0 >> 16, i) - s) * g) >> 15;
-        if (far)
-            s = pd_mold(s, dp[tg0], ep[tg0], ph0 >> 16, g, i);
-        s += sc[0] >> 6;
-        sc[0] += sc[1];
-        sc[1] -= (sc[0] >> 4) + (sc[1] >> 1);
-        inc += (uint32_t)di;
-        inc2 += (uint32_t)di;
-        ph0 += inc;
-        if (ph0 < old)
-            tg0 ^= 1;
+        int32_t s = s1[i];
         if (line2) {
-            uint32_t old2 = ph1;
-            int32_t s2 = pd_wave_f(bp[tg1], ph1 >> 16, i);
-            g = (tg1 ? h2 : h1) >> CTL_LOG2;
-            if (g)
-                s2 += ((pd_wave_f(cp[tg1], ph1 >> 16, i) - s2) * g) >> 15;
-            if (far)
-                s2 = pd_mold(s2, dp[tg1], ep[tg1], ph1 >> 16, g, i);
-            s2 += sc[2] >> 6;
-            sc[2] += sc[3];
-            sc[3] -= (sc[2] >> 4) + (sc[3] >> 1);
-            ph1 += inc2;
-            if (ph1 < old2)
-                tg1 ^= 1;
-            s = ring ? mulq15(s, s2) : s + (((s2 - s) * lw) >> 9);
+            s = ring ? (int32_t)clamp(((int64_t)s * s2[i]) >> 15, -65535, 65535) : s + (((s2[i] - s) * lw) >> 9);
             lw += lt > lw ? 1 : lt < lw ? -1 : 0;
         }
-        out[i] += voice_amp(s, m, i) << 1;
+        out[i] += voice_amp_r(s, AMP_NEXT()) << 1;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
-    v->s[0] = tg0;
-    v->s[1] = tg1 | (int32_t)((os & 65535u) << 1);
+    v->s[0] = (int32_t)tg0;
+    v->s[1] = (int32_t)(tg1 | (os & 65535u) << 1);
     v->s[6] = lw + 1;
 }
 
 static __attribute__((noinline)) void phase_go(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) { phase_render_m(t, v, out, n, m); }
+static inline uint32_t pd_rezs(const pdw_t *const *wp) { return wp[0]->w >= 5u && wp[1]->w >= 5u; }
 static __attribute__((noinline)) void phase_far_go(const pd_far_t *a, const voice_t *v, int32_t *s1, int32_t *s2, uint32_t n) { phase_far(a, v, s1, s2, n); }
 
 static __attribute__((noinline)) void phase_render_0(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -495,11 +488,11 @@ static __attribute__((noinline)) void phase_render_0(track_t *t, voice_t *v, int
     if (line) {
         int32_t d16 = (det * 16 * 5243) >> 19, rem = det * 16 - d16 * 100;
         inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
-        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * ((rem * 155132) >> 20));
+        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (((rem * 155132) >> 20) + m->fine));
         inc2 += i0 - m->inc;
         pd_line(wp, &ph1, inc2, di, &tg1, s2, n);
     }
-    if (far) {
+    if (far && !pd_rezs(wp)) {
         const pd_far_t a = {wp, w1, w2, os, i0, inc2, di};
         phase_far_go(&a, v, s1, line ? s2 : 0, n);
     }

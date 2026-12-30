@@ -6,6 +6,22 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.7
+
+Three oscillators in ANALOG, NOISE under every engine, a 12-slot matrix, and multis that bring back their MODE.
+
+- **New:** ANALOG has three oscillators, on the pages ENGINE, OSC TUNE, OSC SHAPE and OSC LEVEL. Each has its own wave (SAW, SQUARE, TRIANGLE, SINE, PULSE, WAVEFOLD, SAW & TRI, PULSE & SAW, NOISE) and LEVEL; OSC 2 and OSC 3 have an INTERVAL of up to 36 semitones. DETUNE, SYNC / RING, PULSE WIDTH, FOLD and DRIVE. It takes the place of TRIO too.
+- **New:** the page NOISE on every engine: COLOR (white, pink, brown) and LEVEL.
+- **New:** the MATRIX has 12 slots for each part, and the destinations OSC MIX, OSC DRIVE, NOISE LEVEL and NOISE COLOR.
+- **Changed:** a multi brings back its MODE, XFADE and SPLIT. SETTINGS > PLAYING > MULTI LOAD is SETS MODE at first; KEEPS MODE keeps yours.
+- **Changed:** the filters are in tune in the bass, and LFOs, envelopes and GLIDE move the pitch in finer steps.
+- **Changed:** loud bass is cleaner, and DELAY and CHORUS overload softly.
+- **Changed:** AVAILABLE VOICES counts what DELAY costs. PHYSICAL plays one note more.
+- **Changed:** USB audio runs at 44.1 kHz only.
+- **Fixed:** steps of a MIDI knob got lost on CHORUS, DELAY and REVERB while the MATRIX moved the same setting.
+- **Fixed:** after a power cut while saving, RESTORE could bring back an older version of a patch.
+- **Compatibility:** saved patches, multis and settings stay. Patches made with ANALOG or TRIO are converted when they load. A patch saved in 1.7 shows as an empty slot in 1.6.2. On ANALOG, MIDI CC 44 to 51 move OSC 1 LEVEL, OSC 2 INTERVAL, OSC 3 INTERVAL, DETUNE, OSC 2 LEVEL, FOLD, OSC 3 LEVEL and PULSE WIDTH.
+
 ## DUELL 1.6.2
 
 UNISON says how many voices it plays: OFF, 2x, 3x, 4x, 5x.

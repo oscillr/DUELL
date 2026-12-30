@@ -66,7 +66,9 @@ XGROUP = {"ROUTE": "TWIN", "LINK": "TWIN", "KTRK2": "TWIN", "ENV2": "TWIN", "LFO
           "CYCUT2": "CYCLE", "CYPAN": "CYCLE", "CYPIT": "CYCLE", "L2RES2": "LFO2", "L2FMODE": "LFO2", "L2BLD": "LFO2",
           "LFO1LVL": "LFO1", "LFO2LVL": "LFO2",
           "STRUM": "CHORD",
-          "SUBCLEAN": "SUB", "BGUARD": "TWIN", "UNI": "VOICE"}
+          "SUBCLEAN": "SUB", "BGUARD": "TWIN", "UNI": "VOICE",
+          "OW1": "OSC", "OW2": "OSC", "OW3": "OSC", "OSYNC": "OSC", "ODRV": "OSC", "NCOL": "NOISE", "NLVL": "NOISE",
+          **{f"M{k}{f}": "MATRIX" for k in range(9, 13) for f in ("SRC", "DST", "AMT")}}
 
 def parse_xtp(names):
     ext = strip_comments((SRC / "ext.h").read_text())
@@ -88,6 +90,10 @@ def parse_xtp(names):
     for m in re.finditer(r"\[(X_\w+)\]\s*=\s*\{\"([^\"]*)\",\s*\w+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),", body):
         k = slots.index(m.group(1))
         out[m.group(1)] = (XW_BASE + k, m.group(2), int(m.group(3)), int(m.group(4)), int(m.group(5)), None)
+    for k in range(9, 13):
+        for f, n in (("SRC", names["N_MSRC"]), ("DST", names["N_MDST"])):
+            out[f"X_M{k}{f}"] = (XW_BASE + slots.index(f"X_M{k}{f}"), f"{f}{k}", 0, len(n) - 1, 0, n)
+        out[f"X_M{k}AMT"] = (XW_BASE + slots.index(f"X_M{k}AMT"), f"AMT{k}", -64, 63, 0, None)
     if len(out) != len(XGROUP):
         die(f"params.c XTP[]: {len(out)} slots read, {len(XGROUP)} expected")
     return out
@@ -100,6 +106,11 @@ def xtp_names(xtp):
         out[f"{grp} {label}"] = xn
         out.setdefault(label, xn)
     return out
+
+def slot_ids(ids):
+    ext = strip_comments((SRC / "ext.h").read_text())
+    x = re.findall(r"\b(X_\w+)\b", re.search(r"enum\s*\{\s*(X_ROUTE.*?)\}", ext, re.S).group(1))
+    return [tuple(ids[f"P_M{k}{f}"] if k < 9 else XW_BASE + x.index(f"X_M{k}{f}") for f in ("SRC", "DST", "AMT")) for k in range(1, 13)]
 
 def parse_tp(ids):
     text = (SRC / "params.c").read_text()
@@ -205,7 +216,7 @@ def with_owner(sounds, path=None):
         key = (o.get("engine"), o.get("idx"))
         if key not in by:
             die(f"owner_sounds.py: {o.get('name', '?')}: no default sound {key} to replace")
-        out[out.index(by[key])] = o
+        out[out.index(by[key])] = {**o, "slot": by[key]["slot"]} if by[key].get("slot") else o
     return out
 
 def resolve_value(where, label, v, lo, hi, names):
@@ -230,6 +241,7 @@ def build(data):
     tp, names = parse_tp(ids)
     xtp = parse_xtp(names)
     xnames = xtp_names(xtp)
+    mslot = slot_ids(ids)
     engines, order = parse_engines()
     cats = parse_cats()
     eng_by_name = {e["name"]: i for i, e in engines.items()}
@@ -243,7 +255,7 @@ def build(data):
         for key in ("engine", "idx", "name", "cat", "p"):
             if key not in s:
                 die(f"{where}: no '{key}'")
-        unknown = set(s) - {"engine", "idx", "name", "cat", "p", "mono", "recipe", "bamt", "bseed", "bend", "bpin", "bfm"}
+        unknown = set(s) - {"engine", "idx", "name", "cat", "p", "mono", "recipe", "bamt", "bseed", "bend", "bpin", "bfm", "slot"}
         if unknown:
             die(f"{where}: unknown keys {sorted(unknown)}")
         name = s["name"]
@@ -271,7 +283,7 @@ def build(data):
             pairs[pid] = v
 
         for label, v in s["p"].items():
-            m = re.fullmatch(r"MOD([1-8])", label)
+            m = re.fullmatch(r"MOD([1-9]|1[0-2])", label)
             if m:
                 k = int(m.group(1))
                 if not (isinstance(v, tuple) and len(v) == 3):
@@ -281,11 +293,11 @@ def build(data):
                     die(f"{where}: {label}: MODW moves the MORPH fader now: no MODW routes in default sounds")
                 if isinstance(dst, str) and dst not in names["N_MDST"] and dst in elabels:
                     dst = f"E{elabels[dst] + 1}"
-                put(ids[f"P_M{k}SRC"], resolve_value(where, label + " SRC", src, *tp[f"P_M{k}SRC"][1:3],
+                put(mslot[k - 1][0], resolve_value(where, label + " SRC", src, *tp["P_M1SRC"][1:3],
                                                      names["N_MSRC"]), label)
-                put(ids[f"P_M{k}DST"], resolve_value(where, label + " DST", dst, *tp[f"P_M{k}DST"][1:3],
+                put(mslot[k - 1][1], resolve_value(where, label + " DST", dst, *tp["P_M1DST"][1:3],
                                                      names["N_MDST"]), label)
-                put(ids[f"P_M{k}AMT"], resolve_value(where, label + " AMT", amt, -64, 63, None), label)
+                put(mslot[k - 1][2], resolve_value(where, label + " AMT", amt, -64, 63, None), label)
                 continue
             em = re.fullmatch(r"E([1-8])", label)
             if label in elabels or em:
@@ -315,19 +327,17 @@ def build(data):
         if (s["cat"] in ("BASS", "PERC") or "KICK" in name) and ids["P_KTRK"] not in pairs:
             pairs[ids["P_KTRK"]] = 0
         slots = []
-        for k in range(1, 9):
-            ks, kd, ka = ids[f"P_M{k}SRC"], ids[f"P_M{k}DST"], ids[f"P_M{k}AMT"]
+        for ks, kd, ka in mslot:
             if pairs.get(ks, 0):
                 slots.append((pairs[ks], pairs.get(kd), pairs.get(ka)))
             for i in (ks, kd, ka):
                 pairs.pop(i, None)
         for i, (src, dst, amt) in enumerate(slots):
-            k = i + 1
-            pairs[ids[f"P_M{k}SRC"]] = src
+            pairs[mslot[i][0]] = src
             if dst is not None:
-                pairs[ids[f"P_M{k}DST"]] = dst
+                pairs[mslot[i][1]] = dst
             if amt is not None:
-                pairs[ids[f"P_M{k}AMT"]] = amt
+                pairs[mslot[i][2]] = amt
         if len(pairs) > MAX_PAIRS:
             die(f"{where}: {len(pairs)} pairs, at most {MAX_PAIRS}")
         idx = s["idx"]
@@ -367,7 +377,7 @@ def build(data):
                 die(f"{where}: {x}")
         sounds.append({"e": e, "idx": idx, "name": name, "cat": s["cat"], "mono": bool(s.get("mono")), "arp": arp,
                        "keys": keys, "pairs": sorted(pairs.items()), "recipe": s.get("recipe", ""), "bamt": bamt,
-                       "bseed": bseed, "endb": block})
+                       "bseed": bseed, "endb": block, "slot": s.get("slot", 0)})
     for e in {x["e"] for x in sounds}:
         got = sorted(x["idx"] for x in sounds if x["e"] == e)
         if got != list(range(len(got))):
@@ -378,6 +388,10 @@ def build(data):
     rank = {e: i for i, e in enumerate(order)}
     lst = sorted(range(len(sounds)), key=lambda g: (CATS.index(sounds[g]["cat"]), rank.get(sounds[g]["e"], 99),
                                                     sounds[g]["name"]))
+    fixed = sorted((g for g in lst if sounds[g]["slot"]), key=lambda g: sounds[g]["slot"])
+    lst = [g for g in lst if not sounds[g]["slot"]]
+    for g in fixed:
+        lst.insert(sounds[g]["slot"] - 1, g)
     idname = {v: k for k, v in ids.items()}
     for xn, (wid, *_rest) in xtp.items():
         idname[wid] = f"XW_BASE + {xn}"

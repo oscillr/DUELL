@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { BACKUP_CMD, bkU32, bkR32, bkPack, bkUnpack, bkCrc, readBackup } from "../fm1backup.js";
 import { checkObject as wtCheck, parseObject as wtParse } from "./wavetable.js";
-import { recordProblem, WORST, FIX as REC_FIX } from "./patchrecord.js";
+import { recordProblem, isOldRecord, engineOf, engineNow, WORST, FIX as REC_FIX } from "./patchrecord.js";
 import { PS, parsePatObject } from "./patslot.js";
 
 export const FORMAT = "duell-backup";
@@ -30,8 +30,8 @@ export const DUELL_IDS = [0, 1, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 
 export const RESTORE_ORDER = [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 1, 0];
 const KNOWN_IDS = [0, 1, 2, 3, 4, 5, 8, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 32, 33, 34, ...OLD_PATCH_IDS];
 const MAX_OBJ = 3840;
-const MUSIC_PARTS = 2, MUSIC_REV = 8;
-const MUL_HDR = 8, MUL_REC_MAX = (MAX_OBJ - MUL_HDR) / 2, MUL_VER = 9, MUL_OLD = 8, MUL_NAME = 8, MUL_G_AT = 20, P_COUNT = 127;
+const MUSIC_PARTS = 2, MUSIC_REV = 9, MUSIC_OLD = 8;
+const MUL_HDR = 8, MUL_REC_MAX = (MAX_OBJ - MUL_HDR) / 2, MUL_VER = 11, MUL_OLD = 8, MUL_NAME = 8, MUL_G_AT = 20, P_COUNT = 127;
 const CATEGORIES = ["-", "BASS", "LEAD", "PAD", "PLUCK", "KEYS", "PERC", "FX", "OTHER"];
 
 const u16 = (b, o) => b[o] | b[o + 1] << 8;
@@ -46,7 +46,7 @@ export function checkObject(id, b) {
   if (n > MAX_OBJ) return "too large";
   if (id === 0) {
     if (n !== MAX_OBJ || u32(b, 0) !== 0x46554E42) return "not the current music of a DUELL unit";
-    if (b[63] !== MUSIC_PARTS || b[66] !== P_COUNT || b[67] !== MUSIC_REV) return "the music of an older DUELL version; make a new backup with this version";
+    if (b[63] !== MUSIC_PARTS || b[66] !== P_COUNT || (b[67] !== MUSIC_REV && b[67] !== MUSIC_OLD)) return "the music of an older DUELL version; make a new backup with this version";
     return null;
   }
   if (id === 1) return n >= 64 && u32(b, 0) === 0x50455234 ? null : "not a settings record";
@@ -80,7 +80,7 @@ export function checkObject(id, b) {
 
 export function decodePatches(objects) {
   const out = [];
-  for (const [key, b] of objects) if (isPatchKey(key) && b && b.length >= REC_FIX) out.push({ slot: patchSlot(key), name: text(b, 7, 12), engine: b[5], category: CATEGORIES[b[6]] || "-" });
+  for (const [key, b] of objects) if (isPatchKey(key) && b && b.length >= REC_FIX) out.push({ slot: patchSlot(key), name: text(b, 7, 12), engine: engineNow(engineOf(b)), category: CATEGORIES[b[6]] || "-" });
   return out.sort((a, c) => a.slot - c.slot);
 }
 export function decodeMultis(objects) {
@@ -100,7 +100,7 @@ export function multiVersions(b) {
   return out;
 }
 export const MULTI_VERSION = MUL_VER;
-export const multiLoads = (v) => v === MUL_VER || v === MUL_OLD;
+export const multiLoads = (v) => v >= MUL_OLD && v <= MUL_VER;
 export function objectLabel(id, bytes = null) {
   if (isPatchKey(id)) return `patch #${String(patchSlot(id) + 1).padStart(2, "0")}${bytes && bytes.length >= REC_FIX && bytes[7] ? " " + text(bytes, 7, 12) : ""}`;
   if (id === 0) return "the current music";
@@ -371,12 +371,13 @@ export async function runRestore(request, plan, onProgress = () => {}) {
   return { written, failed: null };
 }
 export async function verifyRestore(request, plan) {
-  const list = await listUnit(request, plan.caps), same = [], differ = [], notCompared = [];
+  const list = await listUnit(request, plan.caps), same = [], differ = [], notCompared = [], converted = [];
   for (const s of plan.steps) {
     if (s.id === 0 || s.id === 1) { notCompared.push(s.id); continue; }
     const at = s.key ?? s.id, now = list.get(at);
+    if (s.key !== undefined && s.size && isOldRecord(s.bytes)) { (now ? converted : differ).push(at); continue; }
     ((s.key !== undefined && !s.size ? !now : now && now.size === s.size && now.crc === s.crc) ? same : differ).push(at);
   }
-  return { same, differ, notCompared };
+  return { same, differ, notCompared, converted };
 }
 export const fileName = (prefix, d = new Date()) => `${prefix}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}.json`;

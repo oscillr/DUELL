@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #define MU_NOBJ (MU_SLOTS / 2u)
 #define MU_MAGIC 0x314C554Du
-#define MU_VER 10u
+#define MU_VER 11u
 #define MU_HDR 8u
 #define MU_OBJ_MAX 3840u
 #define MU_REC_MAX ((MU_OBJ_MAX - MU_HDR) / 2u)
@@ -10,9 +10,10 @@
 #define MUF_DR 4u
 #define MUF_RC 8u
 #define MU_VER_OK(v) ((v) >= 8u && (v) <= MU_VER)
-#define MU_NX(v) ((v) == 8u ? 28u : (v) == 9u ? 30u : NX)
+#define MU_NX(v) ((v) == 8u ? 28u : (v) == 9u ? 30u : 31u)
 #define MU_STEP 7u
-#define MU_PART_FIX (4u + 1u + P_COUNT + NX + 8u)
+#define MU_PART_FIX (4u + 1u + 8u)
+#define MU_VMAX 143u
 _Static_assert(sizeof proj_wire_u.raw >= MU_OBJ_MAX && PROJ_NAME_LEN == 12u && NSHOWN == 2u, "multi object staging");
 #if FELUCCA_FLASH
 _Static_assert(MU_OBJ_MAX <= ST_PAYLOAD_MAX && OBJ_PATCH0 == OBJ_MULTI0 + MU_NOBJ, "a multi object is one storage object");
@@ -25,7 +26,7 @@ _Static_assert(MU_OBJ_MAX <= ST_PAYLOAD_MAX && OBJ_PATCH0 == OBJ_MULTI0 + MU_NOB
                MU_G1(13) + MU_G1(14) + MU_G1(15) + MU_G1(16) + MU_G1(17) + MU_G1(18) + MU_G1(19) + MU_G1(20) + MU_G1(21) + MU_G1(22) + MU_G1(23) + MU_G1(24) + \
                MU_G1(25) + MU_G1(26))
 _Static_assert(G_COUNT == 27u, "MU_NG counts the globals 0..26");
-_Static_assert(MU_G_AT + 2u * MU_NG + NSHOWN * (MU_PART_FIX + MBV_MAX + NSTEP * MU_STEP + UPF_PK) + 1u + 2u <= MU_REC_MAX,
+_Static_assert(MU_G_AT + 2u * MU_NG + NSHOWN * (MU_PART_FIX + MBV_MAX + MU_VMAX + NSTEP * MU_STEP + UPF_PT) + 1u + 2u <= MU_REC_MAX,
                "a multi's sound with its End B and its steps always fit its record (only the automation can be cut)");
 #define mu_buf (proj_wire_u.raw)
 static char mu_names[MU_SLOTS][PROJ_NAME_LEN + 1u] __attribute__((section(".pool")));
@@ -122,13 +123,21 @@ static void mu_rest(uint8_t *q)
     ps_pack_step(&s, q);
 }
 
+__attribute__((unused)) static int mu_limits_ok(void)
+{
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (wl_most(e, WL_MULTI) > MU_VMAX)
+            return 0;
+    return 1;
+}
 static uint32_t mu_base_len(const project_t *p)
 {
     uint32_t t, i, n = MU_G_AT + 2u * MU_NG + 1u + 2u;
     uint8_t rest[PS_STEP], q[PS_STEP];
     mu_rest(rest);
     for (t = 0; t < NSHOWN; t++) {
-        n += MU_PART_FIX + (p->bvn[t] <= MBV_MAX ? p->bvn[t] : 0u) + (p->t[t].engine == ENGI_FM6 ? UPF_PK : 0u);
+        n += MU_PART_FIX + MU_VMAX + (p->bvn[t] <= MBV_MAX ? p->bvn[t] : 0u) + (p->t[t].engine == ENGI_FM6 ? UPF_PT : 0u);
         for (i = 0; i < NSTEP; i++) {
             ps_pack_step(&p->t[t].step[i], q);
             if (memcmp(q, rest, PS_STEP))
@@ -172,10 +181,16 @@ static uint32_t mu_pack(uint8_t *b, const project_t *p, uint32_t *cut)
         b[pos++] = (uint8_t)nb;
         memcpy(b + pos, p->bv[t], nb);
         pos += nb;
-        for (i = 0; i < P_COUNT; i++)
-            b[pos++] = (uint8_t)(clamp(s->p[i], -64, 127) + 64);
-        for (i = 0; i < NX; i++)
-            b[pos++] = (uint8_t)(clamp(s->x[i], -64, 127) + 64);
+        {
+            int16_t v[EXT_P_LEN], d[EXT_P_LEN];
+            uint32_t c;
+            pt_defs(s->engine, d);
+            memset(v, 0, sizeof v);
+            memcpy(v, s->p, sizeof s->p);
+            memcpy(v + XW_BASE, s->x, sizeof s->x);
+            memset(b + pos, 0, MU_VMAX);
+            pos += wl_put(b + pos, s->engine, WL_MULTI, v, d, &c);
+        }
         map = b + pos;
         memset(map, 0, 8);
         pos += 8u;
@@ -190,8 +205,8 @@ static uint32_t mu_pack(uint8_t *b, const project_t *p, uint32_t *cut)
             }
         }
         if (fm) {
-            upf_pk_put(p->fm6[t], b + pos);
-            pos += UPF_PK;
+            upf_pt_put(p->fm6[t], b + pos);
+            pos += UPF_PT;
         }
     }
     at = pos++;
@@ -216,7 +231,8 @@ static uint32_t mu_pack(uint8_t *b, const project_t *p, uint32_t *cut)
 
 static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const uint8_t *b, uint32_t len)
 {
-    uint32_t pos, t, i, n, nxs = MU_NX(b[0]), fix = MU_PART_FIX - NX + nxs;
+    cv_part_t old[NSHOWN];
+    uint32_t pos, t, i, n, was = b[0] < 11u, nxs = MU_NX(b[0]), fix = MU_PART_FIX + (was ? P_COUNT + nxs : 1u);
     if (len < MU_G_AT || !MU_VER_OK(b[0]) || b[1] != P_COUNT || b[2] != MU_NG)
         return 0;
     if (b[3] >= NSHOWN || b[4] >= DM_N || (b[5] >> 5) || (b[6] & ~MC_SET) ||
@@ -235,12 +251,12 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
         if (pos + fix > len || (e = b[pos]) >= NENGINES || (b[pos + 3] & ~1u))
             return 0;
         d->engine = (uint8_t)e;
-        d->preset = b[pos + 1];
+        d->preset = cv_preset(e, b[pos + 1]);
         amt[t] = b[pos + 2];
         fl = b[pos + 3];
         nb = b[pos + 4];
         pos += 5u;
-        if (nb > MBV_MAX || pos + nb + fix - 5u > len || (nb && morph_bv_size(b + pos, nb, e) != nb))
+        if (nb > MBV_MAX || pos + nb + fix - 5u > len || (!was && (e == ENGI_TRIO || (nb && morph_bv_size(b + pos, nb, e) != nb))))
             return 0;
         memset(q->bv[t], 0, sizeof q->bv[t]);
         memcpy(q->bv[t], b + pos, nb);
@@ -248,12 +264,22 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
         q->xe_n[t] = 0;
         memset(q->mb[t], 0, sizeof q->mb[t]);
         pos += nb;
-        for (i = 0; i < P_COUNT; i++) {
+        if (!was) {
+            int16_t v[EXT_P_LEN];
+            if (!(i = wl_size(b + pos, len - pos, e, WL_MULTI, &n)) || pos + i + 8u > len)
+                return 0;
+            pt_defs(e, v);
+            wl_get(b + pos, e, WL_MULTI, v, 0);
+            memcpy(d->p, v, sizeof d->p);
+            memcpy(d->x, v + XW_BASE, sizeof d->x);
+            pos += i;
+        }
+        for (i = 0; was && i < P_COUNT; i++) {
             if (b[pos] > 191u)
                 return 0;
             d->p[i] = (int16_t)(b[pos++] - 64);
         }
-        for (i = 0; i < NX; i++) {
+        for (i = 0; was && i < NX; i++) {
             if (i < nxs && b[pos] > 191u)
                 return 0;
             d->x[i] = (int16_t)((i < nxs ? b[pos++] : xb_def(i)) - 64);
@@ -262,6 +288,8 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
             d->p[P_VOICE] = V_MONO, d->x[X_UNI] = UNI_5X;
         if (b[0] == 8u && e == ENGI_ANALOG)
             d->p[P_E5] = ENG_ANALOG.edit[5].def;
+        if (was && !cv_dense(&d->engine, d->p, d->x, q->bv[t], &q->bvn[t], &old[t]))
+            return 0;
         map = b + pos;
         pos += 8u;
         for (i = 0; i < NSTEP; i++) {
@@ -281,10 +309,11 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
             pos += MU_STEP;
         }
         if (fl & 1u) {
-            if (pos + UPF_PK > len)
+            i = was ? UPF_PK : UPF_PT;
+            if (pos + i > len)
                 return 0;
-            upf_pk_get(b + pos, q->fm6[t]);
-            pos += UPF_PK;
+            (was ? upf_pk_get : upf_pt_get)(b + pos, q->fm6[t]);
+            pos += i;
         } else {
             memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
         }
@@ -301,6 +330,8 @@ static int mu_unpack(project_t *q, uint8_t amt[NSHOWN], uint8_t set[6], const ui
     }
     q->motion.count = (uint8_t)n;
     q->motion.on = b[7];
+    if (was)
+        cv_locks(&q->motion, old);
     motion_sanitize(&q->motion);
     if (!motion_valid(&q->motion))
         return 0;

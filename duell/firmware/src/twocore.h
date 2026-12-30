@@ -15,6 +15,9 @@
 #ifndef TC_C1_INLINE
 #define TC_C1_INLINE static inline
 #endif
+#ifndef TC_TICKS_PER_US
+#define TC_TICKS_PER_US 24u
+#endif
 
 #ifndef TC_MEAS
 #if defined(DUELL_BENCH) && DUELL_BENCH

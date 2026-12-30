@@ -13,14 +13,18 @@ static int ota_in_area(uint32_t off, uint32_t n)
 #endif
 static int ota_erase(uint32_t off)
 {
-    uint32_t took;
+    uint32_t took = 0, f;
+    int rc;
     if (!ota_in_area(off, 0x1000u) || (off & 0xFFFu))
         return -8;
     audio_silence();
 #if DUELL_TWOCORE
     tc_flash_park();
 #endif
-    return fl_erase4k(off, &took);
+    f = irq_save();
+    rc = st_erase_hw(off, &took);
+    irq_restore(f);
+    return rc;
 }
 static int ota_prog(uint32_t off, const void *p, uint32_t n)
 {

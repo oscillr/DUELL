@@ -269,6 +269,7 @@ enum { SG_EV, SG_SNAP, SG_GATHER, SG_CTL, SG_COST, SG_POST, SG_OWN, SG_SENDS, SG
 static uint32_t tsg_last, lrt_i;
 static int16_t scope_buf[512] __attribute__((aligned(4)));
 #define tsg_cur ((uint32_t *)(void *)&scope_buf[256])
+static uint32_t lrt_c1, lrt_c1s, lrt_p, lrt_nl;
 static uint8_t lrt_go;
 #define TSG(k) do { uint32_t t_ = TC_TICKS(); tsg_cur[k] += t_ - tsg_last; tsg_last = t_; } while (0)
 #define TSG_BEGIN() (tsg_last = TC_TICKS())
@@ -282,6 +283,11 @@ static void lrt_half(uint32_t us, uint32_t late)
             x = tsg_cur[i] / (16u * TC_TICKS_PER_US);
             r[i] = (uint8_t)(x > 255u ? 255u : x);
         }
+        x = lrt_c1 / (16u * TC_TICKS_PER_US);
+        r[SG_COST] = (uint8_t)(x > 255u ? 255u : x);
+        x = lrt_c1s / (16u * TC_TICKS_PER_US);
+        r[SG_POST] = (uint8_t)(x > 255u ? 255u : x);
+        r[SG_REST] = (uint8_t)lrt_nl;
         r[14] = (uint8_t)(us / 16u > 255u ? 255u : us / 16u);
         r[15] = (uint8_t)(tcr.bias / 64 + 128);
         lrt_i++;
@@ -292,6 +298,7 @@ static void lrt_half(uint32_t us, uint32_t late)
     }
     for (i = 0; i < SG_N; i++)
         tsg_cur[i] = 0;
+    lrt_c1 = lrt_c1s = 0;
 }
 #elif !TC_MEAS
 #define TSG(k) ((void)0)
@@ -877,6 +884,9 @@ static void tcr_parts_a(const blockstate_t *bs, uint32_t n)
     TSG(SG_CTL);
     tcr_deal_word();
     TSG(SG_POST);
+#if DUELL_LOADREAD && !TC_MEAS
+        lrt_p = tsg_last;
+#endif
     for (p = 0; p < NLIVE; p++) {
         const vpass_t *vp = &tc_blk.vp[p];
         vs_render_set(&vp->rc, vp->rl, vp->nl, ~tc_blk.sel[p] & ((1u << vp->nl) - 1u), vr_m + vp->r0);
@@ -953,6 +963,10 @@ static void tcr_parts_b(void)
         if (j && w == 0u)
         {
             int32_t d = (int32_t)(TC_LD(&tc_mb.trdy) - tcr.t0r), e;
+#if DUELL_LOADREAD
+            lrt_c1 += TC_LD(&tc_mb.trdy) - lrt_p, lrt_c1s += TC_LD(&tc_mb.tend) - TC_LD(&tc_mb.trdy);
+            lrt_nl = tc_blk.vp[0].nl | (uint32_t)tc_blk.vp[1].nl << 4;
+#endif
             if (d > 0 && st2 && TCR_BOTH()) {
                 e = (int32_t)(TC_LD(&tc_mb.tend) - e0);
                 if (cw > e && cw > (int32_t)(TCR_BLOCK_TICKS / 32u))

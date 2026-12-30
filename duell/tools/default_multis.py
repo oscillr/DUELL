@@ -10,11 +10,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import endb
 DIR = ROOT / "tools" / "default_multis"
 GEN = ROOT / "build" / "gen_mm"
 REC_MAX, MU_G_AT, MB_N, PS_STEP, NAME_MAX = 1916, 20, 7, 9, 12
-MU_VER, MU_STEP, NX, UPF_PK = 10, 7, 31, 112
-NX_OF = {8: 28, 9: 30, MU_VER: NX}
+MU_VER, MU_STEP, UPF_PK, UPF_PT = 11, 7, 112, 107
+NX_OF = {8: 28, 9: 30, 10: 31, MU_VER: 0}
 ENGINES = ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "PHYS", "DRUM", "NOISE", "FM6", "SLICE", "WAVE"]
 MODES = {"DUEL": 0, "STEREO": 1, "LAYER": 2}
 NOTE = {n: i for i, n in enumerate(["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"])}
@@ -280,13 +282,17 @@ def add_locks():
         b = b[:end] + bytes([n + len(ev) // 3]) + b[end + 1:end + 1 + 3 * n] + ev + b[end + 1 + 3 * n:]
         f.write_bytes(b)
 
+def part_vals(b, at):
+    codes, bit = endb.get_list(b, 8 * (at + 5 + b[at + 4]), b[at], endb.MULTI)
+    return dict(codes), bit // 8
+
 def parts_of(b):
     np_, pos, out = b[1], MU_G_AT + 2 * b[2], []
     for _ in range(2):
         out.append((b[pos], b[pos + 1], pos))
         flags, nb = b[pos + 3], b[pos + 4]
-        pos += 5 + nb + np_ + NX_OF[b[0]]
-        pos += 8 + MU_STEP * sum(bin(x).count("1") for x in b[pos:pos + 8]) + (UPF_PK if flags & 1 else 0)
+        pos = part_vals(b, pos)[1] if b[0] == MU_VER else pos + 5 + nb + np_ + NX_OF[b[0]]
+        pos += 8 + MU_STEP * sum(bin(x).count("1") for x in b[pos:pos + 8]) + ((UPF_PT if b[0] == MU_VER else UPF_PK) if flags & 1 else 0)
     return out, pos
 
 def g_ids():
@@ -324,9 +330,14 @@ def check_record(m, b, by_idx, P):
         v = at + 5 + b[at + 4]
         if not b[at + 4]:
             err.append("M%02d part %d: no End B block" % (slot, t + 1))
-        if b[v + P["P_FREED"]] - 64 not in (1, 2):
+        if b[0] == MU_VER:
+            got = part_vals(b, at)[0]
+            val = lambda n, d: endb.rng(eng, P[n])[0] + got[P[n]] if P[n] in got else d
+        else:
+            val = lambda n, d: b[v + P[n]] - 64
+        if val("P_FREED", 1) not in (1, 2):
             err.append("M%02d part %d: the multimode filter's SLOPE is not 1 or 2" % (slot, t + 1))
-        if b[v + P["P_DKSRC"]] - 64 not in (0, 1, 2, 3):
+        if val("P_DKSRC", 3) not in (0, 1, 2, 3):
             err.append("M%02d part %d: DUCK SRC is not PUMP / PART / MIDI / OFF" % (slot, t + 1))
     n = b[pos]
     if pos + 1 + 3 * n + 2 != len(b):
@@ -385,6 +396,7 @@ def check(snd=None):
     snd = snd or sounds()
     resolve(snd)
     by_idx = {(s["engine"], s["idx"]): s["name"] for s in snd}
+    by_idx.update({("TRIO", k): by_idx[("ANALOG", 20 + k)] for k in range(12)})
     cat = {s["name"]: (s["engine"], s["cat"]) for s in snd}
     P = p_ids()
     err, entries = [], []

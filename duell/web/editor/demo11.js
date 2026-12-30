@@ -25,17 +25,17 @@ export function seedDemo(m) {
     q.x = xDefaults().map((d, i) => q.x?.[i] ?? d);
     for (const [key, v] of Object.entries(demoX[p])) q.x[X[key]] = v;
     q.p[ID.P_TWTYPE] = L.TW ? 5 : q.p[ID.P_TWTYPE];
-    if (L.ENG[q.eng].name === "ANALOG") q.p[P_E0] = 4;
+    if (L.ENG[q.eng].name === "ANALOG") q.x[X.X_OW1] = 4;
   });
   const depths = { 0: { 7: 12, 114: 24, 13: 5, 14: 6, 15: 10 }, 1: { 6: 4, 114: 12, 13: 3, 15: -6, 16: 12 } };
   m.parts.forEach((q, p) => { for (const [id, v] of Object.entries(depths[p])) q.p[+id] = v; });
   const matrix = [[["MODW", "CUT", 32], ["AT", "SHP", 20], ["VEL", "FRES", -14], ["LFO1", "PITCH", 7]], [["ENV2", "SAT", 24], ["LFO2", "PAN", 12], ["KEY", "SHP", -8]]];
-  m.parts.forEach((q) => { for (let k = 0; k < 8; k++) { q.p[49 + 3 * k] = 0; q.p[50 + 3 * k] = 0; q.p[51 + 3 * k] = 0; } });
+  m.parts.forEach((q) => { for (let k = 0; k < 8; k++) { q.p[49 + 3 * k] = 0; q.p[50 + 3 * k] = 0; q.p[51 + 3 * k] = 0; } for (let k = 0; k < 12; k++) q.x[X.X_M9SRC + k] = 0; });
   matrix.forEach((rows, p) => rows.forEach(([s, d, a], k) => {
     const si = idx(srcNames, s), di = idx(dstNames, d), q = m.parts[p].p;
     if (si >= 0 && di >= 0) { q[49 + 3 * k] = si; q[50 + 3 * k] = di; q[51 + 3 * k] = a; }
   }));
-  m.parts.forEach((q) => preselectMatrix(q.p));
+  m.parts.forEach((q) => preselectMatrix(q.p, q.x));
   m.motion = [
     { track: 0, step: 4, tid: ID.P_FREEA, v: 52, lock: true },
     { track: 0, step: 8, tid: ID.P_PAN, v: -32, lock: true },

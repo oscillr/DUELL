@@ -269,8 +269,9 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
     }
     V->dg = (uint16_t)dg;
+    AMP_RAMP(m);
     for (i = 0; i < n; i++)
-        out[i] += voice_amp(acc[i] >> 1, m, i) << 1;
+        out[i] += voice_amp_r(acc[i] >> 1, AMP_NEXT()) << 1;
 }
 
 static const preset_t WHEEL_PRESETS[] = {

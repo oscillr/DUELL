@@ -138,3 +138,15 @@ button.lkind { background: none; border: 0; padding: 0; text-align: left; cursor
 .ladd { justify-self: end; grid-column: 5; font-weight: 700; letter-spacing: .06em; white-space: nowrap; padding: 4px 10px; background: var(--acc); color: var(--accfg); border-color: var(--acc); }
 .ladd:disabled { opacity: .4; }
 .lrow .valin { width: 66px; color: var(--fg); background: var(--page); border-color: var(--acc); font-size: 18px; font-weight: 700; height: 24px; }
+
+.card.matrix .mrow { margin-bottom: 4px; } .card.matrix .mrow:last-child { margin-bottom: 0; }
+.twocards { display: grid; gap: var(--cgap); }
+.tabbody.engine:not(.opsopen) { --ecol: calc((100% - 2 * var(--cpx) - 2px - 4 * var(--cg)) / 5); }
+.tabbody.engine:not(.opsopen) .grid, .tabbody.engine:not(.opsopen) .card.rows .grid.k4 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbody.engine:not(.opsopen) .twocards { grid-template-columns: calc(2 * var(--ecol) + var(--cg) + 2 * var(--cpx)) minmax(0, 1fr); }
+.tabbody.engine:not(.opsopen) .twocards .card:first-child .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tabbody.engine:not(.opsopen) .twocards .card:last-child .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1500px) { .tabbody.engine:not(.opsopen) { --rg: 6px; --cgap: 7px; --cpb: 7px; } }
+@media (min-height: 700px) { .tabbody.snug { --rg: 6px; --cgap: 7px; --cpb: 7px; } }
+@media (min-width: 1500px) and (max-width: 1879px) { .glob .tabs { gap: 0; } .glob .tab { font-size: 13px; padding-left: 5px; padding-right: 5px; letter-spacing: .02em; } }
+@media (min-width: 1500px) and (max-width: 1699px) { .glob .tab { font-size: 12px; padding-left: 3px; padding-right: 3px; letter-spacing: 0; } }

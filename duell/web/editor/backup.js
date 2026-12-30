@@ -207,6 +207,7 @@ async function restore() {
     } else {
       say("status-restore", "Done.", "good");
       say("result-restore", `Uploaded ${kinds.join(", ")}. ${v.same.length} stored objects were read back and match the file exactly` +
+        `${v.converted.length ? `; ${v.converted.length} patches of an older DUELL were stored in the form of this one` : ""}` +
         `${v.notCompared.length ? "; the settings and the current music were accepted by the unit's own check (it may store them in its current form)" : ""}.` +
         `${plan.excluded.length ? `\nNot uploaded: ${plan.excluded.map((x) => `${x.label.toLowerCase()} (${x.reason})`).join("; ")}.` : ""}\nThe unit as it was before is kept as a safety backup on this page (link below).`);
     }

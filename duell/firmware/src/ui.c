@@ -58,6 +58,7 @@ static void patch_restore_all_do(void);
 #define PREF_PREVIEW (0x02u << 16)
 #define PREF_CHORD_ADD (0x04u << 16)
 #define PREF_MODE_RECALL (0x40u << 16)
+#define MULTI_SETS_BIT 0x20u
 #define PREF_CPU_OFF (0x10u << 16)
 #define PREF_DEFAULTS (0x80u << 16)
 #define PREF_GUIDE_SEEN (0x20u << 16)
@@ -671,6 +672,10 @@ static int page_visible(uint32_t i)
         return ENGINES[TSEL->eng_req % NENGINES]->ufilt;
     if (page_twin_sub(i))
         return twin_on(TSEL);
+    if (PAGES[i].graph == GR_OSC)
+        return ENGINES[TSEL->eng_req % NENGINES] == &ENG_ANALOG;
+    if (PAGES[i].scope == SC_ENGINE && PAGES[i].graph != GR_ENGINE && ENGINES[TSEL->eng_req % NENGINES] == &ENG_ANALOG)
+        return 0;
     if (PAGES[i].scope == SC_ENGINE && PAGES[i].id[0] == P_E7) {
         uint32_t id = pg_id(&PAGES[i], 0);
         const char *l = ENGINES[TSEL->eng_req % NENGINES]->edit[(id - P_E0) & 7u].label;
@@ -692,6 +697,8 @@ static int page_visible(uint32_t i)
 #endif
     if (PAGES[i].graph == GR_MOD && PAGES[i].id[1] == P_M5SRC)
         return TSEL->p[P_M4SRC] != 0;
+    if (PAGES[i].graph == GR_MOD && PAGES[i].id[1] == XW_BASE + X_M9SRC)
+        return TSEL->p[P_M8SRC] != 0;
     return 1;
 }
 
@@ -1314,7 +1321,7 @@ static void pat_load_def(track_t *t, uint32_t k)
 {
     uint32_t i;
     for (i = 0; i < NSTEP; i++)
-        pat_make_step(&t->step[i], i < NPAT_STEPS ? PATTERNS[k].note[i] : 0, i < NPAT_STEPS ? PATTERNS[k].flags[i] : 0);
+        pat_make_step(&t->step[i], pat_note(k, i), pat_flags(k, i));
     t->p[P_SLEN] = PATTERNS[k].len;
     t->p[P_SDIV] = PATTERNS[k].div;
 }
@@ -1549,6 +1556,9 @@ static void set_engine_of(track_t *t, uint32_t ei)
         }
         t->p[P_E0 + i] = v;
     }
+    if (ei == ENGI_ANALOG && !(eng_prev[k].ok && eng_prev[k].eng == ei))
+        for (i = X_OW1; i <= X_ODRV; i++)
+            t->p[XW_BASE + i] = XTP[i].def;
     eng_prev[k].eng = (uint8_t)old;
     eng_prev[k].ok = 1;
     memcpy(eng_prev[k].e, was, sizeof was);

@@ -22,7 +22,7 @@ TWOCORE_GROUPS = {
     "CORE 1": ["tc_c1_init", "retired_render", "vs_render_set_c1", "vs_render_set_pn", "voice_render", "voice_render_own", "pn_write"],
     "VOICE CHAIN (job B)": ["chain_block", "chain_f1", "chain_stages", "chain_raw", "stk_render", "mod_pd", "track_desc", "xdesc"],
     "TWIN, SUB, CYCLE, STEPS (jobs E, F)": ["chain_f2", "chain_f2_pre", "chain_f2_on", "f2_plan", "f2_cut", "mod_f2_voice",
-                   "chain_sub", "chain_sub_on", "fm6_sub_follow", "cycle_tick", "cycle_value", "wave_steps", "chain_voice"],
+                   "chain_sub", "chain_sub_on", "layer_gain", "fm6_sub_follow", "cycle_tick", "cycle_value", "wave_steps", "chain_voice"],
     "VOICE SPLIT (2026-11-05)": ["part_stages", "tc_blk_hash", "tc_set_run", "vs_merge", "voice_step", "f2_bypmix", "f2_bypsave",
                    "plain_fx", "spread_fx", "spread_duck", "fxb_pre", "fxb_sends", "fxb_mix", "fxb_done", "fxb_save"],
     "TWO-PHASE JOB (2026-11-07)": ["tc_ctx_hash", "mix_globals", "dly_glide"],
@@ -40,18 +40,18 @@ VOICE_SPLIT_OUT = ("fm6_sync", "morph_stale", "fm_byte")
 TWOCORE = os.environ.get("DUELL_TWOCORE") == "1"
 if TWOCORE:
     NAMES = NAMES + [f for fs in TWOCORE_GROUPS.values() for f in fs]
-    NAMES = [f for f in NAMES if f not in ("mod_tsrc", "mod_part_put", "ins_lofi", "ins_drive", "part_voice") + VOICE_SPLIT_OUT]
+    NAMES = [f for f in NAMES if f not in ("mod_tsrc", "mod_part_put", "ins_lofi", "ins_drive", "part_voice", "chain_f2", "chain_sub") + VOICE_SPLIT_OUT]
 NAMES = NAMES + ["fl_erase4k_led", "fl_led_col"]
 NAMES = NAMES + ["wv_blep"]
 if TWOCORE:
     NAMES = NAMES + ["noise_inc", "fmt_ratio"]
-NAMES = NAMES + ["track_dist_lr", "spread_join", "lofi_go", "trio_gate_go", "phase_go", "phase_far_go"]
+NAMES = NAMES + ["track_dist_lr", "spread_join", "lofi_go", "phase_go", "phase_far_go"]
 if TWOCORE:
     NAMES = [f for f in NAMES if f not in ("eq_design", "eq_taylor", "eq_q28", "eq_hz_q8", "__divdi3", "morph_apply", "morph_fm_v", "space_tap")] + ["px_string_go", "px_symp_go", "px_modal_key", "px_modal_end", "formant_gain",
         "px_sin", "px_modal_q", "px_isqrt64"]
 NAMES = [f for f in NAMES if f not in ("stk_start", "wave_note_on")]
 NAMES = [f for f in NAMES if f not in ("part_rest", "xdesc", "param_desc_of", "__udivdi3", "div_divlu", "div_nlz32")] + ["mr_get", "dep_follow", "knob_open", "pn_src", "vs_open", "eng_mem_claim", "sense_at_value", "acc_sum", "mix_events_pre",
-    "pn_env", "lfn_run", "note_src", "pn_in", "pn_res_part", "drift_voice", "uf_wgts", "uf_line", "master_dac", "mod_space_off", "knob_close",
+    "pn_env", "lfn_run", "note_src", "pn_in", "pn_res_part", "drift_voice", "uf_wgts", "master_dac", "mod_space_off", "knob_close",
     "lfn_start", "lfn_part", "glide_set", "voice_kill", "trk_unison", "vs_use", "mod_cycle_voice"]
 if TWOCORE:
     NAMES += [f for f in ("uf_stage_w", "uf_damp", "res_k", "uf_body", "uf_go", "fm_byte", "morph_fm_v", "mod_busoff", "pn_own", "pn_open", "pn_dest", "pn_depth", "fm6_gl", "space_tap", "tcr_stage2",
@@ -60,4 +60,6 @@ if TWOCORE:
     NAMES = [f for f in NAMES if f not in ("cycle_start", "lfn_start", "lfn_part", "glide_set", "morph_fm_v", "pfx_restart", "voice_oldest")] + ["mod_rare", "pn_add", "xdesc"]
 if TWOCORE:
     NAMES = [f for f in NAMES if f not in ("mod_busoff", "pn_open", "voice_kill")]
+if TWOCORE:
+    NAMES += ["f2_comb"]
 HI = 0x01C74000

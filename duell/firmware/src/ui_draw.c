@@ -736,21 +736,22 @@ static const char *label_split(const char *label, char *l1)
 #define CARD_TRACK_HOOK(l, trk) ((void)0)
 #endif
 #define LBL_TRK_MAX 16
+static int32_t lbl_card;
 static int32_t lbl_trk(int32_t lx, const aafont_t *f, const char *s)
 {
-    int32_t b[4], t = 0;
-    for (;; t--) {
-        text_trk = t;
-        (void)text_run(lx, 0, f, s, 0, b);
-        text_trk = 0;
-        if (b[2] <= (int32_t)cv_w - 1 || b[2] <= b[0] || t < -LBL_TRK_MAX)
-            break;
-    }
-    if (t < -LBL_TRK_MAX)
-        t = 0;
-    if (t)
-        CARD_TRACK_HOOK(s, t);
-    return t;
+    int32_t b[4], t, end = (lbl_card ? lbl_card : (int32_t)cv_w) - 1, last = lbl_card ? (int32_t)cv_w : end;
+    for (; end <= last; end++)
+        for (t = 0; t >= -LBL_TRK_MAX; t--) {
+            text_trk = t;
+            (void)text_run(lx, 0, f, s, 0, b);
+            text_trk = 0;
+            if (b[2] <= end || b[2] <= b[0]) {
+                if (t)
+                    CARD_TRACK_HOOK(s, t);
+                return t;
+            }
+        }
+    return 0;
 }
 static void card_label_line(uint32_t c, int32_t lx, int32_t ly, const char *txt, int hot, uint16_t lc)
 {
@@ -1216,7 +1217,8 @@ static void draw_card_grid(uint32_t c, const char *label, const char *val, const
     if (!ui.force && str_eq(ui.col[c], key))
         return;
     str_cpy(ui.col[c], key, sizeof ui.col[c]);
-    cv_begin((uint32_t)gw, (uint32_t)gh, T_BG);
+    x = AREA_ROW_ON && c && (grid_on == 5 || area_cols == 3u) ? UT_A_DX3 : gw;
+    cv_begin((uint32_t)x, (uint32_t)gh, T_BG);
     if (!label[0] && !vb[0]) {
         cv_blit((uint32_t)gx, (uint32_t)gy);
         return;
@@ -1236,7 +1238,9 @@ static void draw_card_grid(uint32_t c, const char *label, const char *val, const
             ga.bar_y = (int16_t)(ga.bar_y + UT_A_LBL2_PITCH);
             ga.pill_base = (int16_t)(ga.pill_base + UT_A_LBL2_PITCH);
         }
+        lbl_card = gw;
         card_paint(&ga, c, gx, gw, gh, label[0] ? label : "", vb, val, unit, vc, ratio, hot, ctr, 0);
+        lbl_card = 0;
         cv_blit((uint32_t)gx, (uint32_t)gy);
         return;
     }
@@ -1704,7 +1708,7 @@ static int card_hidden_vp(const int16_t *vp)
         return 1;
     if ((vp == &t->p[P_ED_SHP] || vp == &t->p[P_LD_SHP] || vp == &t->p[P_E2SHP] || vp == &t->p[P_L2SHP]) && mod_shp_inert(t))
         return 1;
-    if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG && ((vp == &t->p[P_E4] && t->p[P_E0] != 4) || (vp == &t->p[P_E5] && t->p[P_E0] != AW_FOLD)))
+    if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG && ((vp == &t->p[P_E7] && !an_pw(t->p)) || (vp == &t->p[P_E5] && !an_has(t->p, AW_FOLD))))
         return 1;
     if (ENGINES[t->eng_req % NENGINES] == &ENG_LOFI && vp == &t->p[P_E2] && t->p[P_E1] != RW_PLS)
         return 1;
@@ -2566,7 +2570,7 @@ static void draw_columns(void)
         int32_t s = morph_view(song.sel, id), d = morph_view(song.sel, id + 1u), a = morph_view(song.sel, id + 2u);
         uint8_t mks = s != t->p[id], mkd = d != t->p[id + 1u], mka = a != t->p[id + 2u];
         fmt_int(val, (int32_t)(base + mod_ui_slot) + 1);
-        draw_column(0, "SLOT", val, "/8", VAL(0u), (int32_t)(base + mod_ui_slot) * 1000 / (NMSLOT - 1u),
+        draw_column(0, "SLOT", val, "/12", VAL(0u), (int32_t)(base + mod_ui_slot) * 1000 / (NMSLOT - 1u),
                     mod_src_icon(MS_OFF));
         card_mk_next = mks;
         draw_column(1, "SOURCE", msrc_shown(s), "", s ? VAL(1u) : T_DIM, -1, mod_src_icon(s));

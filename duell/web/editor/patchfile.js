@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { L } from "./layout.js";
+import { L, NX, xDefaults } from "./layout.js";
+import { currentSound } from "./engconv.js";
 import { bkCrc } from "../fm1backup.js";
-import { parseRecord, describeRecord, CATEGORIES, engineIndex } from "./patchrecord.js";
+import { parseRecord, describeRecord, CATEGORIES, engineIndex, engineNow } from "./patchrecord.js";
+
+const OLD_TRIO = 6;
 
 export const FORMAT = "duell-patches", FILE_VERSION = 1;
 export const hex8 = (n) => (n >>> 0).toString(16).padStart(8, "0");
@@ -14,21 +17,21 @@ export function fromBase64(text) {
 }
 
 export function itemFromRecord(record, { number = null, source = "unit", warnings = [] } = {}) {
-  const r = parseRecord(record);
+  const r = parseRecord(record), eng = engineNow(r.engine);
   if (!r.ok) return { number, name: "?", engine: -1, engineName: "?", cat: 0, catName: "-", kind: "record", record: null, crc: 0, values: null, source, params: {}, warnings, error: r.error };
-  return { number, name: r.name, engine: r.engine, engineName: L.ENG[r.engine].name, cat: r.cat, catName: CATEGORIES[r.cat] || "-", kind: "record", record: Uint8Array.from(record),
+  return { number, name: r.name, engine: eng, engineName: L.ENG[eng].name, cat: r.cat, catName: CATEGORIES[r.cat] || "-", kind: "record", record: Uint8Array.from(record),
     crc: bkCrc(record), values: null, source, params: describeRecord(r).params, warnings, error: null, carries: describeRecord(r).carries };
 }
-export function itemApprox({ number = null, name, engine, cat = 0, values, source = "unit" }) {
+export function itemApprox({ number = null, name, engine, cat = 0, values, xv = null, source = "unit" }) {
   const e = L.ENG[engine];
-  return { number, name, engine, engineName: e?.name ?? "?", cat, catName: CATEGORIES[cat] || "-", kind: "approx", record: null, crc: 0, values: values.slice(), source,
+  return { number, name, engine, engineName: e?.name ?? "?", cat, catName: CATEGORIES[cat] || "-", kind: "approx", record: null, crc: 0, values: values.slice(), xv: xv ? Array.from(xv) : null, source,
     params: {}, warnings: ["A default sound: a copy of its values (its arp block and pattern are not copied)."], error: e ? null : "unknown engine" };
 }
 
 function fileEntry(it) {
   const e = { number: it.number ?? undefined, name: it.name, engine: it.engineName, category: it.catName, saved: it.kind === "record" };
   if (it.kind === "record") { e.crc32 = hex8(it.crc); e.record = toBase64(it.record); }
-  else { e.approximate = true; e.values = it.values; }
+  else { e.approximate = true; e.values = it.values; if (it.xv) e.slots = it.xv; }
   e.params = it.params;
   return e;
 }
@@ -60,13 +63,16 @@ export function parseFile(text) {
       if (p.crc32 != null && hex8(bkCrc(bytes)) !== String(p.crc32).toLowerCase().padStart(8, "0")) return bad("the record fails its checksum, so it was damaged or edited.");
       const it = itemFromRecord(bytes, { number, source: "file" });
       if (it.error) return bad(it.error);
-      if (typeof p.engine === "string" && p.engine !== it.engineName) return bad(`the file says engine ${p.engine} but the record is ${it.engineName}.`);
+      if (typeof p.engine === "string" && p.engine !== it.engineName && !(p.engine === "TRIO" && it.engineName === "ANALOG")) return bad(`the file says engine ${p.engine} but the record is ${it.engineName}.`);
       items.push(it);
     } else if (p.approximate && Array.isArray(p.values)) {
-      const eng = L.ENG.findIndex((e) => e.name === p.engine);
+      let eng = p.engine === "TRIO" ? OLD_TRIO : L.ENG.findIndex((e) => e.name === p.engine), values = p.values, xv = Array.isArray(p.slots) ? p.slots : null;
       if (eng < 0 || typeof p.name !== "string" || !/^[ -~]{1,12}$/.test(p.name)) return bad("the engine or the name is not usable.");
       if (p.values.length !== L.P_COUNT || p.values.some((v) => !Number.isInteger(v) || v < -64 || v > 127)) return bad("the values are not this unit's parameters.");
-      items.push(itemApprox({ number, name: p.name, engine: eng, cat: Math.max(0, CATEGORIES.indexOf(p.category)), values: p.values, source: "file" }));
+      if (xv && (xv.length > NX || xv.some((v) => !Number.isInteger(v) || v < -64 || v > 191))) return bad("the values are not this unit's parameters.");
+      if (!xv) ({ engine: eng, values, xv } = currentSound({ old: true, engine: eng, values, xv: xDefaults() }));
+      else xv = xDefaults().map((d, k) => xv[k] ?? d);
+      items.push(itemApprox({ number, name: p.name, engine: eng, cat: Math.max(0, CATEGORIES.indexOf(p.category)), values, xv, source: "file" }));
     } else bad("it has neither a record nor values.");
   });
   return { ok: true, items, problems, firmware: String(j.firmware ?? ""), source: String(j.source ?? "") };

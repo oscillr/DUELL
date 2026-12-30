@@ -27,6 +27,7 @@ static inline __attribute__((always_inline)) int32_t sh_grain(const int16_t *b, 
 #define CHO_SWK 7237
 #define CHO_LPK 23700
 #define CHO_SAT 5461
+#define CHO_TOP 46340
 #define DM_STEP 128
 #ifndef DE_FADE
 #define DE_FADE 1024u
@@ -471,6 +472,19 @@ static __attribute__((noinline)) const int32_t *rev_locut_p(const bus_t *B, cons
     return x;
 }
 
+#ifndef DX_STEP
+#define DX_STEP 64
+static uint32_t dly_time(fxs_t *f, uint32_t dl)
+{
+    if (!f->dx_g && dl != f->dx_c) {
+        if (f->dx_c)
+            f->dx_o = f->dx_c, f->dx_g = 32768;
+        f->dx_c = dl;
+    }
+    return f->dx_c;
+}
+#endif
+
 static inline void cho_glide_p(const bus_t *B, int32_t cdepth, int32_t *cdq, int32_t *cst)
 {
     fxs_t *const b_fx = B->fx;
@@ -485,30 +499,15 @@ static inline void cho_glide_p(const bus_t *B, int32_t cdepth, int32_t *cdq, int
 static inline int16_t cho_put_p(const bus_t *B, int32_t in)
 {
     fxs_t *const b_fx = B->fx;
-    int32_t x = clamp(in >> 1, -32768, 32767), b = b_fx->cho_bl;
-    b += ((x - b) * CHO_LPK + 16384) >> 15;
+    int32_t x = clamp(in >> 1, -CHO_TOP, CHO_TOP), b = b_fx->cho_bl;
+    b += (int32_t)(((int64_t)(x - b) * CHO_LPK + 16384) >> 15);
     b_fx->cho_bl = b;
-    x = b - (((((b * b) >> 15) * b) >> 15) * CHO_SAT >> 15);
+    x = b - ((int32_t)(((int64_t)((b * b) >> 15) * b) >> 15) * CHO_SAT >> 15);
     if ((in >> 1) && song.chs) {
         b_fx->cho_n = b_fx->cho_n * 1664525u + 1013904223u;
         x += (int32_t)b_fx->cho_n >> 28;
     }
     return (int16_t)clamp(x, -32768, 32767);
-}
-
-static inline int32_t cho_tap_p(const bus_t *B, uint32_t ph, int32_t cdq, uint32_t cw, int32_t *lp)
-{
-    int16_t *const b_cho = B->cho;
-    uint32_t t = ph >> 16;
-    int32_t tri = (int32_t)(t < 32768u ? t : 65535u - t), up = (tri << 17) >> 31, e = tri ^ (up & 32767);
-    if (e < 1024)
-        tri = ((e * e + 1048576) >> 11) ^ (up & 32767);
-    int32_t r = CHO_BASE + ((((tri * (cdq >> 4)) >> 11) * CHO_SWK) >> 14);
-    uint32_t ri = (uint32_t)r >> 8;
-    int32_t f = r & 255, c0 = b_cho[(cw - ri) & (CHO_LEN - 1u)];
-    int32_t c1 = b_cho[(cw - ri - 1u) & (CHO_LEN - 1u)], v = c0 + (((c1 - c0) * f) >> 8);
-    *lp += ((v - *lp) * CHO_LPK + 16384) >> 15;
-    return *lp << 1;
 }
 
 static __attribute__((noinline)) void cho_write_p(const bus_t *B, const int32_t *in, uint32_t n, uint32_t cw)
@@ -517,6 +516,53 @@ static __attribute__((noinline)) void cho_write_p(const bus_t *B, const int32_t 
     uint32_t i;
     for (i = 0; i < n; i++)
         b_cho[(cw + i) & (CHO_LEN - 1u)] = cho_put_p(B, in[i]);
+}
+
+static __attribute__((noinline)) void cho_run_p(const bus_t *B, const int32_t *in, int32_t *out, uint32_t n, uint32_t st)
+{
+    fxs_t *const b_fx = B->fx;
+    const int16_t *const b_cho = B->cho;
+    uint32_t i, cw = b_fx->cho_w, cph = b_fx->cho_ph, cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
+    int32_t cdq, cst, ll = b_fx->cho_lpl, lr = b_fx->cho_lpr;
+    cho_glide_p(B, SV_CDEP, &cdq, &cst);
+    b_fx->cho_w = cw + n;
+    b_fx->cho_ph = cph + cinc * n;
+    if (b_fx->cho_zs) {
+        for (i = 0; i < n; i++)
+            out[i] = 0;
+        return;
+    }
+    cho_write_p(B, in, n, cw);
+    for (i = 0; i < n; i++, cw++) {
+        uint32_t t, ri;
+        int32_t tri, up, e, r, c0, k, y;
+        cph += cinc;
+        cdq += cst;
+        k = cdq >> 4;
+        t = cph >> 16;
+        tri = (int32_t)(t < 32768u ? t : 65535u - t), up = (tri << 17) >> 31, e = tri ^ (up & 32767);
+        if (e < 1024)
+            tri = ((e * e + 1048576) >> 11) ^ (up & 32767);
+        r = CHO_BASE + ((((tri * k) >> 11) * CHO_SWK) >> 14);
+        ri = cw - ((uint32_t)r >> 8);
+        c0 = b_cho[ri & (CHO_LEN - 1u)];
+        ll += ((c0 + (((b_cho[(ri - 1u) & (CHO_LEN - 1u)] - c0) * (r & 255)) >> 8) - ll) * CHO_LPK + 16384) >> 15;
+        y = ll << 1;
+        if (st) {
+            int32_t cs;
+            r = CHO_BASE + (((((32767 - tri) * k) >> 11) * CHO_SWK) >> 14);
+            ri = cw - ((uint32_t)r >> 8);
+            c0 = b_cho[ri & (CHO_LEN - 1u)];
+            lr += ((c0 + (((b_cho[(ri - 1u) & (CHO_LEN - 1u)] - c0) * (r & 255)) >> 8) - lr) * CHO_LPK + 16384) >> 15;
+            cs = ll - lr;
+            y = ll + lr;
+            mix_l[i] += cs;
+            mix_r[i] -= cs;
+        }
+        out[i] = y;
+    }
+    b_fx->cho_lpl = ll;
+    b_fx->cho_lpr = lr;
 }
 
 static __attribute__((noinline)) void dm_next_p(const bus_t *B, uint32_t dmask, uint32_t dl, uint32_t pp, int32_t *o)
@@ -535,6 +581,83 @@ static __attribute__((noinline)) void dm_next_p(const bus_t *B, uint32_t dmask, 
     o[1] = ((((sine_i(pr + inc + (inc >> 4)) * (dev >> 3)) >> 12) << 8) - b_fx->dm_xr) >> CTL_LOG2;
     b_fx->dm_pl += inc;
     b_fx->dm_pr += inc + (inc >> 4);
+}
+
+static inline __attribute__((always_inline)) void dly_mod_body_p(const bus_t *B, uint32_t dmask, uint32_t dl, const int32_t *dly_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd, uint32_t fade)
+{
+    fxs_t *const b_fx = B->fx;
+    int16_t *const b_dly = B->dly;
+    uint32_t i, w = b_fx->dly_w, ppos, qpos, pstep, qstep;
+    int32_t dms, fbs, dmix = dly_glide(B->b, 0, &dms), fb = dly_glide(B->b, 1, &fbs), col = dly_col(B->b);
+    int32_t xl = b_fx->dm_xl, xr = b_fx->dm_xr, o[2], sl, sr, lp = b_fx->dly_lp, xg = fade ? b_fx->dx_g : 0;
+    uint32_t od = (b_fx->dx_o - dl) << 16;
+    dm_next_p(B, dmask, dl, pp, o);
+    sl = o[0], sr = o[1];
+    ppos = (w << 16) - (dl << 16) - (uint32_t)(xl + sl);
+    pstep = 65536u - (uint32_t)sl;
+    qpos = (w << 16) - ((pp ? dl << 1 : dl) << 16) - (uint32_t)(xr + sr);
+    qstep = 65536u - (uint32_t)sr;
+    b_fx->dly_w = w + n;
+    b_fx->dm_xl = xl + sl * (int32_t)n;
+    b_fx->dm_xr = xr + sr * (int32_t)n;
+    if (pp) {
+        for (i = 0; i < n; i++, w++, ppos += pstep, qpos += qstep) {
+            int32_t a = dly_tap(b_dly, dmask, ppos), b = dly_tap(b_dly, dmask, qpos), r;
+            dmix += dms, fb += fbs;
+            if (fade && xg) {
+                a += mulq15(dly_tap(b_dly, dmask, ppos - od) - a, xg);
+                b += mulq15(dly_tap(b_dly, dmask, qpos - 2u * od) - b, xg);
+                xg = xg > DX_STEP ? xg - DX_STEP : 0;
+            }
+            lp += mulq15(b - lp, col);
+            r = mulq15(lp, fb);
+            b_dly[w & dmask] = (int16_t)dly_lim((dly_in[i] >> 1) + mulq15r(r, fb));
+            a = mulq15(a << 1, dmix);
+            r = mulq15(r << 1, dmix);
+            wet[i] += (a + r) >> 1;
+            dsd[i] = (a - r) >> 1;
+        }
+    } else if (dsd) {
+        for (i = 0; i < n; i++, w++, ppos += pstep, qpos += qstep) {
+            int32_t a = dly_tap(b_dly, dmask, ppos), b = dly_tap(b_dly, dmask, qpos), x;
+            dmix += dms, fb += fbs;
+            if (fade && xg) {
+                a += mulq15(dly_tap(b_dly, dmask, ppos - od) - a, xg);
+                b += mulq15(dly_tap(b_dly, dmask, qpos - od) - b, xg);
+                xg = xg > DX_STEP ? xg - DX_STEP : 0;
+            }
+            x = (a + b) >> 1;
+            lp += mulq15(x - lp, col);
+            b_dly[w & dmask] = (int16_t)dly_lim((dly_in[i] >> 1) + mulq15r(lp, fb));
+            wet[i] += mulq15(x << 1, dmix);
+            a = mulq15(a - b, dmix);
+            mix_l[i] += a;
+            mix_r[i] -= a;
+        }
+    } else {
+        for (i = 0; i < n; i++, w++, ppos += pstep) {
+            int32_t x = dly_tap(b_dly, dmask, ppos);
+            dmix += dms, fb += fbs;
+            if (fade && xg) {
+                x += mulq15(dly_tap(b_dly, dmask, ppos - od) - x, xg);
+                xg = xg > DX_STEP ? xg - DX_STEP : 0;
+            }
+            lp += mulq15(x - lp, col);
+            b_dly[w & dmask] = (int16_t)dly_lim((dly_in[i] >> 1) + mulq15r(lp, fb));
+            wet[i] += mulq15(x << 1, dmix);
+        }
+    }
+    b_fx->dly_lp = lp;
+    if (fade)
+        b_fx->dx_g = xg;
+}
+static __attribute__((noinline)) void dly_mod_p(const bus_t *B, uint32_t dmask, uint32_t dl, const int32_t *dly_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
+{
+    dly_mod_body_p(B, dmask, dl, dly_in, wet, n, pp, dsd, 0);
+}
+static __attribute__((noinline)) void dly_modx_p(const bus_t *B, uint32_t dmask, uint32_t dl, const int32_t *dly_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
+{
+    dly_mod_body_p(B, dmask, dl, dly_in, wet, n, pp, dsd, 1u);
 }
 
 static inline uint32_t dlyev_rnd_p(const bus_t *B)
@@ -655,6 +778,83 @@ static inline void dlyev_read_p(const bus_t *B, dlyev_v_t *v, uint32_t w16, uint
     }
 }
 
+static uint32_t dlyev_span_p(const bus_t *B, const dlyev_v_t *v, uint32_t w16, uint32_t dl16, uint32_t n, uint32_t m, uint32_t off, int32_t *step, uint32_t *p0)
+{
+    uint32_t p, near, far, d;
+    int32_t st = v->ev == DE_REVERSE ? -65536 : v->ev == DE_UP ? 131072 : v->ev == DE_DOWN ? 32768 : 65536;
+    p = v->ev == DE_NONE ? w16 - dl16 : v->ev == DE_RETRIG ? w16 - dl16 - (dl16 >> 3) : v->rh + (uint32_t)st;
+    *step = st;
+    *p0 = p;
+    d = (uint32_t)((w16 - p) >> 16);
+    near = st > 0 ? 2u * n + 2u : 2u;
+    far = m + 1u - off - (st < 0 ? DE_REND + 2u * n + 2u : 2u * n + 2u);
+    return d > near && d < far;
+}
+static __attribute__((noinline)) void dlyev_run_p(const bus_t *B, dlyev_v_t *v, uint32_t p, int32_t step, int32_t *c, int32_t *l, int32_t *r, uint32_t n, uint32_t m)
+{
+    const int16_t *const b_dly = B->dly;
+    uint32_t k, fd = v->fin ? 1u : v->fout ? 2u : 0u;
+    int32_t cnt = v->cnt, gl = v->gl, gr = v->gr, dc = fd == 1u ? 1 : -1;
+    for (k = 0; k < n; k++, p += (uint32_t)step) {
+        uint32_t i = p >> 16, f = (p >> 8) & 255u;
+        int32_t s = b_dly[i & m], t = 0;
+        if (f)
+            s += sh_tz((b_dly[(i + 1u) & m] - s) * (int32_t)f, 8);
+        if (r) {
+            i -= DE_OFFR;
+            t = b_dly[i & m];
+            if (f)
+                t += sh_tz((b_dly[(i + 1u) & m] - t) * (int32_t)f, 8);
+        }
+        if (fd) {
+            uint32_t a;
+            int32_t env;
+            cnt += dc;
+            a = (uint32_t)cnt << 5;
+            env = (int32_t)((a * (65536u - a)) >> 15);
+            s = sh_tz(s * env, 15);
+            t = sh_tz(t * env, 15);
+        }
+        c[k] += s;
+        if (r) {
+            if (l != c) {
+                l[k] += sh_tz(s * gl, 15);
+                t = sh_tz(t * gr, 15);
+            }
+            r[k] += t;
+        }
+    }
+    v->rh = p - (uint32_t)step;
+    v->cnt = cnt;
+    if (fd == 1u && cnt >= (int32_t)DE_FADE)
+        v->fin = 0;
+    if (fd == 2u && cnt < 1)
+        v->fout = 0, v->act = 0;
+}
+
+static __attribute__((noinline)) void dlyev_mix_p(const bus_t *B, const int32_t *in, const int32_t *c, const int32_t *l, int32_t *r, int32_t *wet, uint32_t n, uint32_t m, const int32_t *g)
+{
+    int16_t *const b_dly = B->dly;
+    uint32_t k, w = B->fx->dly_w;
+    int32_t dmix = g[0], dms = g[1], fb = g[2], fbs = g[3], col = g[4], lp = B->ev->lp;
+    for (k = 0; k < n; k++, w++) {
+        int32_t x = c[k], yl = l[k], yr;
+        x = clamp(x, -32768, 32767);
+        dmix += dms, fb += fbs;
+        lp += sh_tz((x - lp) * col, 15);
+        b_dly[w & m] = (int16_t)dly_lim((in[k] >> 1) + sh_tz(lp * fb, 15));
+        yl = mulq15(yl << 1, dmix);
+        if (r) {
+            yr = mulq15(r[k] << 1, dmix);
+            r[k] = (yl - yr) >> 1;
+            yl = (yl + yr) >> 1;
+        }
+        wet[k] += yl;
+    }
+    B->fx->dly_w = w;
+    B->ev->lp = lp;
+}
+
 static uint32_t dlyev_fits_p(const bus_t *B, uint32_t ev, uint32_t dl16, uint32_t per, uint32_t dlen)
 {
     uint32_t d = (dl16 >> 16) + 1u, cap = dlen - 1024u;
@@ -711,10 +911,9 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
     int16_t *const b_dly = B->dly;
     dlyev_t *e = b_ev;
     const uint32_t dmask = dlen - 1u, mono = dsd == 0;
-    uint32_t i, w = b_fx->dly_w, per = dl, tgt16 = dl << 16, xt = mode ? 32768u : 0u;
+    uint32_t slow = 0, i, w = b_fx->dly_w, per = dl, tgt16 = dl << 16, xt = mode ? 32768u : 0u;
     int32_t dms, fbs, dmix = dly_glide(B->b, 0, &dms), fb = dly_glide(B->b, 1, &fbs), col = dly_col(B->b);
-    int32_t cdepth = SV_CDEP, cdq, cst, thr = clamp(song.g[G_DMDEP], 0, 100) * 328;
-    uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL, cw = b_fx->cho_w, cph = b_fx->cho_ph;
+    int32_t thr = clamp(song.g[G_DMDEP], 0, 100) * 328;
     if (!e->on) {
         memset(e, 0, sizeof *e);
         e->on = 1;
@@ -735,26 +934,7 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
         e->md = (uint8_t)mode;
     while (per < 2048u)
         per <<= 1;
-    cho_glide_p(B, cdepth, &cdq, &cst);
-    cho_write_p(B, cho_in, n, cw);
-    for (i = 0; i < n; i++) {
-        cph += cinc;
-        cdq += cst;
-        {
-            int32_t cl = cho_tap_p(B, cph, cdq, cw, &b_fx->cho_lpl);
-            if (dsd) {
-                int32_t cr = cho_tap_p(B, cph + CHO_OFF, cdq, cw, &b_fx->cho_lpr), cs = (cl - cr) >> 1;
-                wet[i] = (cl + cr) >> 1;
-                mix_l[i] += cs;
-                mix_r[i] -= cs;
-            } else {
-                wet[i] = cl;
-            }
-        }
-        cw++;
-    }
-    b_fx->cho_w = cw;
-    b_fx->cho_ph = cph;
+    cho_run_p(B, cho_in, wet, n, !mono);
     for (i = 0; i < n;) {
         uint32_t k = i, solo = 0;
         if (e->x == xt && xt == 32768u && !e->pend && e->ev0 == DE_NONE && e->ev1 == DE_NONE && e->ecnt + 1u < per) {
@@ -773,7 +953,7 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
                 p = (w << 16) - e->dl16;
                 dlyev_tap2_p(B, p, &c, &r, dmask, mono);
                 e->lp += sh_tz((c - e->lp) * col, 15);
-                fe = clamp((dly_in[k] >> 1) + sh_tz(e->lp * fb, 15), -32768, 32767);
+                fe = dly_lim((dly_in[k] >> 1) + sh_tz(e->lp * fb, 15));
                 yl = mulq15(c << 1, dmix);
                 yr = mulq15(r << 1, dmix);
                 wet[k] += (yl + yr) >> 1;
@@ -787,6 +967,43 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
             i += m;
             if (i >= n)
                 break;
+        }
+        if (!slow && e->x == xt && xt == 32768u && !e->pend && e->ecnt + 1u < per && !((int32_t)(tgt16 - e->dl16) >> 10)) {
+            uint32_t m = per - 1u - e->ecnt, j, ok = 1, p[2] = {0, 0};
+            int32_t stp[2] = {0, 0}, c[CTL], l0[CTL], *l = c;
+            m = m < n - i ? m : n - i;
+            for (j = 0; j < 2u; j++) {
+                const dlyev_v_t *v = &e->v[j];
+                uint32_t q = v->fin ? DE_FADE - (uint32_t)v->cnt : v->fout ? (uint32_t)v->cnt : m;
+                m = v->act && q < m ? q : m;
+            }
+            for (j = 0; j < 2u; j++)
+                if (e->v[j].act && (e->v[j].gl != 32768 || e->v[j].gr != 32768))
+                    l = l0;
+            for (j = 0; j < 2u; j++)
+                ok &= !e->v[j].act || ((!mono || (e->v[j].gl == 32768 && e->v[j].gr == 32768)) && dlyev_span_p(B, &e->v[j], w << 16, e->dl16, m, dmask, mono ? 0u : DE_OFFR, &stp[j], &p[j]));
+            if (ok && m) {
+                int32_t *r = mono ? 0 : dsd + i;
+                for (k = 0; k < m; k++) {
+                    c[k] = l[k] = 0;
+                    if (r)
+                        r[k] = 0;
+                }
+                for (j = 0; j < 2u; j++)
+                    if (e->v[j].act)
+                        dlyev_run_p(B, &e->v[j], p[j], stp[j], c, l, r, m, dmask);
+                {
+                    const int32_t g[5] = {dmix, dms, fb, fbs, col};
+                    b_fx->dly_w = w;
+                    dlyev_mix_p(B, dly_in + i, c, l, r, wet + i, m, dmask, g);
+                    dmix += dms * (int32_t)m, fb += fbs * (int32_t)m;
+                    w += m;
+                }
+                e->ecnt += m;
+                i += m;
+                continue;
+            }
+            slow = 1;
         }
         {
             int32_t c = 0, l = 0, r = 0, ye, sd, yl, yr, fe, lpe;
@@ -811,7 +1028,7 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
             dlyev_read_p(B, &e->v[1], w16, e->dl16, &c, &l, &r, dmask, mono);
             c = clamp(c, -32768, 32767);
             e->lp += sh_tz((c - e->lp) * col, 15);
-            fe = clamp((dly_in[i] >> 1) + sh_tz(e->lp * fb, 15), -32768, 32767);
+            fe = dly_lim((dly_in[i] >> 1) + sh_tz(e->lp * fb, 15));
             yl = mulq15(l << 1, dmix);
             yr = mulq15(r << 1, dmix);
             ye = (yl + yr) >> 1;
@@ -825,14 +1042,14 @@ static __attribute__((noinline)) void dly_ev_p(const bus_t *B, uint32_t dlo, uin
                     b = b_dly[(w - 2u * dlo) & dmask];
                     b_fx->dly_lp += mulq15(b - b_fx->dly_lp, col);
                     xo = mulq15(b_fx->dly_lp, fb);
-                    fo = clamp((dly_in[i] >> 1) + mulq15r(xo, fb), -32768, 32767);
+                    fo = dly_lim((dly_in[i] >> 1) + mulq15r(xo, fb));
                     yl = mulq15(a << 1, dmix);
                     yr = mulq15(xo << 1, dmix);
                     yo = (yl + yr) >> 1;
                     so = (yl - yr) >> 1;
                 } else {
                     b_fx->dly_lp += mulq15(a - b_fx->dly_lp, col);
-                    fo = clamp((dly_in[i] >> 1) + mulq15r(b_fx->dly_lp, fb), -32768, 32767);
+                    fo = dly_lim((dly_in[i] >> 1) + mulq15r(b_fx->dly_lp, fb));
                     yo = mulq15(a << 1, dmix);
                     so = 0;
                 }

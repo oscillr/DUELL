@@ -72,6 +72,7 @@ static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t
 static uint32_t ed_eng(const track_t *t) { return t->eng_req % NENGINES; }
 
 #define ED_PUSH_MAX 4u
+#define ED_T(ms) ((ms) >> 2)
 #define ED_NV (P_COUNT + G_COUNT + NX)
 static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 #define ED_NT (NTRK * 3u)
@@ -83,13 +84,13 @@ static struct {
     uint8_t v5;
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];
-    uint16_t t[ED_NV];
+    uint8_t t[ED_NV];
     uint32_t st[NSTEP];
     int16_t tv[ED_NT];
     uint16_t tt[ED_NT];
     uint32_t tpos;
     int16_t ov[ED_NO];
-    uint16_t ot[ED_NO];
+    uint8_t ot[ED_NO];
     uint32_t opos;
 } ed_w;
 
@@ -219,12 +220,12 @@ static void ed_sync(void)
     for (i = 0; i < ED_NV && n < ED_PUSH_MAX; i++) {
         uint32_t k = (ed_w.pos + i) % ED_NV;
         int16_t v = ed_cur(k, sv);
-        if (v == ed_w.v[k] || (uint16_t)(now - ed_w.t[k]) < 20u)
+        if (v == ed_w.v[k] || (uint8_t)(ED_T(now) - ed_w.t[k]) < 6u)
             continue;
         if (!ed_room())
             return;
         ed_w.v[k] = v;
-        ed_w.t[k] = (uint16_t)now;
+        ed_w.t[k] = (uint8_t)ED_T(now);
         ed_begin(ED_CHANGED);
         ed_b(k < P_COUNT ? 0u : k < P_COUNT + G_COUNT ? 1u : 2u);
         ed_b(k < P_COUNT ? k : k < P_COUNT + G_COUNT ? k - P_COUNT : k - P_COUNT - G_COUNT);
@@ -236,12 +237,12 @@ static void ed_sync(void)
     for (i = 0; ed_w.v5 && i < ED_NO && n < ED_PUSH_MAX; i++) {
         uint32_t k = (ed_w.opos + i) % ED_NO, o = ed_other();
         int16_t v = ov[k < P_COUNT ? k : XW_BASE + k - P_COUNT];
-        if (v == ed_w.ov[k] || (uint16_t)(now - ed_w.ot[k]) < 20u)
+        if (v == ed_w.ov[k] || (uint8_t)(ED_T(now) - ed_w.ot[k]) < 6u)
             continue;
         if (!ed_room())
             return;
         ed_w.ov[k] = v;
-        ed_w.ot[k] = (uint16_t)now;
+        ed_w.ot[k] = (uint8_t)ED_T(now);
         if (k < P_COUNT)
             for (uint32_t j = 0; j < 3u; j++)
                 if (ED_TIDS[j] == k)
@@ -428,7 +429,7 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
     switch (cmd) {
 #if DUELL_LOADREAD
     case ED_PING:
-        return n < 3u;
+        return n < 3u || n == 4u;
     case ED_INFO: case ED_DUMP: case ED_SMP_INFO:
 #else
     case ED_INFO: case ED_DUMP: case ED_SMP_INFO: case ED_PING:
@@ -739,6 +740,9 @@ static void ed_handle(const uint8_t *f, uint32_t n)
         ed_b(0);
         ed_b(sl_cat(a[0]));
         ed_b(u);
+        ed_b(NX);
+        for (i = 0; i < NX; i++)
+            ed_v(v[XW_BASE + i]);
         break;
     }
     case ED_UP_PUT: {
@@ -822,6 +826,20 @@ static void ed_handle(const uint8_t *f, uint32_t n)
 #if DUELL_LOADREAD
         {
             uint32_t v[22], i, j;
+            if (na == 4u) {
+                uint16_t *q = a[1] < 8u ? &BD_DLY[a[1] >> 2][a[1] & 3u] : a[1] < 10u ? &BD_DMOD[a[1] - 8u] : a[1] < 12u ? &BD_DEV[a[1] - 10u] : a[1] < 15u ? &BD_TWX[a[1] - 12u] : a[1] < 25u ? &BD_ENG[a[1] - 15u].c : a[1] < 31u ? &bd_rv[a[1] - 25u] : 0;
+                if (a[0] == 4u && a[1] == 31u) {
+                    bd_pool_lim_now = a[2] | (uint32_t)a[3] << 7;
+                    ed_b(a[2]);
+                    ed_b(a[3]);
+                    break;
+                }
+                if (a[0] == 4u && q)
+                    *q = (uint16_t)(a[2] | a[3] << 7);
+                ed_b(q ? *q & 127u : 0u);
+                ed_b(q ? *q >> 7 : 0u);
+                break;
+            }
             if (na == 2u) {
                 const uint8_t *b = (const uint8_t *)scope_buf + ((lrt_i + a[1]) & 31u) * 16u;
                 if (a[0] == 3u)

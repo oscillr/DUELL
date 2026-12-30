@@ -71,13 +71,7 @@ static uint32_t smk_strip_kind(const page_t *pg)
 
 static uint32_t smk_pg_id(const page_t *pg, uint32_t slot, const track_t *t)
 {
-    uint32_t id = pg->id[slot & 3u];
-    if (pg->scope == SC_ENGINE && id >= P_E0 && id < P_E0 + 8u) {
-        const uint8_t *o = ENGINES[t->eng_req % NENGINES]->uiord;
-        if (o)
-            return P_E0 + o[id - P_E0];
-    }
-    return id;
+    return pg_id_of(pg, slot, t);
 }
 static const param_desc_t *smk_desc(const page_t *pg, uint32_t slot, track_t *t, int16_t **valp)
 {
@@ -127,7 +121,7 @@ static int smk_hidden(const track_t *t, const int16_t *vp)
         return 1;
     if ((vp == &t->p[P_ED_SHP] || vp == &t->p[P_LD_SHP] || vp == &t->p[P_E2SHP] || vp == &t->p[P_L2SHP]) && mod_shp_inert(t))
         return 1;
-    if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG && ((vp == &t->p[P_E4] && t->p[P_E0] != 4) || (vp == &t->p[P_E5] && t->p[P_E0] != AW_FOLD)))
+    if (ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG && ((vp == &t->p[P_E7] && !an_pw(t->p)) || (vp == &t->p[P_E5] && !an_has(t->p, AW_FOLD))))
         return 1;
     if (ENGINES[t->eng_req % NENGINES] == &ENG_LOFI && vp == &t->p[P_E2] && t->p[P_E1] != RW_PLS)
         return 1;

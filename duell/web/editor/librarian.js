@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { CMD, parseUpGet, upPutArgs } from "./proto.js";
-import { L, ID } from "./layout.js";
+import { L, ID, X, xDefaults, xdescOf } from "./layout.js";
+import { currentSound } from "./engconv.js";
 import { bkU32, bkR32, bkPack, bkUnpack, bkCrc } from "../fm1backup.js";
 import { itemFromRecord, itemApprox, buildFile, stringifyFile } from "./patchfile.js";
 import { UnitError, UP_SLOTS } from "./unit.js";
-import { CATEGORIES, parseRecord } from "./patchrecord.js";
+import { CATEGORIES, parseRecord, buildRecord, isOldRecord, engineNow } from "./patchrecord.js";
 import { engineShown } from "./labels.js";
 
 export const PIECE = 112;
@@ -47,18 +48,14 @@ export async function rawWrite(u, slot, bytes, onProgress = () => {}) {
 }
 
 export async function upGet(u, slot) { return parseUpGet(await u.req(CMD.UP_GET, [slot], 3000), L.P_COUNT); }
-export async function readItem(u, slot, listed) {
-  const li = listed ?? u.slots?.[slot];
+export async function readItem(u, slot) {
   const number = slot + 1;
   if (hasRaw(u)) {
     const rec = await rawRead(u, slot);
     if (rec) return itemFromRecord(rec, { number });
-  } else if (li?.saved) {
-    const g = await upGet(u, slot);
-    return itemApprox({ number, name: g.name, engine: g.eng, cat: g.cat, values: g.values });
   }
   const g = await upGet(u, slot);
-  return itemApprox({ number, name: g.name, engine: g.eng, cat: g.cat, values: g.values });
+  return itemApprox({ number, name: g.name, engine: g.eng, cat: g.cat, values: g.values, xv: g.xv });
 }
 export async function readItems(u, slots, onProgress = () => {}) {
   if (!u.slots) await u.listSlots();
@@ -75,14 +72,20 @@ export async function writeItem(u, slot, item, onProgress) {
   if (item.kind === "record") {
     if (!hasRaw(u)) throw new UnitError("This unit's firmware cannot take a patch whole (it needs DUELL 0.2.19). Update it with the installer.");
     await rawWrite(u, slot, item.record, onProgress);
-  } else {
+  } else if (item.xv && hasRaw(u)) await rawWrite(u, slot, copyRecord(item), onProgress);
+  else {
     const a = await u.req(CMD.UP_PUT, upPutArgs(slot, item.engine, item.name, item.values, item.cat), 8000);
     if (a[1] === 1) throw new UnitError("The unit refused the values or the name.", 1);
     if (a[1]) throw rcError(a[1]);
   }
 }
+const copyRecord = (item) => buildRecord({ engine: item.engine, name: item.name, cat: item.cat, values: item.values, ext: item.xv });
 export async function verifyItem(u, slot, item) {
-  if (item.kind === "record") { const i = await rawInfo(u, slot); return i.saved && i.len === item.record.length && i.crc === item.crc; }
+  if (item.kind === "record" && isOldRecord(item.record)) {
+    const w = parseRecord(item.record), r = parseRecord(await rawRead(u, slot));
+    return r.ok && !r.old && r.name === w.name && r.engine === engineNow(w.engine);
+  }
+  if (item.kind === "record" || (item.xv && hasRaw(u))) { const b = item.record ?? copyRecord(item), i = await rawInfo(u, slot); return i.saved && i.len === b.length && i.crc === (item.record ? item.crc : bkCrc(b)); }
   const g = await upGet(u, slot);
   return g.saved && g.name === item.name && g.eng === item.engine && g.values.every((v, i) => v === item.values[i]);
 }
@@ -118,7 +121,7 @@ export function makePlan(u, items, targets) {
   return { writes, problems, savedLost: writes.filter((w) => w.replaces.saved).length };
 }
 export const confirmLines = (plan, max = 12) => {
-  const lines = plan.writes.slice(0, max).map((w) => `${w.replaces.label} ${w.replaces.saved ? `"${w.replaces.name}" (saved)` : `"${w.replaces.name}" (defaults sound)`} becomes "${w.item.name}"`);
+  const lines = plan.writes.slice(0, max).map((w) => `${w.replaces.label} ${w.replaces.saved ? `"${w.replaces.name}" (saved)` : `"${w.replaces.name}" (default sound)`} becomes "${w.item.name}"`);
   if (plan.writes.length > max) lines.push(`... and ${plan.writes.length - max} more slots.`);
   return lines;
 };
@@ -213,12 +216,12 @@ const KEPT = (i) => i === ID.P_LEVEL || i === ID.P_PAN || i === ID.P_MUTE || (i 
 const ARPKEY = (i) => (i >= 17 && i <= 24) || i === 81 || i === 82;
 export async function loadItemIntoPart(u, part, item) {
   u.guard();
-  let values, eng, patch128 = null, ak = null; const notes = [];
+  let values, eng, xv = null, patch128 = null, ak = null; const notes = [];
   if (item.kind === "record") {
     const r = parseRecord(item.record); if (!r.ok) throw new UnitError(r.error);
-    values = r.values; eng = r.engine; patch128 = r.fm6; ak = r.ak;
+    ({ values, engine: eng, xv } = currentSound(r)); patch128 = r.fm6; ak = r.ak;
     if (r.mb) notes.push("its End B"); if (r.pat || ak?.steps) notes.push("its pattern");
-  } else { values = item.values; eng = item.engine; }
+  } else { values = item.values; eng = item.engine; xv = item.xv; }
   await u.select(part); await u.idle();
   if (u.parts[part].eng !== eng) await u.setEngine(part, eng); else await u.readPart(part);
   if (patch128) {
@@ -226,6 +229,10 @@ export async function loadItemIntoPart(u, part, item) {
     if (a[2]) throw new UnitError("The unit did not take the FM6 patch.", a[2]);
   }
   const want = (i) => !KEPT(i) || ARPKEY(i) || ak?.values.has(i);
+  if (xv && u.hasX) {
+    for (let k = 0; k < Math.min(xv.length, u.info.nx); k++) { const d = k === X.X_UNI ? L.XTP[k] : xdescOf(u.parts[part], k); if (d.max > d.min && u.parts[part].x[k] !== xv[k]) u.writeX(part, k, xv[k]); }
+    await u.idle();
+  }
   const stored = !!u.info?.morphView;
   for (let pass = 0; pass < 2; pass++) {
     await u.readPart(part);

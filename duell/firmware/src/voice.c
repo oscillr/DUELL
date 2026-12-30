@@ -113,7 +113,7 @@ static struct { uint32_t n, max[3], sum[3]; } vsm TC_BSS;
 #endif
 #endif
 static const struct { const engine_t *e; uint8_t c; } VCOST[] = {
-    {&ENG_ANALOG, 51}, {&ENG_FM6, 61}, {&ENG_PHASE, 40}, {&ENG_LOFI, 24}, {&ENG_FORMANT, 60}, {&ENG_TRIO, 44}, {&ENG_WHEEL, 59},
+    {&ENG_ANALOG, 51}, {&ENG_FM6, 61}, {&ENG_PHASE, 40}, {&ENG_LOFI, 24}, {&ENG_FORMANT, 60}, {&ENG_WHEEL, 59},
     {&ENG_PHYS, 144}, {&ENG_NOISE, 47}, {&ENG_WAVE, 52},
 };
 static uint32_t stk_ceil(const track_t *t);
@@ -881,8 +881,8 @@ static void engine_block(track_t *t)
         }
     }
     eng_mem_claim(t);
-    for (i = 0; i < 8u; i++)
-        t->pe_old[i] = t->p[P_E0 + i];
+    for (i = 0; i < PE_N; i++)
+        t->pe_old[i] = t->p[PE_ID(i)];
 }
 
 static uint32_t beat_samples(void);
@@ -1090,14 +1090,15 @@ static __attribute__((noinline)) void dep_follow(const track_t *t)
         x[DX_RES0] = x[DX_RES];
 }
 #define UF_TOP (UF_STEPS << 8)
-#define ACCENT_BOTH(e) ((e) == &ENG_ANALOG || (e) == &ENG_TRIO || (e) == &ENG_NOISE)
+#define ACCENT_BOTH(e) ((e) == &ENG_ANALOG || (e) == &ENG_NOISE)
 #define UF_KZ (4 << 8)
 #define UF_K(res) res_k((res) * 256, 0)
 #define UF_K24A 7568
 #define UF_K24B(res) res_k((res) * 256, 1u)
 #define UF_KNEE 48000
 #define UF_KNEE_M 96000
-static __attribute__((noinline)) void uf_coef(tsvf_t *f, int32_t idx, int32_t k) { tsvf_coef_k(f, idx, k); }
+static __attribute__((noinline)) void uf_coef(tsvf_t *f, int32_t idx, int32_t k, uint32_t sh) { tsvf_coef_k(f, idx, k, sh); }
+static __attribute__((noinline)) uint32_t uf_sh(int32_t i, int32_t j) { return svf_sh(svf_g(i > j ? i : j)); }
 #define UF_FALL 128
 static __attribute__((noinline)) void uf_damp(vmod_t *m, int32_t r, int32_t r0)
 {
@@ -1135,6 +1136,7 @@ static __attribute__((noinline)) void uf_wgts(voice_t *v, int32_t uc, int32_t md
 typedef struct {
     int32_t s1, s2;
     tsvf_t c, o, d, b;
+    uint32_t sh;
     int32_t k, dk;
     int32_t w[3], dw[3];
     int32_t lim;
@@ -1142,12 +1144,17 @@ typedef struct {
 } uf_st_t;
 #define UF_NOLIM 0x3FFFFFFF
 static __attribute__((noinline)) int32_t uf_lim(int32_t y, int32_t lim) { return lim == 65536 ? clamp(y, -65536, 65536) : soft_knee(y << 1, UF_KNEE_M) >> 1; }
-#define UF_SVF(c1, c2, c3)                                                                                             \
-    int32_t x = buf[i] >> is, v3 = x - s2, w1 = ((c1) * s1 + (c2) * v3 + 2048) >> 12, w2 = (c2) * s1 + (c3) * v3 + e, v1 = w1 >> 1, y = s2 + (w2 >> 13); \
-    e = w2 & 4095;                                                                                                     \
-    s1 = w1 - s1;                                                                                                      \
-    s1 = svf_hold(s1, c2);                                                                                               \
-    s2 = clamp(s2 + (w2 >> 12), -150000, 150000)
+#define UF_SVF(r, a, g)                                                                                                \
+    int32_t x = buf[i] >> is, w1 = (a) * (x - s2 - (((r) * s1) >> 12)) + e1, w2, v1, y;                                \
+    e1 = w1 & em;                                                                                                      \
+    w1 >>= sq;                                                                                                         \
+    v1 = s1 + (w1 >> 1);                                                                                               \
+    w2 = (g) * v1 + e;                                                                                                 \
+    e = w2 & em;                                                                                                       \
+    w2 >>= sq;                                                                                                         \
+    y = s2 + (w2 >> 1);                                                                                                \
+    s1 = svf_hold(s1 + w1, a, sq + 1u);                                                                                \
+    s2 = clamp(s2 + w2, -150000, 150000)
 #define UF_PUT()                                                                                                       \
     if (y > lim || y < -lim)                                                                                           \
         y = uf_lim(y, lim);                                                                                            \
@@ -1155,7 +1162,9 @@ static __attribute__((noinline)) int32_t uf_lim(int32_t y, int32_t lim) { return
 #define UF_LINE1(j, x) st.x = (q->o.x + q->d.x * at + ((q->b.x * bk) >> 10) - j.x) >> 2
 static __attribute__((noinline)) void uf_stage_w(uf_st_t *q, int32_t *buf, uint32_t n)
 {
-    int32_t s1 = q->s1, s2 = q->s2, e = 2048, k = q->k, ax = q->w[0], ab = q->w[1], al = q->w[2], dx = q->dw[0], db = q->dw[1], dl = q->dw[2], ex = 0, eb = 0, el = 0;
+    const uint32_t sq = 12u + q->sh;
+    const int32_t em = (1 << sq) - 1;
+    int32_t s1 = q->s1, s2 = q->s2, e = (em >> 1) + 1, e1 = e, k = q->k, ax = q->w[0], ab = q->w[1], al = q->w[2], dx = q->dw[0], db = q->dw[1], dl = q->dw[2], ex = 0, eb = 0, el = 0;
     const int32_t is = q->is, os = q->os, lim = q->lim, dk = q->dk;
     tsvf_t c = q->c, j = q->o, st = {0, 0, 0};
     uint32_t i;
@@ -1167,13 +1176,13 @@ static __attribute__((noinline)) void uf_stage_w(uf_st_t *q, int32_t *buf, uint3
         if (!(i & 7u)) {
             const int32_t at = (int32_t)i + 8, bk = at * (32 - at) * (32 - at);
             if (q->mv)
-                UF_LINE1(j, a1), UF_LINE1(j, a2), UF_LINE1(j, a3);
+                UF_LINE1(j, r), UF_LINE1(j, a), UF_LINE1(j, g);
             if (i == CTL / 2)
                 ex = -ex, eb = -eb, el = -el;
         }
         if (q->mv && !(i & 1u))
-            j.a1 += st.a1, j.a2 += st.a2, j.a3 += st.a3, c.a1 = j.a1 >> 5, c.a2 = j.a2 >> 5, c.a3 = j.a3 >> 5;
-        UF_SVF(c.a1, c.a2, c.a3);
+            j.r += st.r, j.a += st.a, j.g += st.g, c.r = j.r >> 5, c.a = j.a >> 5, c.g = j.g >> 5;
+        UF_SVF(c.r, c.a, c.g);
         dx += ex, db += eb, dl += el;
         ax += dx, ab += db, al += dl, k += dk;
         y = UF_OUT(x, ((k >> 5) * v1) >> 12, y);
@@ -1181,50 +1190,82 @@ static __attribute__((noinline)) void uf_stage_w(uf_st_t *q, int32_t *buf, uint3
     }
     q->s1 = s1, q->s2 = s2;
 }
-static __attribute__((noinline)) void uf_run(uf_st_t *q, int32_t *buf, uint32_t n)
+static inline __attribute__((always_inline)) int32_t uf_clip(int32_t v, int32_t h) { v = v > h ? h : v; return v < -h ? -h : v; }
+#define UF_STEP(r, a, g)                                                                                               \
+    do {                                                                                                               \
+        int32_t x = *b >> 1, d, v, y;                                                                                  \
+        d = (a) * (x - s2 - (((r) * s1) >> 12)) + e1;                                                                  \
+        e1 = d & em;                                                                                                   \
+        d >>= sq;                                                                                                      \
+        v = s1 + (d >> 1);                                                                                             \
+        s1 = uf_clip(s1 + d, 65536);                                                              \
+        d = s1 >> 9;                                                                                                   \
+        s1 -= (((d * ((a) * d)) >> sq1) * (s1 >> 4) + 2048) >> 12;                                                     \
+        d = (g) * v + e;                                                                                               \
+        e = d & em;                                                                                                    \
+        d >>= sq;                                                                                                      \
+        y = s2 + (d >> 1);                                                                                             \
+        s2 = uf_clip(s2 + d, 150000);                                                                                  \
+        if (!lp)                                                                                                       \
+            y = (cx * x + cb * ((k * v) >> 12) + cl * y + 512) >> 10;                                                  \
+        if ((uint32_t)(y + lim) > 2u * (uint32_t)lim)                                                                  \
+            y = uf_lim(y, lim);                                                                                        \
+        *b++ = y << 1;                                                                                                 \
+    } while (0)
+static inline __attribute__((always_inline)) void uf_loop(uf_st_t *q, int32_t *b, uint32_t n, const uint32_t lp, const uint32_t mv)
 {
-    int32_t s1 = q->s1, s2 = q->s2, e = 2048;
-    const int32_t is = q->is, os = q->os, lim = q->lim, k = q->k >> 5, cx = q->w[0] >> 8, cb = q->w[1] >> 8, cl = q->w[2] >> 8;
-    const uint32_t lp = q->lp;
-    uint32_t i, h;
-    if (!q->mv) {
-        const int32_t c1 = q->c.a1, c2 = q->c.a2, c3 = q->c.a3;
-        for (i = 0; i < n; i++) {
-            UF_SVF(c1, c2, c3);
-            if (!lp)
-                y = (cx * x + cb * ((k * v1) >> 12) + cl * y + 512) >> 10;
-            UF_PUT();
-        }
+    const uint32_t sq = 12u + q->sh, sq1 = sq + 1u;
+    const int32_t em = (1 << sq) - 1, k = q->k >> 5, cx = q->w[0] >> 8, cb = q->w[1] >> 8, cl = q->w[2] >> 8, lim = q->lim;
+    int32_t s1 = q->s1, s2 = q->s2, e = (em >> 1) + 1, e1 = e;
+    if (!mv) {
+        const int32_t r = q->c.r, a = q->c.a, g = q->c.g;
+        do
+            UF_STEP(r, a, g);
+        while (--n);
     } else {
-        tsvf_t j = q->o, st;
-        for (i = 0; i < n;) {
-            const int32_t at = (int32_t)i + 8, bk = at * (32 - at) * (32 - at);
-            UF_LINE1(j, a1), UF_LINE1(j, a2), UF_LINE1(j, a3);
-            for (h = 0; h < 4u; h++) {
-                j.a1 += st.a1, j.a2 += st.a2, j.a3 += st.a3;
-                const int32_t c1 = j.a1 >> 5, c2 = j.a2 >> 5, c3 = j.a3 >> 5;
-                const uint32_t to = i + 2u;
-                for (; i < to; i++) {
-                    UF_SVF(c1, c2, c3);
-                    if (!lp)
-                        y = (cx * x + cb * ((k * v1) >> 12) + cl * y + 512) >> 10;
-                    UF_PUT();
-                }
+        tsvf_t j = q->o, st = {0, 0, 0};
+        if (!q->mv)
+            j.r = q->c.r << 5, j.a = q->c.a << 5, j.g = q->c.g << 5;
+        do {
+            if (q->mv) {
+                const int32_t at = 40 - (int32_t)n, bk = at * (32 - at) * (32 - at);
+                UF_LINE1(j, r), UF_LINE1(j, a), UF_LINE1(j, g);
             }
-        }
+            do {
+                const int32_t r = (j.r += st.r) >> 5, a = (j.a += st.a) >> 5, g = (j.g += st.g) >> 5;
+                do
+                    UF_STEP(r, a, g);
+                while (--n & 1u);
+            } while (n & 7u);
+        } while (n);
     }
     q->s1 = s1, q->s2 = s2;
 }
+static __attribute__((noinline)) void uf_lps(uf_st_t *q, int32_t *b, uint32_t n) { uf_loop(q, b, n, 1u, 0u); }
+static __attribute__((noinline)) void uf_lpm(uf_st_t *q, int32_t *b, uint32_t n) { uf_loop(q, b, n, 1u, 1u); }
+static __attribute__((noinline)) void uf_any(uf_st_t *q, int32_t *b, uint32_t n) { uf_loop(q, b, n, 0u, 1u); }
+static __attribute__((noinline)) void uf_run(uf_st_t *q, int32_t *buf, uint32_t n)
+{
+    if ((!q->lp && (q->wm || q->dk)) || q->lim == UF_NOLIM)
+        uf_stage_w(q, buf, n);
+    else if (!q->lp)
+        uf_any(q, buf, n);
+    else if (q->mv)
+        uf_lpm(q, buf, n);
+    else
+        uf_lps(q, buf, n);
+}
 static __attribute__((noinline)) void uf_line(uf_st_t *q, int32_t idx, int32_t i0, int32_t ib, int32_t k, int32_t k0)
 {
-    uf_coef(&q->c, idx, k);
+    q->sh = uf_sh(idx, q->mv ? i0 > ib ? i0 : ib : idx);
+    uf_coef(&q->c, idx, k, q->sh);
     q->k = k0 << 5, q->dk = k - k0;
     if (q->mv) {
-        uf_coef(&q->o, i0, k0);
-        uf_coef(&q->b, ib, k0);
-        q->d.a1 = q->c.a1 - q->o.a1, q->d.a2 = q->c.a2 - q->o.a2, q->d.a3 = q->c.a3 - q->o.a3;
-        q->b.a1 = q->o.a1 - q->b.a1 - q->d.a1, q->b.a2 = q->o.a2 - q->b.a2 - q->d.a2, q->b.a3 = q->o.a3 - q->b.a3 - q->d.a3;
-        q->o.a1 *= 32, q->o.a2 *= 32, q->o.a3 *= 32;
+        uf_coef(&q->o, i0, k0, q->sh);
+        uf_coef(&q->b, ib, k0, q->sh);
+        q->d.r = q->c.r - q->o.r, q->d.a = q->c.a - q->o.a, q->d.g = q->c.g - q->o.g;
+        q->b.r = q->o.r - q->b.r - q->d.r, q->b.a = q->o.a - q->b.a - q->d.a, q->b.g = q->o.g - q->b.g - q->d.g;
+        q->o.r *= 32, q->o.a *= 32, q->o.g *= 32;
     }
 }
 static __attribute__((noinline)) void uf_body(voice_t *v, int32_t *buf, uint32_t n, int32_t uc, const vmod_t *m, uint32_t mv, int32_t uc0, int32_t ucb)
@@ -1268,9 +1309,11 @@ static __attribute__((noinline)) void uf_body(voice_t *v, int32_t *buf, uint32_t
     }
     q.lp = !q.wm && !(w[0] | w[1]) && w[2] == 1024;
     q.is = 1, q.os = 1, q.lim = UF_KNEE_M / 2;
-    if (s24 || mix)
-        q.os = 0, q.lim = mix ? UF_NOLIM : 65536;
-    (!q.lp && (q.wm || q.dk) ? uf_stage_w : uf_run)(&q, buf, n);
+    if (mix)
+        q.os = 0, q.lim = UF_NOLIM;
+    else if (s24)
+        q.lim = 65536;
+    uf_run(&q, buf, n);
     v->uf[0] = q.s1, v->uf[1] = q.s2;
     if (s24 || mix) {
         if (mix)
@@ -1278,10 +1321,11 @@ static __attribute__((noinline)) void uf_body(voice_t *v, int32_t *buf, uint32_t
                 dry[i] = buf[i], buf[i] = clamp(buf[i], -65536, 65536);
         q.s1 = b1, q.s2 = b2;
         uf_line(&q, idx, i0, ib, m->k[2], m->k[3]);
-        q.is = 0;
-        if (!mix)
-            q.os = 1, q.lim = UF_KNEE_M / 2;
-        (!q.lp && (q.wm || q.dk) ? uf_stage_w : uf_run)(&q, buf, n);
+        if (mix)
+            q.is = 0;
+        else
+            q.lim = UF_KNEE_M / 2;
+        uf_run(&q, buf, n);
         b1 = q.s1, b2 = q.s2;
         if (mix) {
             int32_t xg = fd ? (fd > 0 ? 0 : 32) : bl;
@@ -1534,7 +1578,7 @@ typedef struct {
     uint8_t rl[NVOICE];
     uint8_t nl, r0, fade;
     uint16_t nr;
-    int16_t pe_new[8];
+    int16_t pe_new[PE_N];
 } vpass_t;
 static __attribute__((noinline)) void f2_fm6_share(track_t *t)
 {
@@ -1573,6 +1617,7 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     int32_t *spread_buf = (int32_t *)scr->sbuf;
     uint32_t spread_on = scr->spread_on;
     int32_t lfo = mulq15(t->lfo_val, t->lfo_fade);
+    noi_tick(TRK_IX(t));
     const uint32_t pf = pn[PART_OF(t)].fl;
     const uint32_t lo = pn[PART_OF(t)].lo;
     uint32_t e2on = (mod->on && mod->e2) || (pf & PNF_E2FLT) || p[P_E2FLT] || DEPX(t, DX_E2) || (p[P_TWTYPE] && (XV(t, X_ENV2) || DEPX(t, DX_F2E)));
@@ -1595,7 +1640,7 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     int32_t ucut0;
     dep_follow(t);
     ucut0 = uf ? DEPX(t, DX_CUT) : 0;
-    int16_t pe_new[8];
+    int16_t pe_new[PE_N];
     const vrctx_t rc = {t, e, out, spread_buf, pnp[PART_OF(t)].on, spread_on, msl, uf, ucut0};
     const uint32_t two = vp != 0;
     if (two)
@@ -1608,9 +1653,9 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
     if (spread_on)
         spread_clear(spread_buf);
     if (fade)
-        for (i = 0; i < 8u; i++) {
-            pe_new[i] = t->p[P_E0 + i];
-            t->p[P_E0 + i] = t->pe_old[i];
+        for (i = 0; i < PE_N; i++) {
+            pe_new[i] = t->p[PE_ID(i)];
+            t->p[PE_ID(i)] = t->pe_old[i];
         }
     track_lfo_tick(t);
     if (l2on)
@@ -1689,10 +1734,11 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
             v->lastc = v->lastd = 0;
             continue;
         }
-        pitch = v->pitch_cur + tune + bend16 + ((lfv * DEP_AMT(p[P_LD_PIT]) * 3) >> 15) + ((m.envq15 * DEP_AMT(p[P_ED_PIT]) * 3) >> 15);
+        const int32_t pm = (lfv * DEP_AMT(p[P_LD_PIT]) + m.envq15 * DEP_AMT(p[P_ED_PIT])) * 3, pr = (pm & 32767) * 2 + v->gfrac;
+        pitch = v->pitch_cur + tune + bend16 + (pm >> 15) + (pr >> 16);
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        m.fine = v->fine + tune_fine + bend_fine + dfine;
+        m.fine = v->fine + tune_fine + bend_fine + dfine + (((pr & 65535) * 237) >> 20);
         if (m.fine)
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         {
@@ -1743,15 +1789,15 @@ static inline __attribute__((always_inline)) uint32_t track_pass(track_t *t, int
         vp->fade = (uint8_t)fade;
         vp->nr = (uint16_t)nr;
         if (fade)
-            for (i = 0; i < 8u; i++)
+            for (i = 0; i < PE_N; i++)
                 vp->pe_new[i] = pe_new[i];
         return nr;
     }
     if (spread_on)
         spread_sum(out, spread_buf);
     if (fade) {
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = pe_new[i];
+        for (i = 0; i < PE_N; i++)
+            t->p[PE_ID(i)] = pe_new[i];
         t->xf--;
     }
     return nr;
@@ -1786,8 +1832,8 @@ static uint32_t track_finish(track_t *t, const vpass_t *vp)
     if (vp->rc.spread_on)
         spread_sum(vp->rc.out, vp->rc.sbuf);
     if (vp->fade) {
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = vp->pe_new[i];
+        for (i = 0; i < PE_N; i++)
+            t->p[PE_ID(i)] = vp->pe_new[i];
         t->xf--;
     }
     return vp->nr;

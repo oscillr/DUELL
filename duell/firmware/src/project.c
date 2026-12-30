@@ -2,9 +2,9 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 #define PROJ_MAGIC 0x46554E42u
 #define PROJ_PHYS 2u
-#define PROJ_REV 8u
+#define PROJ_REV 9u
 #define PROJ_MB_N 7u
-#define PROJ_BV_MAX 196u
+#define PROJ_BV_MAX 204u
 #define PROJ_DR 2u
 #define PROJ_NAME_LEN 12u
 #define PROJ_RC 4u
@@ -34,6 +34,7 @@ typedef struct {
 } project_t;
 #define PROJ_STORE_SIZE 3840u
 #define PROJ_NAME_OFF (PROJ_STORE_SIZE - 4u - PROJ_NAME_LEN)
+static uint8_t cv_was[NTRK];
 #define PROJ_NTRK NTRK
 #define PROJ_FM6_OFF (PROJ_NAME_OFF - PROJ_NTRK * FM6_PACKED)
 typedef union { uint32_t align; uint8_t raw[PROJ_STORE_SIZE]; } project_store_t;
@@ -139,9 +140,12 @@ static int proj_pack(project_store_t *out, const project_t *q)
 static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
 {
     uint32_t pos = 68u, t, i, magic, size, sum, onx;
+#ifndef PROJ_HOST
+    cv_part_t old[PROJ_NTRK];
+#endif
     memcpy(&magic, b, 4); memcpy(&size, b + 4, 4); memcpy(&sum, b + st - 4u, 4);
     if (st != PROJ_STORE_SIZE || magic != PROJ_MAGIC || size != st || sum != proj_hash(b, st - 4u) ||
-        b[66] != P_COUNT || b[67] != PROJ_REV || b[63] != NPART || b[64] != PROJ_PHYS)
+        b[66] != P_COUNT || (b[67] != PROJ_REV && b[67] != 8u) || b[63] != NPART || b[64] != PROJ_PHYS)
         return 0;
     memset(q, 0, sizeof *q); q->magic = PROJ_MAGIC; q->size = sizeof *q;
     memcpy(q->g, b + 8, sizeof q->g); q->sel = b[62]; q->parts = b[63]; q->phys = b[64]; q->bm = b[65] & (1u | PROJ_DR | PROJ_RC);
@@ -167,6 +171,12 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
             q->t[t].p[P_VOICE] = V_MONO, q->t[t].x[X_UNI] = UNI_5X;
         if (onx <= X_SUBCLEAN && q->t[t].engine == ENGI_ANALOG)
             q->t[t].p[P_E5] = ENG_ANALOG.edit[5].def;
+#ifndef PROJ_HOST
+        cv_was[t] = b[67] == 8u ? (uint8_t)(q->t[t].engine + 1u) : 0u;
+        q->t[t].preset = cv_preset(q->t[t].engine, q->t[t].preset);
+        if (b[67] == 8u && !cv_dense(&q->t[t].engine, q->t[t].p, q->t[t].x, q->bv[t], &q->bvn[t], &old[t])) return 0;
+        if (q->t[t].engine == ENGI_TRIO) return 0;
+#endif
         for (i = 0; i < NSTEP; i++) {
             step_t *s = &q->t[t].step[i]; uint32_t meta, nd = 0;
             for (uint32_t j = 0; j < 4u; j++) {
@@ -184,6 +194,10 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         }
     }
     memcpy(&q->motion, b + pos, sizeof q->motion);
+#ifndef PROJ_HOST
+    if (b[67] == 8u && q->motion.count <= MOTION_MAX)
+        cv_locks(&q->motion, old);
+#endif
     if (q->motion.count <= MOTION_MAX)
         motion_sanitize(&q->motion);
     if (!motion_valid(&q->motion) || (q->motion.on >> PROJ_NTRK)) return 0;

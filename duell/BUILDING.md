@@ -42,10 +42,10 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-The version comes from the `VERSION` file at the DUELL root (`0.MINOR.BUILD`, shown as "DUELL 0.2.1 beta").
-Every build writes `build/duell-<VERSION>-beta.fwsc` (identity `FM-1_901`), `build/duell-latest.fwsc` and
-`build/duell-version.json`. `./build.sh --release` also makes `build/release-<VERSION>-beta/`, which holds what a
-release ships: the package, the app (`duell-<VERSION>-beta-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md` and
+The version comes from the `VERSION` file at the DUELL root (shown as "DUELL 1.7").
+Every build writes `build/duell-<VERSION>.fwsc` (identity `FM-1_901`), `build/duell-latest.fwsc` and
+`build/duell-version.json`. `./build.sh --release` also makes `build/release-<VERSION>/`, which holds what a
+release ships: the package, the app (`duell-<VERSION>-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md` and
 `LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
 
 Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `core.h` and `icons.c`):
@@ -56,8 +56,7 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 | `FELUCCA_OTA` | 1 | update entry (needs `FELUCCA_FLASH`) |
 | `FELUCCA_CDC` | 1 in `DUELL_BENCH` / `DUELL_TEST_MODE` builds, else 0 | USB serial console (developer builds only since memory trim 1: the product has no console, no CDC function in the USB descriptors, no MENU > USB SERIAL row) |
 | `FELUCCA_CDC_DEFAULT` | 1 | `0`: the console is built in but left out of USB from boot (as MENU > USB SERIAL OFF) |
-| `FELUCCA_UAC` | 1 | USB audio input (the master output, stereo, 44.1 or 48 kHz) |
-| `FELUCCA_UAC_48K` | 1 | `0`: the USB audio input at 44.1 kHz only, as up to 1.0.5.2 (`firmware/src/usb.c`) |
+| `FELUCCA_UAC` | 1 | USB audio input (the master output, stereo, 44.1 kHz) |
 | `FELUCCA_UART` | 1 | TRS MIDI IN |
 | `FELUCCA_ICONS` | 1 | parameter icons on the knob cards |
 

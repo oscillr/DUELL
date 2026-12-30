@@ -86,9 +86,9 @@ The 128 default sounds in the order the device lists them in PATCHES (TYPE ALL):
 | 78 | DIGI PLUCK | 78 |
 | 79 | SFORZANDO | 79 |
 | 80 | BIG STAB | 80 |
-| 81 | FROST BELLS | 81 |
-| 82 | SALOON KEYS | 82 |
-| 83 | TINE ROOM | 83 |
+| 81 | DX REBIRTH | new |
+| 82 | FROST BELLS | 81 |
+| 83 | SALOON KEYS | 82 |
 | 84 | TUBE BELLS | 84 |
 | 85 | CLAVICLE | 85 |
 | 86 | TIN TOLL | 86 |

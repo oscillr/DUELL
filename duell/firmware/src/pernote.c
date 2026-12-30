@@ -4,6 +4,7 @@ static int16_t pn_x[NLIVE][NVOICE][PN_X] __attribute__((section(".pool")));
 static int16_t pn_res[NLIVE][NVOICE][2] __attribute__((section(".pool")));
 
 static inline int32_t pn_o(const pn_rt_t *r, int32_t x) { return (x * r->a) >> r->sh; }
+#define PN_ENG(id) (((id) >= P_E0 && (id) < P_E0 + 8u) || ((id) >= XW_BASE && X_ANALOG((id) - XW_BASE)))
 static __attribute__((noinline)) void pn_write(const track_t *t, uint32_t vi, int16_t *p, uint32_t dm)
 {
     uint32_t pi = PART_OF(t), i, fade = t->xf_on && t->xf;
@@ -23,7 +24,7 @@ static __attribute__((noinline)) void pn_write(const track_t *t, uint32_t vi, in
         }
     for (; dm; dm &= dm - 1u) {
         const pn_dst_t *d = &c->d[i = (uint32_t)__builtin_ctz(dm)];
-        if (fade && d->id >= P_E0 && d->id < P_E0 + 8u)
+        if (fade && PN_ENG(d->id))
             continue;
         p[d->id] = (int16_t)clamp(o[i], d->lo, d->hi);
     }
@@ -170,7 +171,7 @@ static __attribute__((noinline)) void pn_out(track_t *t)
     const pn_t *c = &pn[PART_OF(t)];
     uint32_t i, fade = t->xf_on && t->xf;
     for (i = 0; i < c->nd; i++)
-        if (!(fade && c->d[i].id >= P_E0 && c->d[i].id < P_E0 + 8u))
+        if (!(fade && PN_ENG(c->d[i].id)))
             t->p[c->d[i].id] = c->d[i].pv;
 }
 static __attribute__((noinline)) int32_t pn_dif(const track_t *t, uint32_t id)

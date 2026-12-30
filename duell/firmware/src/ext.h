@@ -3,7 +3,7 @@
 #ifndef DUELL_EXT_H_CONST
 #define DUELL_EXT_H_CONST
 
-#define NX 31
+#define NX 51
 #define XW_BASE 128
 #define XWID(k) (XW_BASE + (k))
 #define EXT_P_LEN (XW_BASE + NX)
@@ -42,9 +42,19 @@ enum {
     X_STRUM,
     X_SUBCLEAN,
     X_BGUARD,
-    X_UNI
+    X_UNI,
+    X_NONE,
+    X_OW1,
+    X_OW2,
+    X_OW3,
+    X_OSYNC,
+    X_ODRV,
+    X_NCOL,
+    X_NLVL,
+    X_M9SRC, X_M9DST, X_M9AMT, X_M10SRC, X_M10DST, X_M10AMT, X_M11SRC, X_M11DST, X_M11AMT, X_M12SRC, X_M12DST, X_M12AMT
 };
-_Static_assert(X_CYSYNC == 14 && X_LFO2LVL == 26 && X_STRUM == 27 && X_BGUARD == 29 && X_UNI == NX - 1 && XWID(X_ROUTE) == 128 && XWID(X_UNI) == 158, "ext slots: X0..X30 used, wide ids 128..158");
+#define X_ANALOG(k) ((k) >= X_OW1 && (k) <= X_ODRV)
+_Static_assert(X_CYSYNC == 14 && X_LFO2LVL == 26 && X_STRUM == 27 && X_BGUARD == 29 && X_UNI == 30 && X_M12AMT == NX - 1 && XWID(X_ROUTE) == 128 && XWID(X_UNI) == 158 && XWID(X_OW1) == 160 && XWID(X_M9SRC) == 167, "ext slots");
 
 #define EXT_MD_CUT2   51
 #define EXT_MD_RES2   52

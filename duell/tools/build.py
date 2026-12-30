@@ -264,7 +264,7 @@ def build_app():
         if os.environ.get("BENCH_C1_PAUSE"):
             flags.append("-DBENCH_C1_PAUSE=" + str(int(os.environ["BENCH_C1_PAUSE"])))
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_OTA_RAMONLY", "FELUCCA_CDC",
-                 "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_UAC_48K", "FELUCCA_ICONS",
+                 "FELUCCA_UART", "FELUCCA_UAC", "FELUCCA_UAC_TONE", "FELUCCA_ICONS",
                  "FELUCCA_CDC_DEFAULT", "FELUCCA_USB_HOST", "DUELL_TEST_MODE", "DUELL_BENCH", "DUELL_CORE1_PROBE", "DUELL_TWOCORE", "DUELL_RAMPLACE"):
         v = os.environ.get(flag)
         if v in ("0", "1"):
@@ -488,6 +488,7 @@ def main():
             raise SystemExit("build: BOARD=smk37 has no FM-1 key sensing (DUELL_VELO=1)")
         BOARD_DEFS = ["-DBOARD_SMK37=1", f'-DSMK_MODEL="{MODELS[model]}"']
         fm1pkg_make.set_board("smk37")
+        hot_fns.NOT_HERE = hot_fns.SMK37_FLASH
         APP_SLOT = fm1pkg_make.APP_SLOT
         elfcheck.APP_SLOT = APP_SLOT
         OUT = SRC / "build" / "smk37"

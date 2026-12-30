@@ -11,8 +11,8 @@ typedef struct { uint8_t wid; int16_t val; } xb_edit_t;
 #define XB_ERR 0xFFFFFFFFu
 #define XB_BLOCK_MAX (1u + 1u + (2u + 2u * NX) + (2u + 2u * XB_MAX))
 
-#define XB_DEFS {64u, 65u, 64u, 64u, 64u, 64u, 64u, 65u, 64u, 64u, 64u, 74u, 134u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 191u, 191u, 64u, 64u, 64u, 64u}
-_Static_assert(NX == 31, "up_xb.h: XB_DEFS lists the 31 slots");
+#define XB_DEFS {64u, 65u, 64u, 64u, 64u, 64u, 64u, 65u, 64u, 64u, 64u, 74u, 134u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 191u, 191u, 64u, 64u, 64u, 64u,  64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u,  64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u, 64u}
+_Static_assert(NX == 51, "up_xb.h: XB_DEFS lists the 51 slots");
 static uint8_t xb_def(uint32_t k) { static const uint8_t D[NX] = XB_DEFS; return D[k]; }
 static void xb_defaults(uint8_t *xv)
 {

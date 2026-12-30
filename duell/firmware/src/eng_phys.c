@@ -163,13 +163,14 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     e0 = S->o_exc ? S->o_exc - 1 : exc;
     S->o_exc = (uint16_t)(exc + 1);
+    AMP_RAMP(m);
     for (i = 0; i < n; i++) {
         int32_t s = px_m(y[i] + px_m(ax[i], e0 + (exc - e0) * (int32_t)(i + 1u) / (int32_t)n, 15), g, 20), a = s < 0 ? -s : s;
         if (a > 24000) {
             a = 24000 + (softclip(clamp(a - 24000, 0, 1 << 20) * 2) >> 1);
             s = s < 0 ? -a : a;
         }
-        out[i] += voice_amp(s, m, i) << 1;
+        out[i] += voice_amp_r(s, AMP_NEXT()) << 1;
     }
 }
 

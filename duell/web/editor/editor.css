@@ -196,6 +196,7 @@ dialog.ask .row > label.row { margin: 0; }
 .tabbody.rolltab { height: 100%; display: flex; flex-direction: column; gap: var(--cgap); }
 .tabbody.rolltab > .card { flex: none; }
 .tabbody.rolltab > .roll { flex: 1 1 0; min-height: 0; }
+@media (max-height: 760px) { .tabbody.rolltab > .roll { min-height: 330px; } }
 .roll { display: flex; flex-direction: column; gap: 4px; height: 100%; min-height: 0; min-width: 0; }
 .rollctl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rolltools { display: flex; flex-wrap: wrap; gap: 3px 10px; align-items: center; font-size: 12px; }

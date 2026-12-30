@@ -44,7 +44,7 @@ export const PART = {
   40: ["MUTE", "Silences the part (the MIXER block). Not part of the patch."],
   41: ["GLIDE TYPE", "RATE: the same speed for every interval (wide jumps take longer). TIME: the same time for every interval."],
   42: ["PRIORITY", "Which held key sounds when one note plays at a time: the LAST pressed, the LOWEST or the HIGHEST."],
-  43: ["TYPE", "TWIN FILTER's type: OFF leaves the sound as MULTI FILTER makes it; LOW-PASS, BAND-PASS, HIGH-PASS and NOTCH are TRIO's filter, LADDER a 24 dB low-pass, COMB a row of peaks tuned to the note (not on WAVE and PHYSICAL)."],
+  43: ["TYPE", "TWIN FILTER's type: OFF leaves the sound as MULTI FILTER makes it; LOW-PASS, BAND-PASS, HIGH-PASS and NOTCH are 12 dB filters, LADDER a 24 dB low-pass, COMB a row of peaks tuned to the note (not on WAVE and PHYSICAL)."],
   44: ["UNISON DETUNE", "How far the voices of UNISON are detuned against each other."],
   45: ["CUTOFF", "Cutoff of the multimode filter (16 kHz with LOW-PASS is fully open: the filter is bypassed)."],
   46: ["RESONANCE", "Emphasis at the cutoff."],
@@ -91,7 +91,7 @@ export const PART = {
   111: ["SOURCE", "What turns the part down: a tempo PUMP, the OTHER PART's level, a MIDI NOTE, or OFF."],
   112: ["RATE", "Speed of the tempo pump as a note value."],
   113: ["THRESHOLD", "Level of the other part that starts the ducking."],
-  114: ["FILTER ENV DEPTH", "How far the FILTER ENV moves the cutoff."],
+  114: ["ENV DEPTH", "How far the FILTER ENV moves the cutoff."],
 };
 for (let k = 0; k < 8; k++) {
   const b = 49 + 3 * k;
@@ -103,7 +103,7 @@ export const XPART = {
   0: ["ROUTE", "SERIES: the sound goes through MULTI FILTER and then TWIN FILTER. PARALLEL: both filters at once, mixed by BLEND (DRIVE comes before both)."],
   1: ["LINK", "ON: TWIN FILTER's cutoff follows MULTI FILTER's, OFFSET is the distance between them. OFF: TWIN FILTER has its own CUTOFF."],
   2: ["KEY TRACK", "How much TWIN FILTER's cutoff follows the played note (+100 %: one octave per octave)."],
-  3: ["FILTER ENV DEPTH", "How far the FILTER ENV moves TWIN FILTER's cutoff (on COMB its tuning)."],
+  3: ["ENV DEPTH", "How far the FILTER ENV moves TWIN FILTER's cutoff (on COMB its tuning)."],
   4: ["LFO 1 DEPTH", "How far LFO 1 moves TWIN FILTER's cutoff (on COMB its tuning)."],
   5: ["LFO 2 DEPTH", "How far LFO 2 moves TWIN FILTER's cutoff (on COMB its tuning)."],
   6: ["LEVEL", "Volume of the sub OSC. 0 switches it off."],
@@ -131,8 +131,17 @@ export const XPART = {
   28: ["CLEAN", "How much of the sub OSC goes around both filters. 0 %: all of it through the filters. 100 %: none of it, the bass stays however far the filters close."],
   29: ["BASS GUARD", "Gives back the bass that TYPE LADDER takes at high RES and TYPE COMB at a negative FEEDBACK."],
   30: ["UNISON", "Plays each note 2 or 3 times, slightly detuned: 2x, 3x. 4x and 5x (MONO and LEGATO): one note on 4 or 5 voices. FM6 and WHEEL have OFF, 4x and 5x, PHYSICAL has OFF and 3x."],
+  32: ["OSC 1 WAVE", "Wave of OSC 1."],
+  33: ["OSC 2 WAVE", "Wave of OSC 2."],
+  34: ["OSC 3 WAVE", "Wave of OSC 3."],
+  35: ["SYNC / RING", "SYNC: OSC 1 restarts OSC 2. RING: OSC 3 flips OSC 1, also at OSC 3 LEVEL 0. RING SYNC: both."],
+  36: ["DRIVE", "Overloads the mix of the three OSCs, before the filters. OFF is not run."],
+  37: ["COLOR", "Tone of the noise: 0 % is white, higher is darker."],
+  38: ["LEVEL", "Volume of the noise added to the engine's sound. OFF is not run."],
 };
-export const XVALUE = { 0: { PARAL: "PARALLEL" }, 8: { TRI: "TRIANGLE" } };
+for (let k = 0; k < 4; k++) [0, 1, 2].forEach((i) => { XPART[39 + 3 * k + i] = [PART[49 + i][0].replace("1", String(9 + k)), PART[49 + i][1]]; });
+const ONE_LINE = { "SAW\n& TRI": "SAW & TRI", "PULSE\n& SAW": "PULSE & SAW" };
+export const XVALUE = { 0: { PARAL: "PARALLEL" }, 8: { TRI: "TRIANGLE" }, 32: ONE_LINE, 33: ONE_LINE, 34: ONE_LINE };
 export const TWIN_LONG = { OFFSET: "OFFSET", CUTOFF: "CUTOFF", TUNE: "TUNE", RES: "RESONANCE", FDBK: "FEEDBACK" };
 export const INSERT_LONG = { "INS A": "INSERT A", "INS B": "INSERT B", "INS C": "INSERT C", DRIVE: "DRIVE", TONE: "TONE", LEVEL: "LEVEL", BITS: "BITS", RATE: "RATE", LPF: "LOW-PASS", DEPTH: "DEPTH", FDBK: "FEEDBACK", WOW: "WOW", SAT: "SATURATION", DUST: "DUST", NOISE: "NOISE", WARP: "WARP" };
 export const DMD_CHANCE = ["CHANCE", "The chance that a clock edge fires an event (RANDOM and OCTAVE UP)."];
@@ -179,7 +188,7 @@ const ENGINE_COMMON = {
   CRSH: "CRUSH", SWP: "SWEEP", VIB: "VIBRATO", ARP: "ARPEGGIO", TONE: "TONE", DCY: "DECAY", VOWL: "VOWEL", VOWL2: "VOWEL 2", "VOWL 1": "VOWEL 1", "VOWL 2": "VOWEL 2",
   TALK: "TALK TIME", SHIFT: "FORMANT SHIFT", BUZZ: "BUZZ", BRTH: "BREATH", Q: "RESONANCE", RAND: "RANDOM", INT2: "OSC 2 INTERVAL", INT3: "OSC 3 INTERVAL", MODE: "MODE",
   PW: "PULSE WIDTH", REG: "BARS", BODY: "BODY", TOP: "TOP", PERC: "PERCUSSION", CLICK: "KEY CLICK", ROTR: "ROTARY SPEAKER", MODEL: "MODEL", STRC: "TEXTURE",
-  BRIT: "BRIGHT", DAMP: "DAMPING", POS: "POSITION", ACC: "ACCENT", BOW: "BOW", EXC: "EXCITER MIX", HARM: "HARMONICS", BEND: "BEND", CHRD: "CHORD", SYMP: "STRINGS",
+  BRIT: "BRIGHT", DAMP: "DAMPING", POS: "POSITION", ACC: "ACCENT", BOW: "BOW", EXC: "EXCITER MIX", HARM: "HARMONIC", BEND: "BEND", CHRD: "CHORD", SYMP: "STRINGS",
   COLR: "COLOR", FREQ: "FREQUENCY", TRK: "KEY TRACK", DENS: "DENSITY", DRFT: "DRIFT", LEN: "LENGTH", CLK: "CLOCK", ALG: "ALGORITHM", FB: "FEEDBACK",
   MLVL: "MOD LEVEL", MRAT: "MOD RATIO", MEG: "MOD ENV", VMOD: "VELOCITY MOD", DTUN: "DETUNE", SLOT: "SOURCE", TABLE: "TABLE",
 };
@@ -189,11 +198,14 @@ const ENGINE_BY = {
   PHYSICAL: { BEND: "PITCH DROP" },
   VOICE: { RAND: "RANDOM VOWEL" },
   PHASE: { WAVE: "WAVE 1", WAVE2: "WAVE 2", "WAVE 1": "WAVE 1", "WAVE 2": "WAVE 2" },
-  TRIO: { MODE: "FILTER MODE" },
+  ANALOG: { LVL1: "OSC 1 LEVEL", LVL2: "OSC 2 LEVEL", LVL3: "OSC 3 LEVEL" },
   FM6: { SLOT: "SOURCE" },
 };
 const ENGINE_TIP = {
   ANALOG: {
+    LVL1: "Volume of OSC 1. 0 % is not run.", LVL2: "Volume of OSC 2. 0 % is not run.", LVL3: "Volume of OSC 3. 0 % is not run (RING still uses it).",
+    INT2: "Pitch of OSC 2 against OSC 1, in semitones.", INT3: "Pitch of OSC 3 against OSC 1, in semitones.", DTN: "Moves OSC 2 up and OSC 3 down by this much.",
+    PW: "Width of the pulse, for every OSC with PULSE or PULSE & SAW.",
     FOLD: "How far WAVEFOLD folds the triangle back on itself. 0 is the plain triangle; higher is brighter.",
   },
   FM6: {
@@ -234,7 +246,7 @@ export const VALUE_NAMES = {
     EQLOW: "EQ LOW GAIN", EQMID: "EQ MID GAIN", EQHI: "EQ HIGH GAIN", CHO: "CHORUS SEND", DLY: "DELAY SEND", REV: "REVERB SEND", CRT: "CHORUS RATE", CDP: "CHORUS DEPTH",
     FDBK: "DELAY FEEDBACK", DMDEP: "DELAY MOD DEPTH", DMRAT: "DELAY MOD RATE", RSIZE: "REVERB SIZE", RDAMP: "REVERB DAMPING", RAT1: "LFO 1 RATE", DEP1: "LFO 1 DEPTH",
     RAT2: "LFO 2 RATE", DEP2: "LFO 2 DEPTH", AATK: "AMP ENV ATTACK", ADEC: "AMP ENV DECAY", ASUS: "AMP ENV SUSTAIN", AREL: "AMP ENV RELEASE", ATK2: "FILTER ENV ATTACK", DEC2: "FILTER ENV DECAY", SUS2: "FILTER ENV SUSTAIN", REL2: "FILTER ENV RELEASE",
-    CUT2: "TWIN CUTOFF", FRES2: "TWIN RES", FDRV: "FILTER DRIVE", FBLND: "FILTER BLEND", SUBLV: "SUB LEVEL", DRIFT: "ANALOG DRIFT" },
+    CUT2: "TWIN CUTOFF", FRES2: "TWIN RES", FDRV: "FILTER DRIVE", FBLND: "FILTER BLEND", SUBLV: "SUB LEVEL", DRIFT: "ANALOG DRIFT", OMIX: "OSC MIX", ODRV: "OSC DRIVE", NLVL: "NOISE LEVEL", NCOL: "NOISE COLOR" },
   g2: { INT: "INTERNAL", TRS: "TRS MIDI" },
   g14: { "OWN CH": "PART CHANNEL", SELECTED: "ANY CHANNEL" },
   g15: { DIGI: "DIGITAL", PING: "PING-PONG", RAND: "RANDOM", "OCT+": "OCTAVE UP", "OCT UP": "OCTAVE UP" },
@@ -246,11 +258,12 @@ export const SCALE_SHOWN = { CHR: "CHROMATIC", MAJ: "MAJOR", MIN: "MINOR", DOR: 
 const NOTES = { "8T": "1/8 TRIPLET", "16T": "1/16 TRIPLET", "4T": "1/4 TRIPLET", "2T": "1/2 TRIPLET", "32T": "1/32 TRIPLET", "2D": "1/2 DOTTED", "4D": "1/4 DOTTED", "8D": "1/8 DOTTED", "16D": "1/16 DOTTED", "2BAR": "2 BARS", "4BAR": "4 BARS", "1/1": "1 BAR" };
 for (const k of [18, 30, 112, 83, 91, "g4"]) VALUE_NAMES[k] = { ...(VALUE_NAMES[k] || {}), ...NOTES };
 VALUE_NAMES[86] = { OP1: "OPERATOR 1", OP2: "OPERATOR 2", OP3: "OPERATOR 3", OP4: "OPERATOR 4", OP5: "OPERATOR 5", OP6: "OPERATOR 6", OSC1: "OSC 1", OSC2: "OSC 2", OSC3: "OSC 3", A: "OSC A", B: "OSC B" };
-export const ENGINE_VALUES = { SIN: "SINE", TRI: "TRIANGLE", SQR: "SQUARE", PLS: "PULSE", NOIS: "NOISE", ANLG: "ANALOG", MEMB: "DRUM", SYMP: "SITAR", "DOUBLE\nSINE": "DOUBLE SINE", "SAW\nSYNC": "SAW SYNC", "PULSE\nSYNC": "PULSE SYNC", "SAW+TRI\nSYNC": "SAW+TRI SYNC", "TRI\nRING": "TRI RING", "TRI+SAW\nRING SYNC": "TRI+SAW RING SYNC", "TRI+PULSE\nRING SYNC": "TRI+PULSE RING SYNC", "2ND": "SECOND", "3RD": "THIRD", "2SOFT": "SECOND SOFT", "3SOFT": "THIRD SOFT", "2SLOW": "SECOND SLOW", "3SLOW": "THIRD SLOW",
+export const ENGINE_VALUES = { SIN: "SINE", TRI: "TRIANGLE", SQR: "SQUARE", PLS: "PULSE", NOIS: "NOISE", ANLG: "ANALOG", MEMB: "DRUM", SYMP: "SITAR", "DOUBLE\nSINE": "DOUBLE SINE", "2ND": "SECOND", "3RD": "THIRD", "2SOFT": "SECOND SOFT", "3SOFT": "THIRD SOFT", "2SLOW": "SECOND SLOW", "3SLOW": "THIRD SLOW",
   CLARI: "CLARINET", CHAPL: "CHAPEL", BRITE: "BRIGHT", MODAL: "BELL" };
 export const MENU_LONG = { "MORPH SMART": "SMART", "MORPH ARP": "ARP", "MORPH PITCH": "PITCH", "KNOB ACCEL": "KNOB ACCELERATION", "COUNT-IN": "COUNT-IN", "PERF LEAVE": "LEAVING PERFORM", "PERFORM K1": "PERFORM KNOB 1", "PERFORM K2": "PERFORM KNOB 2", "PERFORM K3": "PERFORM KNOB 3", "PERFORM K4": "PERFORM KNOB 4", "QUICK K1": "QUICK MACRO KNOB 1", "QUICK K2": "QUICK MACRO KNOB 2", "QUICK K3": "QUICK MACRO KNOB 3", "QUICK K4": "QUICK MACRO KNOB 4", "ARP": "ARPEGGIATOR", "SEQ": "SEQUENCER", "PART FX": "PART EFFECTS", "SCALE LEDS": "SCALE LIGHTS", "LEDS": "LIGHTS" };
 const SRC_IDS = new Set([49, 52, 55, 58, 61, 64, 67, 70]), DST_IDS = new Set([50, 53, 56, 59, 62, 65, 68, 71]);
 export const valueMapOf = (key) => (typeof key === "number" && SRC_IDS.has(key) ? VALUE_NAMES.src : typeof key === "number" && DST_IDS.has(key) ? VALUE_NAMES.dst : VALUE_NAMES[key]);
+for (let k = 0; k < 4; k++) { XVALUE[39 + 3 * k] = VALUE_NAMES.src; XVALUE[40 + 3 * k] = VALUE_NAMES.dst; }
 export const longValue = (key, short) => valueMapOf(key)?.[short] ?? short;
 
 const memo = new WeakMap();
@@ -298,7 +311,7 @@ export const WHY = {
   "NOT IN THIS FIRMWARE": "this unit's firmware does not have it", DIGI: "not in DIGITAL mode", RAND: "not in RANDOM mode",
   "OCT+": "not in OCTAVE UP mode", "INS OFF": "INSERT TYPE is OFF", ENGINE: "this engine has its own filter",
   REBUILD: "read only when the table is rebuilt", LOADS: "loads a voice: it cannot be modulated",
-  WAVE: "the selected wave does not use it",
+  WAVE: "the selected wave does not use it", ANALOG: "only on the ANALOG engine",
   "VOICE POLY": "only with MONO or LEGATO", "VOICE ONE NOTE": "only with POLY",
   "GLIDE REUSES": "GLIDE above 0 always takes the nearest voice", "UNISON OFF": "UNISON is OFF", "UNISON ONE NOTE": "with this engine only in MONO and LEGATO",
   "GLIDE 0": "only when GLIDE is above 0", "VOICE ONE VOICE": "only with POLY, or UNISON 4x and 5x",
@@ -312,13 +325,13 @@ export const whyText = (code) => (!code || code === "UNUSED" ? "" : WHY[code] ??
 
 export const ENGINE_TITLES = { OSC: "OSC", FLT: "FILTER", PHS: "PHASE", LINE: "LINE", LOFI: "LOFI", MOTN: "MOTION", VOWL: "VOWEL", TONE: "TONE", BARS: "DRAWBARS",
   BODY: "BODY", EXCT: "EXCITER", SRC: "SOURCE", MOVE: "MOVEMENT", PATCH: "VOICE MACROS", MACRO: "MORE MACROS", TABLE: "WAVETABLE" };
-export const ENGINE_CARD = { ANALOG: "OSC AND FILTER", PHASE: "PHASE DISTORTION", LOFI: "LOFI", VOICE: "SPEECH", TRIO: "OSC AND FILTER", WHEEL: "DRAWBARS AND TONE",
+export const ENGINE_CARD = { ANALOG: "OSC", PHASE: "PHASE DISTORTION", LOFI: "LOFI", VOICE: "SPEECH", WHEEL: "DRAWBARS AND TONE",
   PHYS: "BODY AND EXCITER", PHYSICAL: "BODY AND EXCITER", NOISE: "NOISE SOURCE", FM6: "MACROS", WAVE: "WAVETABLE" };
 export const TAB = { engine: "ENGINE", filter: "FILTER", envelope: "ENV", lfo: "LFO", matrix: "MATRIX", fx: "FX", arpseq: "ARP", roll: "SEQ", global: "GLOBAL",
   midimap: "MIDI MAP", patches: "PATCHES", multis: "MULTIS", patterns: "PATTERNS", tables: "WAVETABLES", settings: "SETTINGS" };
 export const MATRIX_GROUPS = {
   src: [["", [0]], ["LFO", [1, 12, 9, 10]], ["ENV", [2, 11, 15]], ["PLAYING", [3, 4, 5, 6, 7, 8]], ["OTHER", [13, 14, 16, 17, 18, 19]]],
-  dst: [["", [0]], ["PITCH", [1, 11, 58]], ["FILTER", [2, 38, 46, 51, 52, 53, 54]], ["AMP", [4, 23, 5]], ["ENGINE", [3, 55, 12, 13, 14, 15, 16, 17, 18, 19]],
+  dst: [["", [0]], ["PITCH", [1, 11, 58]], ["FILTER", [2, 38, 46, 51, 52, 53, 54]], ["AMP", [4, 23, 5]], ["ENGINE", [3, 59, 60, 12, 13, 14, 15, 16, 17, 18, 19, 55, 61, 62]],
     ["AMP ENV", [47, 48, 49, 50]], ["FILTER ENV", [32, 33, 34, 35, 36, 37]], ["LFO", [10, 20, 21, 22]], ["INSERT", [24, 25, 26, 27]], ["DUCK", [31]],
     ["PART FX", [6, 28, 29, 30]], ["CHORUS", [7, 39, 40]], ["DELAY", [8, 41, 42, 43]], ["REVERB", [9, 45, 44]], ["SPACE", [56]], ["MORPH", [57]]],
 };

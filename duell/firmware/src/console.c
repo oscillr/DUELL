@@ -166,9 +166,9 @@ static void con_flr(const char *p)
 #if FELUCCA_UAC
 static void con_uac(void)
 {
-    uint32_t p = uac.pkts, base = uac.r48 ? 48u : 44u;
+    uint32_t p = uac.pkts, base = 44u;
     con_kv("uac_alt", uac.alt);
-    con_kv("uac_hz", uac.r48 ? 48000 : 44100);
+    con_kv("uac_hz", 44100);
     con_kv("uac_rate_sets", (int32_t)uac.rate_sets);
     con_kv("uac_starts", (int32_t)uac.starts);
     con_kv("uac_pkts", (int32_t)p);

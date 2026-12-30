@@ -5,7 +5,7 @@
 
 <p align="left"><a href="https://oscillr.github.io/DUELL/"><img src="docs/duell-deck.png" alt="DUELL" width="720"></a></p>
 
-**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.6.2**.
+**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.7**.
 
 **[Website](https://oscillr.github.io/DUELL/)** · **[Play it in your browser](https://oscillr.github.io/DUELL/emu/)** · **[Install](https://oscillr.github.io/DUELL/install/)** · **[Manual](https://oscillr.github.io/DUELL/manual/)** · **[Editor](https://oscillr.github.io/DUELL/editor/)** · **[Patreon](https://www.patreon.com/oscillr)**
 
@@ -21,9 +21,9 @@
 
 - **LAYER, DUEL and STEREO:** both parts combined with velocity crossfade and key split, dual mono for your external effects, or both in one stereo field.
 - **MORPH:** glide between two versions of the same patch. A smart randomizer creates new variants from your starting point, and you can edit them.
-- **Ten engines:** ANALOG, PHASE, LOFI, VOICE, TRIO, WHEEL, PHYSICAL, NOISE, FM6 and WAVE. Load your own wavetables.
+- **Nine engines:** ANALOG, PHASE, LOFI, VOICE, WHEEL, PHYSICAL, NOISE, FM6 and WAVE. Load your own wavetables.
 - **MULTI FILTER and TWIN FILTER** on every note, in series or parallel, with LADDER and COMB.
-- **Modulation, note by note:** two envelopes, two LFOs, a CYCLE envelope and an 8-slot matrix for each part.
+- **Modulation, note by note:** two envelopes, two LFOs, a CYCLE envelope and a 12-slot matrix for each part.
 - **MACROS and PERFORM:** one knob for many settings, and 16 keys that become effects.
 - **Arp and sequencer:** each part has its own arp and a step pattern of up to 64 steps.
 - **Effects:** insert, EQ and ducker for each part. CHORUS, DELAY and six REVERB types for both.

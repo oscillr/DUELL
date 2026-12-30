@@ -180,7 +180,17 @@ static inline __attribute__((always_inline)) int32_t out_clip(int32_t x)
     return x < 0 ? -a : a;
 }
 static inline __attribute__((always_inline)) int32_t lim_attack(int32_t o) { return o < 8192 ? (o * o) >> 15 : o >> 2; }
-static int32_t lim_env = LIM_T;
+static int32_t lim_env = LIM_T, lim_h;
+#define LIM_HOLD 529
+static inline __attribute__((always_inline)) void lim_step(int32_t a, int32_t *env, int32_t *h)
+{
+    if (a > *env)
+        *env += lim_attack(a - *env), *h = LIM_HOLD;
+    else if (*h)
+        --*h;
+    else if (*env > LIM_T)
+        *env -= ((*env - LIM_T) >> 12) + 1;
+}
 #define LV4(g) (((g) + 2) >> 2)
 #define OUT4(g) (LV4(g) * 181 >> 8)
 #define LVQ(b, g) ((int32_t)(((int64_t)(b) * (g)) >> 20))
@@ -227,10 +237,7 @@ static inline void master_out(int32_t *l, int32_t *r)
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
-    if (a > lim_env)
-        lim_env += lim_attack(a - lim_env);
-    else if (lim_env > LIM_T)
-        lim_env -= ((lim_env - LIM_T) >> 12) + 1;
+    lim_step(a, &lim_env, &lim_h);
     if (lim_env > LIM_T) {
         int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)lim_env);
         *l = mul_hi(*l, g, 15u);
@@ -240,14 +247,10 @@ static inline void master_out(int32_t *l, int32_t *r)
     *r = out_clip(*r);
 }
 
-static int32_t lim_env_r = LIM_T;
-static inline int32_t lim_one(int32_t x, int32_t *env)
+static int32_t lim_env_r = LIM_T, lim_h_r;
+static inline int32_t lim_one(int32_t x, int32_t *env, int32_t *h)
 {
-    int32_t a = x < 0 ? -x : x;
-    if (a > *env)
-        *env += lim_attack(a - *env);
-    else if (*env > LIM_T)
-        *env -= ((*env - LIM_T) >> 12) + 1;
+    lim_step(x < 0 ? -x : x, env, h);
     if (*env > LIM_T) {
         int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)*env);
         x = mul_hi(x, g, 15u);
@@ -258,8 +261,8 @@ static inline void master_out_split(int32_t *l, int32_t *r)
 {
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
-    *l = out_clip(lim_one(*l, &lim_env));
-    *r = out_clip(lim_one(*r, &lim_env_r));
+    *l = out_clip(lim_one(*l, &lim_env, &lim_h));
+    *r = out_clip(lim_one(*r, &lim_env_r, &lim_h_r));
 }
 
 static const uint8_t DIV_DEN[6] = {1, 2, 4, 8, 3, 6};
@@ -604,13 +607,13 @@ typedef struct {
     int16_t line[IL_LEN];
 } ins_t;
 static ins_t ins[NLIVE] __attribute__((section(".pool")));
-static ins_t ins_r[NLIVE];
+static ins_t ins_r[NLIVE] __attribute__((section(".pool")));
 
 #define INS_SL 32
 static inline int32_t ins_mixq(int32_t m) { return m >= 127 ? 32768 : m <= 0 ? 0 : m * 258; }
 static int32_t ins_lpk(int32_t c)
 {
-    uint32_t g = SVF_G[clamp(c, 0, 127)];
+    uint32_t g = SVF_G[clamp(c, 0, 127)] >> 8;
     return (int32_t)((g << 16) / (4096u + g));
 }
 static inline __attribute__((always_inline)) int32_t ins_shape(uint32_t ty, int32_t v, uint32_t sh)
@@ -1117,22 +1120,30 @@ static void eq_glide(int32_t *c, const int32_t *to, uint32_t all)
 }
 static __attribute__((noinline)) void eq_run_mv(const eqc_t *c0, const eqc_t *c, int64_t *s, int32_t *b, uint32_t n)
 {
-    int32_t q[5], d[5], x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-    uint32_t i, k;
-    for (k = 0; k < 5u; k++)
-        q[k] = (&c0->b0)[k], d[k] = (&c->b0)[k] / 30 - q[k] / 30;
+    int32_t x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    int32_t b0 = c0->b0, b1 = c0->b1, b2 = c0->b2, a1 = c0->a1, a2 = c0->a2;
+    const int32_t d0 = c->b0 / 30 - b0 / 30, d1 = c->b1 / 30 - b1 / 30, d2 = c->b2 / 30 - b2 / 30, e1 = c->a1 / 30 - a1 / 30, e2 = c->a2 / 30 - a2 / 30;
+    int64_t s1 = s[0], s2 = s[1];
+    uint32_t i;
     for (i = 0; i < n; i++) {
-        int32_t x = clamp(b[i], -8388608, 8388607) * 256;
+        int32_t x = clamp(b[i], -8388608, 8388607) * 256, y, hi;
+        int64_t a;
         if (i > 1u) {
-            for (k = 0; k < 5u; k++)
-                q[k] += d[k];
-            s[0] += (int64_t)d[1] * x1 + (int64_t)d[2] * x2 - (int64_t)d[3] * y1 - (int64_t)d[4] * y2;
-            s[1] += (int64_t)d[2] * x1 - (int64_t)d[4] * y1;
+            b0 += d0, b1 += d1, b2 += d2, a1 += e1, a2 += e2;
+            s1 += (int64_t)d1 * x1 + (int64_t)d2 * x2 - (int64_t)e1 * y1 - (int64_t)e2 * y2;
+            s2 += (int64_t)d2 * x1 - (int64_t)e2 * y1;
         }
-        eq_run((const eqc_t *)q, s, b + i, 1u);
+        a = s1 + (int64_t)b0 * x;
+        hi = clamp((int32_t)(a >> 32), -(1 << 27), (1 << 27) - 1);
+        y = (int32_t)(((uint32_t)hi << 4) | ((uint32_t)a >> 28));
+        s1 = s2 + ((uint32_t)a & 0x0FFFFFFFu) + (int64_t)b1 * x - (int64_t)a1 * y;
+        s2 = (int64_t)b2 * x - (int64_t)a2 * y;
+        y = (y >> 8) + ((y >> 7) & 1);
+        b[i] = y;
         x2 = x1, x1 = x;
-        y2 = y1, y1 = clamp(b[i], -8388608, 8388607) * 256;
+        y2 = y1, y1 = clamp(y, -8388608, 8388607) * 256;
     }
+    s[0] = s1, s[1] = s2;
 }
 static const uint8_t EQ_GK[3] = {0u, 2u, 5u};
 static const uint8_t EQ_KN[3] = {2u, 3u, 2u};
@@ -1781,7 +1792,7 @@ static __attribute__((noinline)) void dm_lines_clear(void)
     fx_b.sp_size = fx.sp_size;
     hl_b.sz = 0;
     sw_a = SW_ONE, sw_b = 0, sw_em = sw_es = 0, sw_g = 4096;
-    lim_env = lim_env_r = LIM_T;
+    lim_env = lim_env_r = LIM_T, lim_h = lim_h_r = 0;
     memset(&bm, 0, sizeof bm);
     memset(&cmp, 0, sizeof cmp);
     memset(&wdn, 0, sizeof wdn);
@@ -2734,7 +2745,8 @@ static __attribute__((noinline)) void duck_run(track_t *t, int32_t *b, int32_t *
 }
 
 static const uint8_t KN_ID[] = {P_E0, P_E0 + 1, P_E0 + 2, P_E0 + 3, P_E0 + 4, P_E0 + 5, P_E0 + 6, P_E0 + 7, P_LD_PIT, P_ED_PIT, P_LD_SHP, P_ED_SHP,
-                                XW_BASE + X_LFO1LVL, XW_BASE + X_LFO2LVL, P_FREEC, P_KTRK, XW_BASE + X_KTRK2, P_RES2, P_DRV2, P_BLEND, XW_BASE + X_SUBLVL, XW_BASE + X_SUBCLEAN, P_CHOR, P_DLY, P_REV};
+                                XW_BASE + X_LFO1LVL, XW_BASE + X_LFO2LVL, P_FREEC, P_KTRK, XW_BASE + X_KTRK2, P_RES2, P_DRV2, P_BLEND, XW_BASE + X_SUBLVL, XW_BASE + X_SUBCLEAN, P_CHOR, P_DLY, P_REV,
+                                XW_BASE + X_ODRV, XW_BASE + X_NCOL, XW_BASE + X_NLVL};
 #define KN_N (sizeof KN_ID / sizeof KN_ID[0])
 typedef struct {
     int8_t x[KN_N], keep[KN_N];
@@ -3430,6 +3442,7 @@ static __attribute__((noinline)) void blk_snap(blockstate_t *bs, uint32_t sp)
     bs->pf_mute = pf.mute;
 }
 
+static void midi_glob_late(void);
 static void mix_block(int32_t *out, uint32_t n)
 {
 #if !DUELL_TWOCORE
@@ -3486,4 +3499,10 @@ static void mix_block(int32_t *out, uint32_t n)
     mix_gather(n, &bs);
     mix_globals(out, n, perf, mg);
 #endif
+#if DUELL_TWOCORE
+    if (mod_glate_m && !tcr.open)
+#else
+    if (mod_glate_m)
+#endif
+        midi_glob_late();
 }

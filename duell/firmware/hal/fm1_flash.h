@@ -161,15 +161,6 @@ static RAMFN uint32_t fl_jedec_ram(void)
     return id;
 }
 
-static RAMFN uint32_t fl_status_ram(void)
-{
-    fl_saved_t s; uint32_t v;
-    if (fl_enter(&s)) return 0xFFFFFFFFu;
-    v = fl_rdsr(0x05) | ((uint32_t)fl_rdsr(0x35) << 8);
-    fl_exit(&s);
-    return v;
-}
-
 #ifndef FL_LED_STEPS
 #define FL_LED_STEPS 0
 #endif
@@ -233,7 +224,7 @@ static __attribute__((noinline, used)) int fl_erase4k_led(uint32_t off, uint32_t
     fl_exit(&s);
     return rc;
 }
-#endif
+#else
 static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
 {
     fl_saved_t s; int rc;
@@ -250,6 +241,7 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
     fl_exit(&s);
     return rc;
 }
+#endif
 
 static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *took_us)
 {
@@ -302,14 +294,6 @@ static void fl_plain_window_init(void)
 
 static inline uint32_t irq_save(void) { __asm__ volatile("cli" ::: "memory"); return 0; }
 static inline void irq_restore(uint32_t f) { (void)f; __asm__ volatile("csync\n\tsti" ::: "memory"); }
-
-static int fl_erase4k(uint32_t off, uint32_t *took_us)
-{
-    uint32_t f = irq_save();
-    int rc = FL_FAR(fl_erase4k_ram)(off, took_us);
-    irq_restore(f);
-    return rc;
-}
 
 static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
 {

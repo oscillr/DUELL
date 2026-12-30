@@ -138,6 +138,7 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 }
 
 #ifndef UP_HOST
+#include "eng_conv.c"
 static void up_values(const up_rec_t *r, int16_t *v)
 {
     uint32_t i;
@@ -153,7 +154,8 @@ static void up_values(const up_rec_t *r, int16_t *v)
 #define PT_NONE 0xFFFFu
 #define PT_NOCH 0xFFu
 #define PT_FULL 4
-#define PT_VB 20u
+#define PT_NEW 0x80u
+#define PT_ENG(p) ((uint32_t)(p)[5] & 0x7Fu)
 #define PTF_PAT 1u
 #define PTF_TR 2u
 #define PTF_FM6 4u
@@ -164,26 +166,27 @@ static void up_values(const up_rec_t *r, int16_t *v)
 #define PTF_RC 64u
 #define PTF_ALL (PTF_RC | PTF_PAT | PTF_TR | PTF_FM6 | PTF_MB | PTF_DR | PTF_AK | PTF_CB)
 #define UPF_PK 112u
+#define UPF_PT 107u
 #define AK_MAX 190u
 #define AK_NS 16u
 #define PS_STEP_N 9u
 #define AK_STEP_N 7u
 #define AK_VMAX 9u
-#define PT_VMAX_SEQ 104u
-#define PT_VMAX 112u
+#define PT_VMAX_SEQ 134u
+#define PT_VMAX 142u
 #define AK_WORST (2u + 1u + 2u + AK_VMAX + 2u + AK_STEP_N * AK_NS)
-#define PT_W_SEQ (PT_FIX + PT_VB + PT_VMAX_SEQ + MBV_MAX + UPF_PK + AK_WORST)
-#define PT_W_PLAIN (PT_FIX + PT_VB + PT_VMAX + MBV_MAX + 32u + UPF_PK)
+#define PT_W_SEQ (PT_FIX + PT_VMAX_SEQ + MBV_MAX + UPF_PT + AK_WORST)
+#define PT_W_PLAIN (PT_FIX + PT_VMAX + MBV_MAX + 32u + UPF_PT)
 #define PT_WORST (PT_W_SEQ > PT_W_PLAIN ? PT_W_SEQ : PT_W_PLAIN)
+#define PT_WORST_16 580u
 #define PT_K ((PT_CAP - PT_HDR) / PT_WORST)
 #define PT_MAX (PT_NCH * PT_K)
 #if FELUCCA_FLASH
 _Static_assert(PT_CAP + ST_PAYLOAD_OFF == ST_PAYLOAD_END && PT_CAP <= ST_PAYLOAD_MAX, "a patch chunk is one storage object whose payload ends at 0xF00");
 #endif
-_Static_assert(PT_WORST == 580u && PT_K == 6u && PT_WORST * PT_K + PT_HDR <= PT_CAP && PT_MAX >= UP_SLOTS && AK_WORST <= AK_MAX, "the store's limit: 6 records of the worst size fit a chunk, and PT_MAX is at least the slot count (all 128 always fit)");
+_Static_assert(PT_WORST >= PT_WORST_16 && PT_K == 6u && PT_WORST * PT_K + PT_HDR <= PT_CAP && PT_MAX >= UP_SLOTS && AK_WORST <= AK_MAX, "the store's limit: 6 records of the worst size fit a chunk, and PT_MAX is at least the slot count (all 128 always fit)");
 _Static_assert(PT_NCH == 22u, "pt_obj, the erase list (erase_data.c), the backup (editor_backup.c)");
-_Static_assert(PT_FIX + PT_VB + PT_VMAX + MBV_MAX + 32u + UPF_PK + AK_MAX <= 768u, "pt_enc holds a record");
-_Static_assert(EXT_P_LEN <= PT_VB * 8u && P_COUNT < 255u, "the values' bitmap holds every wide id");
+_Static_assert(PT_FIX + PT_VMAX + MBV_MAX + 32u + UPF_PT + AK_MAX <= 768u, "pt_enc holds a record");
 typedef struct {
     uint16_t off, len;
     uint8_t ch, rev;
@@ -230,26 +233,49 @@ static void upf_pk_put(const uint8_t *pk, uint8_t *d)
     }
 }
 
-static uint32_t pt_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
-static uint32_t pt_vbits(const uint8_t *bm, uint32_t eng)
+static uint32_t upf_pt_bits(uint32_t i)
 {
-    uint32_t w, nb = 0;
-    for (w = 0; w < PT_VB * 8u; w++)
-        if ((bm[w / 8u] >> (w % 8u) & 1u) && wv_stored(w))
-            nb += wv_bits(eng, w);
-    return nb;
+    if (i < 102u) {
+        i %= 17u;
+        return i == 11u ? 4u : i == 13u ? 5u : i == 15u ? 6u : 7u;
+    }
+    return i == 110u ? 5u : i == 111u ? 4u : i == 117u ? 6u : 7u;
+}
+static void upf_pt_get(const uint8_t *d, uint8_t *pk)
+{
+    uint32_t i, at = 0;
+    for (i = 0; i < FM6_PACKED; i++)
+        pk[i] = (uint8_t)bs_get(d, &at, upf_pt_bits(i));
+}
+static void upf_pt_put(const uint8_t *pk, uint8_t *d)
+{
+    uint32_t i, at = 0;
+    memset(d, 0, UPF_PT);
+    for (i = 0; i < FM6_PACKED; i++)
+        bs_put(d, &at, pk[i], upf_pt_bits(i));
+}
+
+static uint32_t pt_rd16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
+static void pt_defs(uint32_t eng, int16_t *v)
+{
+    uint32_t i;
+    memset(v, 0, EXT_P_LEN * sizeof *v);
+    for (i = 0; i < P_COUNT; i++)
+        v[i] = (int16_t)up_def(eng, i);
+    for (i = 0; i < NX; i++)
+        v[XW_BASE + i] = (int16_t)((int32_t)xb_def(i) - 64);
 }
 static uint32_t pt_layout_x(const uint8_t *p, uint32_t *xbo, uint32_t *mb, uint32_t *pr, uint32_t *pat, uint32_t *fm, uint32_t *ak)
 {
-    uint32_t f = p[4], o = PT_FIX, rl = pt_rd16(p);
+    uint32_t f = p[4], o = PT_FIX, rl = pt_rd16(p), n, c;
     *xbo = *pr = o;
     *mb = *pat = *fm = *ak = o;
-    if (o + PT_VB > rl || p[5] >= NENGINES)
+    if (o > rl || PT_ENG(p) >= NENGINES || !(n = wl_size(p + o, rl - o, PT_ENG(p), WL_PATCH, &c)))
         return o + (1u << 16);
-    o += PT_VB + (pt_vbits(p + o, p[5]) + 7u) / 8u;
+    o += n;
     *mb = o;
     if (f & PTF_MB) {
-        uint32_t n = o < rl ? morph_bv_size(p + o, rl - o, p[5]) : 0u;
+        n = o < rl ? morph_bv_size(p + o, rl - o, PT_ENG(p)) : 0u;
         if (!n)
             return o + (1u << 16);
         o += n;
@@ -257,7 +283,7 @@ static uint32_t pt_layout_x(const uint8_t *p, uint32_t *xbo, uint32_t *mb, uint3
     *pat = o;
     o += f & PTF_PAT ? 32u : 0u;
     *fm = o;
-    o += f & PTF_FM6 ? UPF_PK : 0u;
+    o += f & PTF_FM6 ? UPF_PT : 0u;
     *ak = o;
     if (f & PTF_AK) {
         if (o + 2u > rl)
@@ -271,29 +297,26 @@ static uint32_t pt_layout(const uint8_t *p, uint32_t *xbo, uint32_t *mb, uint32_
     uint32_t ak;
     return pt_layout_x(p, xbo, mb, pr, pat, fm, &ak);
 }
+static uint32_t pt_conv(const uint8_t *p, uint8_t *o);
 static int pt_rec_ok(const uint8_t *p, uint32_t rl)
 {
-    uint32_t a, b, c, d, e, i, n = 0;
-    if (rl < PT_FIX + PT_VB || rl > PT_WORST || pt_rd16(p) != rl || p[2] >= UP_SLOTS || p[5] >= NENGINES || (p[4] & ~PTF_ALL) || !(p[4] & PTF_CB) || !p[7])
+    uint32_t a, b, c, d, e, n;
+    if (rl <= PT_FIX || rl > PT_WORST || pt_rd16(p) != rl || p[2] >= UP_SLOTS || PT_ENG(p) >= NENGINES || (p[4] & ~PTF_ALL) || !(p[4] & PTF_CB) || !p[7])
         return 0;
-    if (pt_layout(p, &a, &b, &c, &d, &e) != rl)
+    if (!(p[5] & PT_NEW))
+        return pt_conv(p, 0) != 0u;
+    if (!(p[4] & PTF_TR) || PT_ENG(p) == ENGI_TRIO || pt_layout(p, &a, &b, &c, &d, &e) != rl)
         return 0;
-    for (i = 0; i < PT_VB * 8u; i++)
-        if (p[c + i / 8u] >> (i % 8u) & 1u) {
-            if (!wv_stored(i))
-                return 0;
-            n++;
-        }
-    return n == p[19];
+    return wl_size(p + c, rl - c, PT_ENG(p), WL_PATCH, &n) && n == p[19];
 }
 static uint32_t ak_grp(uint32_t id);
 static int pt_limits_ok(void)
 {
     uint32_t e, w, all, seq, ak;
     for (e = 0; e < NENGINES; e++) {
-        for (w = 0, all = seq = 0, ak = 2u; w <= WV_LTE; w++) {
+        for (w = 0, all = seq = 0, ak = 2u; w < EXT_P_LEN; w++) {
             uint32_t b;
-            if (!wv_stored(w) || w == P_LEVEL)
+            if (!wl_has(e, w, WL_PATCH))
                 continue;
             b = wv_bits(e, w);
             all += b;
@@ -302,7 +325,8 @@ static int pt_limits_ok(void)
             else
                 seq += b;
         }
-        if ((all + 7u) / 8u > PT_VMAX || (seq + 7u) / 8u > PT_VMAX_SEQ || (ak + 7u) / 8u > AK_VMAX)
+        w = wl_len(e, WL_PATCH);
+        if (w + (all + 7u) / 8u > PT_VMAX || w + (seq + 7u) / 8u > PT_VMAX_SEQ || (ak + 7u) / 8u > AK_VMAX)
             return 0;
     }
     return morph_bv_limits_ok();
@@ -399,7 +423,7 @@ static void pt_scan_img(uint32_t c, const uint8_t *img, uint32_t len)
                 e->len = (uint16_t)rl;
                 e->ch = (uint8_t)c;
                 e->rev = p[3];
-                e->eng = p[5];
+                e->eng = (uint8_t)(PT_ENG(p) == ENGI_TRIO ? ENGI_ANALOG : PT_ENG(p));
                 e->cat = p[6];
                 memcpy(e->name, p + 7, 12);
             }
@@ -437,6 +461,8 @@ static const uint8_t *pt_raw(uint32_t k)
     i = pt_rn++ & 3u;
     pt_rver[i] = 0;
     if (pt_rd(e->ch, e->off, e->len, pt_rbuf[i]) || pt_rd16(pt_rbuf[i]) != e->len || pt_rbuf[i][2] != k)
+        return 0;
+    if (!(pt_rbuf[i][5] & PT_NEW) && !pt_conv(pt_rbuf[i], pt_rbuf[i]))
         return 0;
     pt_rslot[i] = (uint8_t)k;
     pt_rver[i] = pt_rgen;
@@ -618,7 +644,7 @@ static const uint8_t *pt_ak_raw(uint32_t k)
 static int ak_get(uint32_t k, ak_t *a)
 {
     const uint8_t *b = pt_ak_raw(k);
-    return b && ak_dec(b + 2, pt_rd16(b), pt_raw(k)[5], a);
+    return b && ak_dec(b + 2, pt_rd16(b), PT_ENG(pt_raw(k)), a);
 }
 
 static up_rec_t up_ring[2] __attribute__((section(".pool")));
@@ -634,37 +660,17 @@ static up_rec_t *up_rec(uint32_t k)
     pt_layout(p, &xbo, &mb, &pr, &pat, &fm);
     r->used = UP_USED;
     r->ver = UP_VER;
-    r->engine = p[5];
+    r->engine = (uint8_t)PT_ENG(p);
     r->np = P_COUNT;
     memcpy(r->name, p + 7, 12);
-    for (i = 0; i < P_COUNT; i++)
-        up_set_value(r, i, (int16_t)up_def(r->engine, i));
     {
-        uint32_t at = (pr + PT_VB) * 8u, w;
-        for (w = 0; w < EXT_P_LEN; w++)
-            if ((p[pr + w / 8u] >> (w % 8u) & 1u) && mbv_wid(w)) {
-                uint32_t c = bs_get(p, &at, wv_bits(r->engine, w));
-                int32_t v = wv_val(r->engine, w, c);
-                if (w == P_VOICE && voice_old((int32_t)c)) {
-                    v = V_MONO;
-                    up_set_xval(r, X_UNI, UNI_5X);
-                }
-                if (w < P_COUNT)
-                    up_set_value(r, w, (int16_t)v);
-                else
-                    up_set_xval(r, w - XW_BASE, (int16_t)v);
-            }
-        if (p[pr + WV_LTE / 8u] >> (WV_LTE % 8u) & 1u) {
-            uint32_t c = bs_get(p, &at, 2u);
-            if (c & 1u)
-                up_set_value(r, P_LTRIG, LT_EACH);
-            if (c & 2u)
-                up_set_value(r, P_L2TRIG, LT_EACH);
-        }
-    }
-    if (!(p[4] & PTF_TR)) {
-        up_set_value(r, P_TRIM, up_value(r, P_LEVEL));
-        up_set_value(r, P_LEVEL, (int16_t)up_def(r->engine, P_LEVEL));
+        int16_t v[EXT_P_LEN];
+        pt_defs(r->engine, v);
+        wl_get(p + pr, r->engine, WL_PATCH, v, 0);
+        for (i = 0; i < P_COUNT; i++)
+            up_set_value(r, i, v[i]);
+        for (i = 0; i < NX; i++)
+            up_set_xval(r, i, v[XW_BASE + i]);
     }
     if (!(p[4] & PTF_DR))
         up_set_xval(r, X_DRIFT, 0);
@@ -695,77 +701,123 @@ static up_rec_t *up_rec(uint32_t k)
     }
     return r;
 }
-static const uint8_t *up_bv_in;
-static uint32_t up_bv_n;
-static uint32_t pt_encode(uint32_t k, uint32_t rev, const up_rec_t *r, const uint8_t *pk)
+typedef struct { const uint8_t *bv, *pat, *pk, *ak; uint32_t bvn; } pt_part_t;
+static uint32_t pt_pack(uint8_t *o, const uint8_t *h, const int16_t *v, const pt_part_t *q)
 {
-    uint8_t *o = pt_enc, f = 0, n = 0;
-    uint32_t at, gm, w;
-    if (up_ak_in && pt_rd16(up_ak_in) && up_ak_in[2])
-        f |= PTF_AK;
-    else
-        up_ak_in = 0;
-    gm = f & PTF_AK ? up_ak_in[2] & 7u : 0u;
-    if (!up_pat_empty(r) && !(gm & AK_SEQ))
-        f |= PTF_PAT;
-    if (pk && r->engine == ENGI_FM6)
-        f |= PTF_FM6;
-    if (up_bv_in && up_bv_n && up_bv_n <= MBV_MAX && morph_bv_size(up_bv_in, up_bv_n, r->engine) == up_bv_n)
-        f |= PTF_MB;
-    memset(o, 0, PT_FIX + PT_VB + PT_VMAX);
-    o[2] = (uint8_t)k;
-    o[3] = (uint8_t)rev;
-    o[4] = f | PTF_CB | PTF_TR | PTF_DR | PTF_RC;
-    o[5] = r->engine;
-    o[6] = r->np <= UP_CAT_AT ? r->packed[UP_CAT_AT] : 0u;
-    memcpy(o + 7, r->name, 12);
-    at = (PT_FIX + PT_VB) * 8u;
-    for (w = 0; w < EXT_P_LEN; w++) {
-        int32_t v, d;
-        if (!mbv_wid(w) || w == P_LEVEL || (w < P_COUNT && (ak_grp(w) & gm)))
-            continue;
-        if (w < P_COUNT) {
-            v = w < r->np ? up_value(r, w) : up_def(r->engine, w);
-            d = up_def(r->engine, w);
-        } else {
-            v = up_xval(r, w - XW_BASE);
-            d = (int32_t)xb_def(w - XW_BASE) - 64;
-        }
-        if (wv_code(r->engine, w, v) != wv_code(r->engine, w, d) || (w == XW_BASE + X_UNI && v == UNI_4X)) {
-            o[PT_FIX + w / 8u] |= (uint8_t)(1u << (w % 8u));
-            bs_put(o, &at, wv_code(r->engine, w, v), wv_bits(r->engine, w));
-            n++;
-        }
+    int16_t d[EXT_P_LEN], s[EXT_P_LEN];
+    uint8_t hd[PT_FIX];
+    uint32_t eng = PT_ENG(h), gm = q->ak ? q->ak[2] & 7u : 0u, at = PT_FIX, w, n;
+    memcpy(hd, h, PT_FIX);
+    pt_defs(eng, d);
+    for (w = 0; w < EXT_P_LEN; w++)
+        s[w] = w < P_COUNT && (ak_grp(w) & gm) ? d[w] : v[w];
+    memset(o, 0, PT_FIX + PT_VMAX);
+    memcpy(o + 2, hd + 2, 17);
+    o[4] = (uint8_t)((hd[4] & (PTF_CB | PTF_TR | PTF_DR | PTF_RC)) | (q->bv ? PTF_MB : 0u) | (q->pat ? PTF_PAT : 0u) | (q->pk ? PTF_FM6 : 0u) | (q->ak ? PTF_AK : 0u));
+    o[5] = (uint8_t)(eng | PT_NEW);
+    at += wl_put(o + at, eng, WL_PATCH, s, d, &n);
+    o[19] = (uint8_t)n;
+    if (q->bv) {
+        memcpy(o + at, q->bv, q->bvn);
+        at += q->bvn;
     }
-    w = (P_LTRIG < r->np && up_value(r, P_LTRIG) == LT_EACH) | (P_L2TRIG < r->np && up_value(r, P_L2TRIG) == LT_EACH) << 1;
-    if (w) {
-        o[PT_FIX + WV_LTE / 8u] |= (uint8_t)(1u << (WV_LTE % 8u));
-        bs_put(o, &at, w, 2u);
-        n++;
-    }
-    o[19] = n;
-    at = (at + 7u) / 8u;
-    if (f & PTF_MB) {
-        memcpy(o + at, up_bv_in, up_bv_n);
-        at += up_bv_n;
-    }
-    if (f & PTF_PAT) {
-        memcpy(o + at, r->note, 16);
-        memcpy(o + at + 16u, r->flags, 16);
+    if (q->pat) {
+        memcpy(o + at, q->pat, 32);
         at += 32u;
     }
-    if (f & PTF_FM6) {
-        upf_pk_put(pk, o + at);
-        at += UPF_PK;
+    if (q->pk) {
+        upf_pt_put(q->pk, o + at);
+        at += UPF_PT;
     }
-    if (f & PTF_AK) {
-        uint32_t n2 = 2u + pt_rd16(up_ak_in);
-        memcpy(o + at, up_ak_in, n2);
-        at += n2;
+    if (q->ak) {
+        n = 2u + pt_rd16(q->ak);
+        memcpy(o + at, q->ak, n);
+        at += n;
     }
     o[0] = (uint8_t)at;
     o[1] = (uint8_t)(at >> 8);
     return at;
+}
+static uint32_t pt_conv(const uint8_t *p, uint8_t *o)
+{
+    int16_t a[EXT_P_LEN], v[EXT_P_LEN];
+    uint8_t h[PT_FIX], bv[MBV_MAX], pat[32], pk[FM6_PACKED], ak[AK_MAX];
+    pt_part_t q = {0, 0, 0, 0, 0};
+    uint32_t rl = pt_rd16(p), f = p[4], eng = p[5], at = PT_FIX, w, n;
+    if (rl <= PT_FIX || rl > PT_WORST_16 || eng >= NENGINES)
+        return 0;
+    memcpy(h, p, PT_FIX);
+    pt_defs(eng, a);
+    if (ENGI_OLD(eng))
+        for (w = 0; w < 8u; w++)
+            a[P_E0 + w] = OE_OF(eng)[w].def;
+    if (!(w = cv_get(p + at, rl - at, eng, a, 0, &n)) || n != p[19])
+        return 0;
+    at += w;
+    if (!(f & PTF_TR))
+        a[P_TRIM] = a[P_LEVEL];
+    memcpy(v, a, sizeof v);
+    h[4] |= PTF_TR;
+    h[5] = (uint8_t)cv_vals(eng, v);
+    if (f & PTF_MB) {
+        if (at >= rl || !(w = cv_block(p + at, rl - at, eng, a, v, o ? bv : 0, &q.bvn)))
+            return 0;
+        at += w;
+        q.bv = bv;
+    }
+    cv_shut(a, v, v, 0);
+    w = at + (f & PTF_PAT ? 32u : 0u) + (f & PTF_FM6 ? UPF_PK : 0u);
+    if (w > rl || (f & PTF_AK ? w + 2u > rl || w + 2u + pt_rd16(p + w) != rl || rl - w > AK_MAX || rl - w < 3u : w != rl))
+        return 0;
+    if (!o)
+        return rl;
+    if (f & PTF_PAT) {
+        memcpy(pat, p + at, 32);
+        q.pat = pat;
+        at += 32u;
+    }
+    if (f & PTF_FM6) {
+        upf_pk_get(p + at, pk);
+        q.pk = pk;
+    }
+    if (f & PTF_AK) {
+        memcpy(ak, p + w, rl - w);
+        q.ak = ak;
+    }
+    return pt_pack(o, h, v, &q);
+}
+static const uint8_t *up_bv_in;
+static uint32_t up_bv_n;
+static uint32_t pt_encode(uint32_t k, uint32_t rev, const up_rec_t *r, const uint8_t *pk)
+{
+    uint8_t h[PT_FIX], pat[32];
+    int16_t v[EXT_P_LEN];
+    pt_part_t q = {0, 0, 0, 0, up_bv_n};
+    uint32_t w;
+    if (up_ak_in && pt_rd16(up_ak_in) && up_ak_in[2])
+        q.ak = up_ak_in;
+    if (!up_pat_empty(r) && !(q.ak && (q.ak[2] & AK_SEQ))) {
+        memcpy(pat, r->note, 16);
+        memcpy(pat + 16, r->flags, 16);
+        q.pat = pat;
+    }
+    if (r->engine == ENGI_FM6)
+        q.pk = pk;
+    if (up_bv_in && up_bv_n && up_bv_n <= MBV_MAX && morph_bv_size(up_bv_in, up_bv_n, r->engine) == up_bv_n)
+        q.bv = up_bv_in;
+    memset(h, 0, sizeof h);
+    h[2] = (uint8_t)k;
+    h[3] = (uint8_t)rev;
+    h[4] = PTF_CB | PTF_TR | PTF_DR | PTF_RC;
+    h[5] = r->engine;
+    h[6] = r->np <= UP_CAT_AT ? r->packed[UP_CAT_AT] : 0u;
+    memcpy(h + 7, r->name, 12);
+    pt_defs(r->engine, v);
+    for (w = 0; w < P_COUNT && w < r->np; w++)
+        v[w] = up_value(r, w);
+    for (w = 0; w < NX; w++)
+        v[XW_BASE + w] = up_xval(r, w);
+    return pt_pack(pt_enc, h, v, &q);
 }
 
 static int pt_idle(void)
@@ -842,11 +894,30 @@ static int pt_put_enc(uint32_t k, uint32_t n)
     pt_write(oc, k, 0);
     return rc;
 }
+static int pt_holds(uint32_t c, uint32_t k)
+{
+    uint32_t off, rl;
+    int len;
+    proj_wire_gen++;
+    len = pt_ld(c, pt_work);
+    for (off = PT_HDR; (int)(off + PT_FIX) <= len; off += rl) {
+        rl = pt_rd16(pt_work + off);
+        if (rl < PT_FIX || (int)(off + rl) > len)
+            break;
+        if (k == UP_SLOTS || pt_work[off + 2u] == k)
+            return 1;
+    }
+    return 0;
+}
 static int pt_put(uint32_t k, const up_rec_t *r, const uint8_t *pk)
 {
     if (!r) {
+        uint32_t c;
         if (pt_dir[k].ch == PT_NOCH)
             return pt_idle();
+        for (c = 0; c < PT_NCH; c++)
+            if (c != pt_dir[k].ch && pt_holds(c, k) && pt_write(c, k, 0) == 2)
+                return 2;
         return pt_write(pt_dir[k].ch, k, 0);
     }
     return pt_put_enc(k, pt_encode(k, pt_next_rev(k), r, pk));
@@ -870,6 +941,8 @@ static int up_put_raw(uint32_t k, const uint8_t *rec, uint32_t n)
     for (; i < 12u; i++)
         if (o[7u + i])
             return 1;
+    if (!(o[5] & PT_NEW))
+        n = pt_conv(o, o);
     if (transport_busy()) {
         ui_message("STOP TO SAVE");
         return 2;
@@ -898,7 +971,7 @@ static uint32_t up_raw_get(uint32_t k, uint8_t *out)
 static int pt_wipe(uint32_t c)
 {
     int rc;
-    if (!pt_n[c])
+    if (!pt_n[c] && !pt_holds(c, UP_SLOTS))
         return pt_idle();
     proj_wire_gen++;
     pt_work[0] = (uint8_t)PT_MAGIC;
@@ -1164,7 +1237,7 @@ static int up_load(uint32_t k)
         morph_ldv = 0;
         if (p && (p[4] & PTF_MB)) {
             pt_layout(p, &xbo, &mb, &pr, &pat, &fm);
-            n = mb < pt_rd16(p) ? morph_bv_size(p + mb, pt_rd16(p) - mb, p[5]) : 0u;
+            n = mb < pt_rd16(p) ? morph_bv_size(p + mb, pt_rd16(p) - mb, PT_ENG(p)) : 0u;
             if (n && n <= MBV_MAX) {
                 memcpy(bv, p + mb, n);
                 morph_ldv = bv;

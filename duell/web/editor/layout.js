@@ -11,6 +11,9 @@ export const NPART = 2;
 export const NX = L.NX ?? 0;
 export const XW_BASE = L.XW_BASE ?? 128;
 export const X = { ...(L.XID ?? {}), X_AMPSAT: 15, X_E2BLND: 16, X_E2DRV: 17, X_E2RES: 18, X_CYTW: 19, X_CYPAN: 20, X_CYPIT: 21, X_L2TWR: 22, X_L2MOD: 23, X_L2BLND: 24, X_L1LVL: 25, X_L2LVL: 26, X_STRUM: 27, X_SUBCLEAN: 28, X_BGUARD: 29, X_UNI: 30 };
+export const NMSLOT = 12;
+export const mxRef = (k) => (k < 8 ? ID.P_M1SRC + 3 * k : XW_BASE + X.X_M9SRC + 3 * (k - 8));
+export const partVal = (part, w) => (w >= XW_BASE ? part.x?.[w - XW_BASE] ?? 0 : part.p[w]);
 export const xDefaults = () => (L.XTP ?? []).map((d) => d.def);
 const STK_NOT = ["PHYS", "FM6", "WHEEL"], UNI_ALL = L.XTP[30], UNI_3 = UNI_ALL && { ...UNI_ALL, max: 2, names: UNI_ALL.names.slice(0, 3), order: [0, 1, 2] }, UNI_M = UNI_ALL && { ...UNI_ALL, order: [0, 4, 3] },
   UNI_P = UNI_ALL && { ...UNI_ALL, names: ["OFF", "OFF", "OFF", "3x", "3x"], order: [0, 3] };
@@ -26,6 +29,7 @@ export function unisonOf(part) {
 export const unisonWhy = (part) => (part.modeUni ? "NOT IN THIS FIRMWARE" : !(part.p[ID.P_VOICE] | 0) && STK_NOT.includes(L.ENG[part.eng]?.name) ? "UNISON ONE NOTE" : null);
 export function xdescOf(part, k) {
   if (part && k === X.X_UNI) return !(part.p[ID.P_VOICE] | 0) ? UNI_3 : STK_NOT.includes(L.ENG[part.eng]?.name) ? uniStk(L.ENG[part.eng].name) : UNI_ALL;
+  if (part && L.MXD && k >= X.X_M9SRC && k < X.X_M9SRC + 12 && (k - X.X_M9SRC) % 3 === 2) return mxDesc(part, 8 + (k - X.X_M9SRC) / 3 | 0);
   if (part?.x?.[X.X_CYSYNC] && (k === X.X_CYRISE || k === X.X_CYFALL)) return L.XSYNC[k - X.X_CYRISE];
   if (part && L.XCOMB && twinComb(part)) {
     const i = [X.X_ENV2, X.X_LFO1, X.X_LFO2, X.X_CYTW].indexOf(k);
@@ -34,9 +38,9 @@ export function xdescOf(part, k) {
   return L.XTP[k];
 }
 function mxDesc(part, k) {
-  const M = L.MXD, at = ID.P_M1SRC + 3 * k, src = part.p[at], dst = part.p[at + 1];
+  const M = L.MXD, at = mxRef(k), src = partVal(part, at), dst = partVal(part, at + 1);
   const u = dst === M.PITCH ? 0 : dst === M.CUT ? 1 : dst === L.MD.CUT2 ? (twinComb(part) ? 2 : 1) : dst === M.AMP ? 3 : dst === M.LEVEL ? 4 : dst === M.E2FLT && src !== M.S_VEL ? 5 : -1;
-  return u < 0 ? L.TP[at + 2] : M.units[u][k];
+  return u < 0 ? (at >= XW_BASE ? L.XTP[at + 2 - XW_BASE] : L.TP[at + 2]) : M.units[u][k & 7];
 }
 export const twinComb = (part) => part.p[ID.P_TWTYPE] === L.TW?.COMB;
 export const twinLinked = (part) => (part.x?.[X.X_LINK] ?? L.XTP?.[X.X_LINK]?.def ?? 1) !== 0;
@@ -118,6 +122,16 @@ export function valueText(d, v) {
 export const isEnum = (d) => !!d.names;
 export const clampTo = (d, v) => Math.min(d.max, Math.max(d.min, v));
 export const enumOrder = (d) => d.order || Array.from({ length: d.max - d.min + 1 }, (_, i) => d.min + i);
+export const AN = { PULSE: 4, FOLD: 5, PULSE_SAW: 7, NOISE: 8, SYNC: 1, RING: 2 };
+const AN_LEVELS = [0, 4, 6];
+export const anPlays = (part, wave) => AN_LEVELS.some((e, i) => part.x?.[X.X_OW1 + i] === wave && part.p[P_E0 + e]);
+export const anPulse = (part) => anPlays(part, AN.PULSE) || anPlays(part, AN.PULSE_SAW);
+const anMode = (part) => part.x?.[X.X_OSYNC] | 0;
+function analogInert(part, dst) {
+  const p = part.p, on2 = p[P_E0 + 4], on3 = p[P_E0 + 6], ring = anMode(part) & AN.RING, k = dst - L.MD.E1;
+  if (dst === L.MD.SHP || dst === L.MD.E2SHP) return !anPulse(part) && !anPlays(part, AN.FOLD) && !((anMode(part) & AN.SYNC) && on2 && part.x?.[X.X_OW2] !== AN.NOISE);
+  return k === 1 ? !on2 : k === 2 ? !on3 && !ring : k === 3 ? !on2 && !on3 && !ring : k === 5 ? !anPlays(part, AN.FOLD) : k === 7 ? !anPulse(part) : false;
+}
 export const unusedLabel = (d) => !d.label || d.label[0] === "-";
 
 export function inertReason(part, id) {
@@ -125,7 +139,7 @@ export function inertReason(part, id) {
   if (!e) return "NO ENGINE";
   if (id === ID.P_CUT2 || id === ID.P_RES2 || id === ID.P_DRV2 || id === ID.P_BLEND) return twinWhy(part, id);
   if (e.name === "LOFI" && id === P_E0 + 2 && p[P_E0 + 1] !== 0) return "WAVE NOT PULSE";
-  if (e.name === "ANALOG" && ((id === P_E0 + 4 && p[P_E0] !== 4) || (id === P_E0 + 5 && p[P_E0] !== 7))) return "WAVE";
+  if (e.name === "ANALOG" && ((id === P_E0 + 7 && !anPulse(part)) || (id === P_E0 + 5 && !anPlays(part, AN.FOLD)))) return "WAVE";
   if (id >= P_E0) return unusedLabel(descOf(part, id)) ? "UNUSED" : null;
   if (id >= ID.P_IA && id <= ID.P_IMIX && id !== ID.P_ITYPE && !p[ID.P_ITYPE]) return "INSERT OFF";
   if (id === ID.P_LRATE && p[ID.P_LSYNC]) return "SYNC ON";
@@ -183,6 +197,7 @@ export const isBipolar = (d) => !d.names && d.min < 0 && d.max > 0;
 export const bipolarZero = (d) => 0;
 const mxhOf = (eng) => L.MXH?.eng?.find((x) => x[0] === eng);
 export function dstWaveInert(part, dst) {
+  if (L.ENG[part.eng]?.name === "ANALOG") return analogInert(part, dst);
   const x = mxhOf(part.eng);
   if (!x || x[2] < 0) return false;
   const r = x[3].find((y) => y[0] === (part.p[P_E0 + x[2]] | 0));
@@ -199,14 +214,16 @@ export function dstWhy(part, dst, g = null) {
   if ((dst === M.SHP || dst === M.E2SHP) && dstWaveInert(part, dst)) return "WAVE";
   if (dst >= M.INSA && dst <= M.IMIX && !part.p[ID.P_ITYPE]) return "INS OFF";
   if (M.CUT2 != null && dst >= M.CUT2 && dst <= M.BLEND && !part.p[ID.P_TWTYPE]) return "TWIN OFF";
+  if ((dst === M.OSCMIX || dst === M.ODRIVE) && e.name !== "ANALOG") return "ANALOG";
   if (dst === M.RES && !e.ufilt) return "ENGINE";
   if (dst === M.BUS + 4 && g && isEv(dlyMode(g))) return L.DMD.why[dlyMode(g)];
   if (M.AATK != null && dst >= M.AATK && dst < M.AATK + 4 && e.ownenv) return "OWN ENV";
   return null;
 }
-const LOCK_VIRTUAL = (dst) => dst === 1 || dst === L.MD.SHP || dst === 4 || (dst >= L.MD.BUS && dst < L.MD.BUS + 7) || dst === 56;
-export const lockKind = (dst) => (dst <= 0 ? null : LOCK_VIRTUAL(dst) ? "virtual" : dst === L.MD.SUBLVL || dst === L.MD.DRIFT ? "extension" : "parameter");
-export const lockTarget = (dst) => (LOCK_VIRTUAL(dst) ? 192 + dst : dst === L.MD.SUBLVL ? 128 + 6 : dst === L.MD.DRIFT ? 128 + 9 : 0);
+const LOCK_VIRTUAL = (dst) => dst === 1 || dst === L.MD.SHP || dst === 4 || (dst >= L.MD.BUS && dst < L.MD.BUS + 7) || dst === 56 || dst === L.MD.OSCMIX;
+export const LOCK_SLOT = { [L.MD.SUBLVL]: 6, [L.MD.DRIFT]: 9, [L.MD.ODRIVE]: X.X_ODRV, [L.MD.NLEVEL]: X.X_NLVL, [L.MD.NCOLOR]: X.X_NCOL };
+export const lockKind = (dst) => (dst <= 0 ? null : LOCK_VIRTUAL(dst) ? "virtual" : LOCK_SLOT[dst] != null ? "extension" : "parameter");
+export const lockTarget = (dst) => (LOCK_VIRTUAL(dst) ? 192 + dst : LOCK_SLOT[dst] != null ? 128 + LOCK_SLOT[dst] : 0);
 export function dstOffered(part, dst, g = null) {
   if (dst <= 0) return true;
   if (L.MXH?.rm?.includes(dst) || mxhOf(part.eng)?.[1].includes(dst)) return false;
@@ -224,11 +241,11 @@ export const pageByTitle = (title, fam) => L.PAGES.find((pg) => pg.title === tit
 export const pageVisible = (pg, eng) => pg.engines.includes(eng);
 
 export const PART_TABS = [
-  { key: "engine", label: "ENGINE", pages: ["ENGINE", "EDIT 1", "EDIT 2", "VOICE 1/3", "VOICE 2/3", "VOICE 3/3", "CHORD"] },
+  { key: "engine", label: "ENGINE", pages: ["ENGINE", "EDIT 1", "EDIT 2", "OSC TUNE", "OSC SHAPE", "OSC LEVEL", "NOISE", "VOICE 1/3", "VOICE 2/3", "VOICE 3/3", "CHORD"] },
   { key: "filter", label: "FILTER", pages: ["MULTI FILTER 1/2", "MULTI FILTER 2/2"] },
   { key: "envelope", label: "ENV", pages: ["AMP ENV", "AMP DEST", "ENV 2", "ENV 2 DEST"] },
   { key: "lfo", label: "LFO", pages: ["LFO 1", "LFO 1 TRIG", "LFO 1 DEST", "LFO 2", "LFO 2 TRIG", "LFO 2 DEST"] },
-  { key: "matrix", label: "MATRIX", pages: ["MATRIX 1-4", "MATRIX 5-8"] },
+  { key: "matrix", label: "MATRIX", pages: ["MATRIX 1-4", "MATRIX 5-8", "MATRIX 9-12"] },
   { key: "fx", label: "FX", pages: ["FX", "INSERT 1/2", "INSERT 2/2", "EQ 1/2", "EQ 2/2", "DUCK 1/2", "DUCK 2/2"] },
   { key: "arpseq", label: "ARP", pages: ["ARP 1/3", "ARP 2/3", "ARP 3/3", "STEP"] },
   { key: "roll", label: "SEQ", pages: [] },
@@ -287,7 +304,7 @@ export function pageControls(pg, part) {
   }
   return out;
 }
-export function matrixSlots(pg) { const base = pg.ids[1]; return [0, 1, 2, 3].map((k) => ({ src: base + 3 * k, dst: base + 3 * k + 1, amt: base + 3 * k + 2, n: (base - ID.P_M1SRC) / 3 + k + 1 })); }
+export function matrixSlots(pg) { const base = pg.ids[1], first = base >= XW_BASE ? 8 : (base - ID.P_M1SRC) / 3; return [0, 1, 2, 3].map((k) => ({ src: base + 3 * k, dst: base + 3 * k + 1, amt: base + 3 * k + 2, n: first + k + 1 })); }
 
 export const engineLabel = (e) => engineShown(L.ENG[e]?.name ?? "?");
 export const pickable = (cur) => (L.ORDER.includes(cur) ? L.ORDER : [...L.ORDER, cur]);

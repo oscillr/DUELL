@@ -3,6 +3,7 @@
 #include "voice_chain.h"
 #include "chain_f2.c"
 #include "chain_sub.c"
+#include "chain_noise.c"
 
 static __attribute__((noinline)) void chain_f1(const engine_t *e, track_t *t, voice_t *v, int32_t *tmp, uint32_t n, int32_t uc, const vmod_t *m)
 {
@@ -68,14 +69,20 @@ static __attribute__((noinline)) void chain_stages(const engine_t *e, track_t *t
     int32_t cl[CTL];
     uint32_t i;
     int clean = chain_sub(t, v, tmp, n, m, cl);
+    chain_noise(t, v, tmp, n, m);
     chain_f2_pre(t, v, tmp, dry, n, m->p);
     chain_f1(e, t, v, tmp, n, uc, m);
     chain_f2(t, v, tmp, dry, n, m, m->ucn);
     if (clean)
         for (i = 0; i < n; i++)
             tmp[i] += cl[i];
-    for (i = 0; i < n; i++)
-        dst[i] += chain_amp(tmp[i], amp_at(m, i));
+    {
+        AMP_RAMP(m);
+        const int32_t *x = tmp;
+        int32_t *y = dst;
+        for (i = n; i; i--, amp_x += amp_d)
+            *y++ += (int32_t)(((int64_t)*x++ * (amp_x >> CTL_LOG2)) >> 15);
+    }
     chain_bend(t, v, tmp, dst, n, m);
 }
 

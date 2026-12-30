@@ -4,7 +4,8 @@ import { PS as PATS, buildPatObject, nslotOf } from "./patslot.js";
 import { checkObject, DUELL_IDS, decodeMultis, OLD_PATCH_IDS, CAPS_PATCH_RECORDS, PATCH_ID, PATCH_PAGE, PATCH_PAGES, PATCH_MAX } from "./duellbackup.js";
 import { WT, buildObject, parseObject, cleanName, ampToByte } from "./wavetable.js";
 import { CMD, v14, rv14, cstr, rstr } from "./proto.js";
-import { L, ID, X, NX, descOf, xdescOf, xDefaults, clampTo, P_E0 } from "./layout.js";
+import { currentSound } from "./engconv.js";
+import { L, ID, X, NX, XW_BASE, NMSLOT, mxRef, partVal, descOf, xdescOf, xDefaults, clampTo, P_E0 } from "./layout.js";
 import { dstOfTarget, VIRT_DESC, slotOfTarget } from "./locks.js";
 import { buildRecord, parseRecord, recordProblem, storeDefaults, engineIndex, FIX as REC_FIX, WORST as REC_WORST, NX as REC_NX } from "./patchrecord.js";
 const fullX = (x) => { const d = xDefaults(); return x ? d.map((v, i) => x[i] ?? v) : d; };
@@ -91,20 +92,20 @@ export function defaultPart(eng, old) {
   const p = [];
   for (let i = 0; i < L.P_COUNT; i++) p.push(i < P_E0 ? L.TP[i].def : L.ENG[eng].edit[i - P_E0].def);
   if (old) for (let i = 0; i < P_E0; i++) if (keepsOnLoad(i)) p[i] = old.p[i];
-  preselectMatrix(p);
-  return { eng, preset: 0, p, x: xDefaults() };
+  const x = xDefaults(); preselectMatrix(p, x);
+  return { eng, preset: 0, p, x };
 }
 export const PRESELECT = [["AT", "SAT"], ["AENV", "REV"], ["LFO2", "SPACE"], ["CYCLE", "RAT1"], ["RAND", "PAN"], ["KEY", "AREL"], ["VEL", "AATK"], ["MODW", "VIB"]];
-export function preselectMatrix(p) {
+export function preselectMatrix(p, x) {
+  const part = { p, x }, put = (w, v) => { if (w >= XW_BASE) x[w - XW_BASE] = v; else p[w] = v; }, slots = Array.from({ length: NMSLOT }, (_, k) => mxRef(k));
   const sn = L.TP[ID.P_M1SRC].names, dn = L.TP[ID.P_M1SRC + 1].names, pairs = PRESELECT.map(([s, d]) => [sn.indexOf(s), dn.indexOf(d)]);
-  const held = (s, d) => { for (let k = 0; k < 8; k++) if (p[ID.P_M1SRC + 3 * k] === s && p[ID.P_M1SRC + 3 * k + 1] === d) return true; return false; };
+  const held = (s, d) => slots.some((b) => partVal(part, b) === s && partVal(part, b + 1) === d);
   let next = 0;
-  for (let k = 0; k < 8; k++) {
-    const b = ID.P_M1SRC + 3 * k;
-    if (p[b] !== 0 || p[b + 1] !== 0 || p[b + 2] !== 0) continue;
+  for (const b of slots) {
+    if (partVal(part, b) || partVal(part, b + 1) || partVal(part, b + 2)) continue;
     while (next < pairs.length && held(...pairs[next])) next++;
     if (next >= pairs.length) break;
-    p[b] = pairs[next][0]; p[b + 1] = pairs[next][1]; p[b + 2] = 0; next++;
+    put(b, pairs[next][0]); put(b + 1, pairs[next][1]); put(b + 2, 0); next++;
   }
 }
 const storedDesc = (q, id) => (id === ID.P_CUT2 || id === ID.P_RES2 ? L.TP[id] : descOf(q, id));
@@ -167,8 +168,8 @@ export class MockUnit {
   }
   withPos(slot, v) { const b = this.recordOf(v).slice(); b[2] = slot; b[3] = v.rev ?? 0; return b; }
   setRecord(slot, bytes) {
-    const r = parseRecord(bytes), old = this.patches.get(slot);
-    this.patches.set(slot, { name: r.name, eng: r.engine, cat: r.cat, p: r.values.slice(), x: fullX(r.xv), preset: 0, fm6: r.fm6 ? Uint8Array.from(r.fm6) : null, rec: Uint8Array.from(bytes).fill(0, 2, 4), rev: old ? ((old.rev ?? 0) + 1) & 255 : 0 });
+    const r = parseRecord(bytes), now = currentSound(r), old = this.patches.get(slot);
+    this.patches.set(slot, { name: r.name, eng: now.engine, cat: r.cat, p: now.values.slice(), x: fullX(now.xv), preset: 0, fm6: r.fm6 ? Uint8Array.from(r.fm6) : null, rec: r.old ? null : Uint8Array.from(bytes).fill(0, 2, 4), rev: old ? ((old.rev ?? 0) + 1) & 255 : 0 });
   }
   fromObjects(id) {
     if (id >= 24 && id <= 26) { const b = this.objs.get(id); this.tables[id - 24] = b && b.length ? parseObject(b) : null; }
@@ -319,7 +320,7 @@ export class MockUnit {
         if (!v) { const f = BROWSE[a[0]], q = defaultPart(f.eng, part()); q.preset = f.idx; this.demoTwinOn(q); this.parts[this.selected] = q; return [a[0], 0]; }
         const cur = part(), kept = (i) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 32 && i !== 28) || i === 81 || i === 82 || i === 94;
         const q = { ...defaultPart(v.eng, cur), p: v.p.map((x, i) => (kept(i) ? cur.p[i] : x)), x: fullX(v.x) };
-        q.eng = v.eng; preselectMatrix(q.p);
+        q.eng = v.eng; preselectMatrix(q.p, q.x);
         if (v.eng === FM6_E) q.fm6 = v.fm6 ? Uint8Array.from(v.fm6) : INIT128.slice();
         this.demoTwinOn(q); this.parts[this.selected] = q; return [a[0], 0];
       }
@@ -337,8 +338,8 @@ export class MockUnit {
         this.patches.delete(a[0]); this.log.push(`restore ${a[0]}`); this.rebuild(); return [a[0], 0];
       case CMD.UP_GET: {
         if (a.length !== 1 || a[0] > 127) return undefined;
-        const v = this.patches.get(a[0]), f = BROWSE[a[0]], e = v || { eng: f.eng, name: f.name, cat: f.cat, p: defaultPart(f.eng).p };
-        return [a[0], 1, e.eng, ...cstr(e.name), ...e.p.flatMap(v14), ...new Array(32).fill(0), 0, e.cat, v ? 1 : 0];
+        const v = this.patches.get(a[0]), f = BROWSE[a[0]], e = v || { eng: f.eng, name: f.name, cat: f.cat, ...((d) => ({ p: d.p, x: d.x }))(defaultPart(f.eng)) };
+        return [a[0], 1, e.eng, ...cstr(e.name), ...e.p.flatMap(v14), ...new Array(32).fill(0), 0, e.cat, v ? 1 : 0, NX, ...fullX(e.x).flatMap(v14)];
       }
       case CMD.UP_PUT: {
         const n = L.P_COUNT, [nm, at] = rstr(a, 2), end = at + 2 * n + 32, ret = (rc) => [a[0], rc];
@@ -482,6 +483,7 @@ export class MockUnit {
             if (j >= 0) val = clampTo(d, was[j]);
             q.p.push(val);
           }
+          if (L.ENG[e].name === "ANALOG") { const d = xDefaults(); q.x = q.x.slice(); for (let i = X.X_OW1; i <= X.X_ODRV; i++) q.x[i] = d[i]; }
           this.parts[this.selected] = q;
         }
         this.g[id] = this.parts[this.selected].eng; return [1, id, ...v14(this.parts[this.selected].eng)];

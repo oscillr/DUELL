@@ -21,11 +21,9 @@ __attribute__((noinline)) int chain_sub_on(track_t *t, voice_t *v, const int16_t
 {
     return p[XW_BASE + X_SUBLVL] > 0 && (!UNI_STACKED(t->p) || v == t->v);
 }
-static int32_t sub_gain(track_t *t, voice_t *v, const int16_t *p)
+static __attribute__((noinline)) int32_t layer_gain(const track_t *t, const voice_t *v, int32_t lvl)
 {
-    int32_t lvl = p[XW_BASE + X_SUBLVL], x = lvl + (lvl >> 6), i = x >> 3, y, g;
-    if (!chain_sub_on(t, v, p))
-        return 0;
+    int32_t x = lvl + (lvl >> 6), i = x >> 3, y, g;
     y = SUB_CURVE[i] + (((SUB_CURVE[i + 1] - SUB_CURVE[i]) * (x & 7)) >> 3);
     g = (y * VOICE_FS) >> 15;
     if (UNI_STACKED(t->p) && v->vel)
@@ -87,7 +85,7 @@ __attribute__((noinline)) int chain_sub(track_t *t, voice_t *v, int32_t *tmp, ui
         return 0;
     w1 = clamp(XV(t, X_SUBCLEAN), 0, 127);
     cur = ((uint32_t)XV(t, X_SUBWAVE) & 3u) | ((uint32_t)XV(t, X_SUBOCT) % 3u) << 2;
-    g1 = sub_gain(t, v, m->p);
+    g1 = chain_sub_on(t, v, m->p) ? layer_gain(t, v, m->p[XW_BASE + X_SUBLVL]) : 0;
     if (g1 && ENGINES[t->engine] == &ENG_FM6)
         g1 = (g1 * fm6_sub_follow(t, v)) >> 15;
     g1 &= ~1;

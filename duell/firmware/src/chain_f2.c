@@ -8,6 +8,7 @@
 #define F2_CACC 512
 #define F2_FADE 8u
 #define F2_LGLIDE 32u
+static const int16_t F2_MIX[4][3] = {{0, 0, 1024}, {0, 1400, 0}, {1024, 0, -1024}, {1024, 0, 0}};
 typedef struct { int32_t s[6]; } f2k_t;
 typedef struct {
     f2k_t k, o;
@@ -42,66 +43,57 @@ __attribute__((noinline)) int chain_f2_on(track_t *t, voice_t *v)
 static __attribute__((noinline)) void f2_svf(f2k_t *s, const int32_t *in, int32_t *out, uint32_t n, int32_t i0, int32_t idx, int32_t k, uint32_t mode)
 {
     tsvf_t f, e;
-    int32_t ic1 = s->s[0], ic2 = s->s[1], ma = TRIO_MIX[mode][0], mb = TRIO_MIX[mode][1], mc = TRIO_MIX[mode][2], mba, dmb;
-    uint32_t i;
-    if (mode >= 2u)
-        mb = -(k >> 2);
-    mba = s->s[2] << 5;
-    dmb = mb - s->s[2];
-    tsvf_coef_k(&f, i0, k);
-    tsvf_coef_k(&e, idx, k);
-    e.a1 -= f.a1, e.a2 -= f.a2, e.a3 -= f.a3;
-    f.a1 <<= 5, f.a2 <<= 5, f.a3 <<= 5;
-    for (i = 0; i < n; i++) {
-        int32_t a1 = (f.a1 += e.a1) >> 5, a2 = (f.a2 += e.a2) >> 5, a3 = (f.a3 += e.a3) >> 5;
-        int32_t x = soft_knee((in[i] * 1398) >> 11, 16000) >> 1;
-        int32_t v3 = x - ic2, v1 = (a1 * ic1 + a2 * v3 + 4096) >> 13, v2 = ic2 + ((a2 * ic1 + a3 * v3 + 4096) >> 13), y;
-        ic1 = 2 * v1 - ic1;
-        ic2 = clamp(2 * v2 - ic2, -150000, 150000);
-        ic1 = svf_hold(ic1, a2);
+    const uint32_t sh = uf_sh(i0, idx), sq = 12u + sh, sq1 = sq + 1u;
+    const int32_t em = (1 << sq) - 1, ma = F2_MIX[mode][0], mb = mode >= 2u ? -(k >> 2) : F2_MIX[mode][1], mc = F2_MIX[mode][2], dmb = mb - s->s[2];
+    int32_t ic1 = s->s[0], ic2 = s->s[1], e1 = (em >> 1) + 1, e2 = e1, mba = s->s[2] << 5;
+    uf_coef(&f, i0, k, sh);
+    uf_coef(&e, idx, k, sh);
+    e.r -= f.r, e.a -= f.a, e.g -= f.g;
+    f.r <<= 5, f.a <<= 5, f.g <<= 5;
+    for (; n; n--) {
+        int32_t x = (*in++ * 1398) >> 11, a = (f.a += e.a) >> 5, d, v, y;
+        KNEE(x, 16000);
+        x >>= 1;
+        d = a * (x - ic2 - ((((f.r += e.r) >> 5) * ic1) >> 12)) + e1;
+        e1 = d & em;
+        d >>= sq;
+        v = ic1 + (d >> 1);
+        ic1 = uf_clip(ic1 + d, 65536);
+        d = ic1 >> 9;
+        ic1 -= (((d * (a * d)) >> sq1) * (ic1 >> 4) + 2048) >> 12;
+        d = ((f.g += e.g) >> 5) * v + e2;
+        e2 = d & em;
+        d >>= sq;
+        y = ic2 + (d >> 1);
+        ic2 = uf_clip(ic2 + d, 150000);
         mba += dmb;
-        y = soft_knee((x * ma + v1 * (mba >> 5) + v2 * mc) >> 10, 32000);
-        out[i] = (y * 3000) >> 10;
+        y = (x * ma + v * (mba >> 5) + y * mc) >> 10;
+        KNEE(y, 32000);
+        *out++ = (y * 3000) >> 10;
     }
     s->s[0] = ic1;
     s->s[1] = ic2;
     s->s[2] = mb;
 }
-static inline int32_t f2_g(int32_t idx)
-{
-    int32_t i, g;
-    idx = clamp(idx, 0, 127 << 8);
-    i = idx >> 8;
-    g = SVF_G[i];
-    if (i < 127)
-        g += ((SVF_G[i + 1] - g) * (idx & 255)) >> 8;
-    return g;
-}
+static inline int32_t f2_lk(uint32_t g) { return (int32_t)((g << 10) / ((65536u + (g >> 4)) >> 2)); }
+#define LAD_POLE(yo, x, s) v = (int32_t)(((int64_t)((x) - s) * G + 32768) >> 16), yo = v + s, s = yo + v
 static __attribute__((noinline)) void f2_lad(f2k_t *s, const int32_t *in, int32_t *out, uint32_t n, int32_t G0, int32_t G1, int32_t res)
 {
     int32_t s1 = s->s[0], s2 = s->s[1], s3 = s->s[2], s4 = s->s[3], y4 = s->s[4] >> 7, kq = (s->s[4] & 127) * 142 << 5, dk = res * 142 - (kq >> 5);
-    uint32_t i;
     G1 -= G0, G0 <<= 5;
-    for (i = 0; i < n; i++) {
-        int32_t G = (G0 += G1) >> 5, u = softclip((in[i] >> 1) - ((((kq += dk) >> 5) * (y4 >> 6)) >> 12)) << 6, v, y1, y2, y3;
-        v = (int32_t)(((int64_t)(u - s1) * G + 32768) >> 16);
-        y1 = v + s1;
-        s1 = y1 + v;
-        v = (int32_t)(((int64_t)(y1 - s2) * G + 32768) >> 16);
-        y2 = v + s2;
-        s2 = y2 + v;
-        v = (int32_t)(((int64_t)(y2 - s3) * G + 32768) >> 16);
-        y3 = v + s3;
-        s3 = y3 + v;
-        v = (int32_t)(((int64_t)(y3 - s4) * G + 32768) >> 16);
-        y4 = v + s4;
-        {
-            int32_t neg = y4 < 0, a = neg ? -y4 : y4;
-            if (a > 65536 * 64) a = 65536 * 64;
-            y4 = neg ? -a : a;
+    for (; n; n--) {
+        int32_t G = (G0 += G1) >> 5, v, y, u = softclip((*in++ >> 1) - ((((kq += dk) >> 5) * (y4 >> 6)) >> 12)) << 6;
+        LAD_POLE(y, u, s1);
+        LAD_POLE(y, y, s2);
+        LAD_POLE(y, y, s3);
+        LAD_POLE(y4, y, s4);
+        if ((uint32_t)(y4 + 65536 * 64) > 2u * 65536u * 64u) {
+            y4 = y4 < 0 ? -(65536 * 64) : 65536 * 64;
+            s4 = y4 + v;
         }
-        s4 = y4 + v;
-        out[i] = soft_knee(((y4 + 32) >> 6) << 1, UF_KNEE);
+        y = ((y4 + 32) >> 6) << 1;
+        KNEE(y, UF_KNEE);
+        *out++ = y;
     }
     s->s[0] = s1;
     s->s[1] = s2;
@@ -181,7 +173,7 @@ static void f2_start(const track_t *t, const voice_t *v, f2s_t *s, f2k_t *k, uin
         k->s[i] = 0;
     if (ty >= TT_LP && ty <= TT_NOTCH) {
         k->s[1] = soft_knee((x * 1398) >> 11, 16000) >> 1;
-        k->s[2] = ty >= TT_HP ? -((UF_K(clamp(res, 0, 127))) >> 2) : TRIO_MIX[ty - TT_LP][1];
+        k->s[2] = ty >= TT_HP ? -((UF_K(clamp(res, 0, 127))) >> 2) : F2_MIX[ty - TT_LP][1];
         s->drift = 0;
         if (!s->nst)
             s->nst = 0x2468ACE + (int32_t)v->age;
@@ -411,8 +403,9 @@ static void f2_go(const track_t *t, const voice_t *v, const vmod_t *m, f2s_t *s,
         if (bg | k->s[5])
             f2_guard(k, in, out, n, F2_BG_A, F2_BG_A, bg0, bg);
     } else if (ty == TT_LADDER) {
-        int32_t g0 = f2_g(40 + ((q->cab0 * 99) >> 6)), g = f2_g(40 + ((q->cab * 99) >> 6));
-        f2_lad(k, in, out, n, (g0 << 16) / (4096 + g0), (g << 16) / (4096 + g), clamp(q->res, 0, 127));
+        const uint32_t h0 = svf_g(40 + ((q->cab0 * 99) >> 6)), h = svf_g(40 + ((q->cab * 99) >> 6));
+        const int32_t g0 = (int32_t)(h0 >> 8), g = (int32_t)(h >> 8);
+        f2_lad(k, in, out, n, f2_lk(h0), f2_lk(h), clamp(q->res, 0, 127));
         if (bg | k->s[5])
             f2_guard(k, in, out, n, g0 << 3 < F2_BG_A ? g0 << 3 : F2_BG_A, g << 3 < F2_BG_A ? g << 3 : F2_BG_A, bg0, bg);
     } else if (ty) {

@@ -65,7 +65,8 @@ export function parseUpGet(a, pcount) {
   const values = []; for (let i = 0; i < pcount; i++, pos += 2) values.push(rv14(a, pos));
   const notes = []; for (let i = 0; i < 16; i++, pos += 2) notes.push([a[pos], a[pos + 1]]);
   pos++;
-  return { slot: a[0], used: !!a[1], eng: a[2], name, values, notes, cat: a[pos] ?? 0, saved: a[pos + 1] == null ? !!a[1] : !!a[pos + 1] };
+  return { slot: a[0], used: !!a[1], eng: a[2], name, values, notes, cat: a[pos] ?? 0, saved: a[pos + 1] == null ? !!a[1] : !!a[pos + 1],
+    xv: a[pos + 2] ? Array.from({ length: a[pos + 2] }, (_, k) => rv14(a, pos + 3 + 2 * k)) : null };
 }
 export const upPutArgs = (slot, eng, name, values, cat = 0, notes = null) =>
   [slot, eng, ...cstr(name), ...values.flatMap(v14), ...Array.from({ length: 16 }, (_, i) => notes?.[i] ?? [0, 0]).flat(), 0, ...new Array(16).fill(0), cat];

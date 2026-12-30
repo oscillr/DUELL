@@ -6,22 +6,32 @@
 #define BD_U(i) BD_UM(i, BUDGET_MARGIN)
 #define BD_UDL(i) BD_UM(i, BUDGET_DL_MARGIN)
 
-#define BD_F12 80u
-#define BD_F24 119u
+#if DUELL_LOADREAD
+static uint16_t bd_rv[6] = {81, 120, 77, 64, 62, 33};
+#define BD_ROWV(i, c) ((uint32_t)bd_rv[i])
+#else
+#define BD_ROWV(i, c) (c)
+#endif
+#define BD_F12 BD_ROWV(0, 81u)
+#define BD_F24 BD_ROWV(1, 120u)
+#if DUELL_LOADREAD
+static struct { const engine_t *e; uint16_t c; } BD_ENG[] = {
+#else
 static const struct { const engine_t *e; uint16_t c; } BD_ENG[] = {
-    {&ENG_ANALOG, 118}, {&ENG_FM6, 153}, {&ENG_PHASE, 104}, {&ENG_LOFI, 56}, {&ENG_FORMANT, 180},
-    {&ENG_TRIO, 109}, {&ENG_WHEEL, 154}, {&ENG_PHYS, 411}, {&ENG_NOISE, 90}, {&ENG_WAVE, 98},
+#endif
+    {&ENG_FM6, 195}, {&ENG_PHASE, 126}, {&ENG_LOFI, 92}, {&ENG_FORMANT, 216},
+    {&ENG_WHEEL, 178}, {&ENG_PHYS, 442}, {&ENG_NOISE, 140}, {&ENG_WAVE, 165},
 };
 #define BD_ENG_DEF 200u
 #define BD_PART_ON 68u
 #define BD_MORPH 16u
 #define BD_VPCT_LOFI 101u
-#define BD_SPCT_LOFI 17u
+#define BD_SPCT_LOFI 30u
 #define BD_FADE 66u
 #ifndef BD_POOL_LIM
-#define BD_POOL_LIM 7000u
+#define BD_POOL_LIM 7500u
 #endif
-#if TC_MEAS
+#if TC_MEAS || DUELL_LOADREAD
 static uint32_t bd_pool_lim_now = BD_POOL_LIM;
 #define BD_POOL_LIM_NOW bd_pool_lim_now
 #else
@@ -36,13 +46,20 @@ static const uint8_t BD_INS[] = {0, 72, 65, 65, 70, 52, 69, 62, 65, 75, 88};
 #define BD_EQ_BAND 25u
 #define BD_DUCK 31u
 #define BD_KTRK 1u
-#define BD_MX_SLOT 8u
+#define BD_MX_SLOT 11u
 #define BD_LFO 5u
 #define BD_ARP 18u
 static const uint16_t BD_IDLE[2] = {443, 445};
 static const uint16_t BD_BUS[2] = {235, 535};
 static const uint16_t BD_CHO[2] = {314, 602};
-static const uint16_t BD_DLY[2][4] = {{295, 320, 353, 413}, {539, 537, 717, 712}};
+#if DUELL_LOADREAD
+#define BD_TAB static uint16_t
+#else
+#define BD_TAB static const uint16_t
+#endif
+BD_TAB BD_DLY[2][4] = {{295, 302, 329, 338}, {539, 545, 623, 653}};
+BD_TAB BD_DMOD[2] = {5, 19};
+BD_TAB BD_DEV[2] = {26, 28};
 static const uint16_t BD_REV[2][6] = {{246, 272, 295, 296, 299, 312}, {463, 516, 535, 602, 555, 565}};
 static const uint16_t BD_SHD[2] = {386, 752};
 static const uint16_t BD_SHM[2] = {390, 758};
@@ -94,12 +111,15 @@ static void bd_part(const track_t *t, bd_part_t *r)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     const int16_t *p = t->p;
-    uint32_t on = 0;
-    uint32_t i, sl, bands, pi = TRK_IX(t), lf = 0, by = pi < 2u ? byp_m[pi] : 0u;
+    uint32_t on;
+    uint32_t i, sl, bands, pi = TRK_IX(t), by = pi < 2u ? byp_m[pi] : 0u;
     uint32_t uni = UNI_STACK(p), st = uni_of(p, eng_idx(t->eng_req)), comb = 0;
     uint32_t sat = p[P_DIST] != 0;
+    uint32_t ec, fade = 0;
     uint32_t pnm = 0;
-    bd_tw_t w = {0, 0, 0, 0};
+    bd_tw_t w = {0, 0, 0, 0, 0, 0, 0, 0};
+    bd_an_t an = {{0, 0, 0}, 0, 0, 0, 0, 0, {0, 0, 0, 0}};
+    bd_row_t rw = {0, 0, 0, 0, 0, 0};
     memset(r, 0, sizeof *r);
     r->ecap = e->poly && e->poly < NVOICE ? e->poly : NVOICE;
     r->cap = r->ecap;
@@ -111,11 +131,14 @@ static void bd_part(const track_t *t, bd_part_t *r)
     for (i = 0; i < NELEM(BD_ENG); i++)
         if (BD_ENG[i].e == e)
             r->eng = BD_ENG[i].c;
+    bd_an_of(&an, p);
+    bd_rows_of(&rw, p);
+    ec = bd_ec_of(e, p);
     sl = bd_slope(e, p);
     if (pi < NSHOWN && (mph[pi].nid || mph[pi].fnid) && !morph_stale(t, &mph[pi])) {
         const morph_part_t *mp = &mph[pi];
         int16_t q[EXT_P_LEN], d0 = 0, c0[8] = {0};
-        uint32_t s0 = 0, s1, fade = 0, k;
+        uint32_t s0 = 0, s1, k;
         for (k = 0; k < 2u; k++) {
             const int16_t *v = q;
             if (!k && !memcmp(morph_cur(mp, 0), mp->base, P_COUNT) && !memcmp(morph_curx(mp, 0), mp->base + XW_BASE, NX))
@@ -123,6 +146,9 @@ static void bd_part(const track_t *t, bd_part_t *r)
             else
                 bd_end(t, mp, k, q);
             s1 = bd_slope(e, v);
+            bd_an_of(&an, v);
+            bd_rows_of(&rw, v);
+            ec |= bd_ec_of(e, v);
             uni = UNI_STACK(v) > uni ? UNI_STACK(v) : uni;
             comb |= v[P_TWTYPE] == (int16_t)TT_COMB && e != ENGINES[ENGI_WAVE] && e != ENGINES[ENGI_PHYS];
             sat |= v[P_DIST] != 0;
@@ -134,15 +160,18 @@ static void bd_part(const track_t *t, bd_part_t *r)
                 continue;
             }
             for (i = 0; i < mp->nid; i++)
-                if ((mp->ent[i].kind & 0x7Fu) == MK_FADE && mp->ent[i].id >= P_E0 && mp->ent[i].id < P_E0 + 8u && q[mp->ent[i].id] != c0[mp->ent[i].id - P_E0])
+                if ((mp->ent[i].kind & 0x7Fu) == MK_FADE && mp->ent[i].id >= P_E0 && mp->ent[i].id < P_E0 + 8u && q[mp->ent[i].id] != c0[mp->ent[i].id - P_E0] && e != &ENG_ANALOG)
                     fade = 1;
         }
         sl = s0 > sl ? s0 : sl;
         sl = s1 > sl ? s1 : sl;
         if (s0 && s1 && d0 != q[P_FREED])
             sl = 2;
-        r->ext += (fade ? BD_FADE : 0u) + BD_MORPH;
+        r->ext += (fade && e != &ENG_PHASE && e != &ENG_WAVE ? BD_FADE : 0u) + BD_MORPH;
     }
+    r->eng = bd_ec(e, ec, fade, r->eng);
+    if (e == &ENG_ANALOG)
+        r->eng = bd_an(&an);
     r->comb = comb;
     if (comb && r->cap > NVOICE_COMB)
         r->cap = NVOICE_COMB;
@@ -159,31 +188,21 @@ static void bd_part(const track_t *t, bd_part_t *r)
     r->filt = sl == 2u ? BD_F24 : sl ? BD_F12 : 0;
     if (mods_off & MODS_PFX)
         by |= BY_INS | BY_SAT | BY_EQ;
-    i = (uint32_t)p[P_ITYPE];
-    r->ins = i == 0 || (by & BY_INS) ? 0 : i < NELEM(BD_INS) ? BD_INS[i] : BD_INS_MAX;
-    for (i = 0; i < NMSLOT; i++) {
-        const int16_t *q = &p[MSLOT_ID(i)];
-        if (q[0] && q[2])
-            on |= q[1] == MD_DIST ? 1u : q[1] == MD_EQLO ? 2u : q[1] == MD_EQMID ? 4u : q[1] == MD_EQHI ? 8u : q[1] == MD_CHO ? 16u : q[1] == MD_DMDEP ? 32u : q[1] == MD_SPACE ? 48u : 0u;
-    }
-    r->bus = (on >> 4 & 3u) | (p[P_CHOR] != 0 ? 1u : 0u);
+    r->ins = by & BY_INS ? 0u : rw.ins;
+    on = rw.on;
+    r->bus = (on >> 4 & 3u) | (p[P_CHOR] != 0 || (w.x & BX_CHO) ? 1u : 0u);
     r->sat = (sat || (on & 1u)) && !(by & BY_SAT) ? BD_SAT : 0;
+    on |= w.x / BX_EQ % 8u << 1;
     bands = (p[P_EQLG] || (on & 2u)) + (p[P_EQMG] || (on & 4u)) + (p[P_EQHG] || (on & 8u));
     r->eq = bands && !(by & BY_EQ) ? BD_EQ_BASE + bands * BD_EQ_BAND : 0;
-    r->misc = p[P_DKDEP] > 0 && !(mods_off & MODS_PFX) ? BD_DUCK : 0;
+    r->misc = rw.dk && !(mods_off & MODS_PFX) ? BD_DUCK : 0;
     r->misc += sl && p[P_KTRK] ? BD_KTRK : 0;
-    for (i = 0; i < NMSLOT; i++) {
-        const int16_t *q = &p[MSLOT_ID(i)];
-        if (q[0] && q[1] && q[2]) {
-            r->misc += BD_MX_SLOT;
-            lf |= (q[0] == MS_LFO ? 1u : 0u) | (q[0] == MS_LFO2 ? 2u : 0u);
-        }
-    }
-    r->misc += ((lf & 1u) + (lf >> 1)) * BD_LFO;
+    r->misc += (uint32_t)__builtin_popcount(rw.m) * BD_MX_SLOT;
+    r->misc += ((rw.lf & 1u) + (rw.lf >> 1 & 1u)) * BD_LFO;
     r->misc += arp_mode(t) ? BD_ARP : 0;
     r->base = BD_PART_ON;
     r->vpct = e == &ENG_LOFI ? BD_VPCT_LOFI : 100u;
-    bd_feat(t, p, r, &w, pnm);
+    bd_feat(t, p, r, &w, pnm, &rw);
 }
 
 static uint32_t part_cost(const track_t *t)
@@ -229,6 +248,7 @@ static void bd_global(uint32_t *idle, uint32_t *fx)
         else
             t += (int32_t)BD_REV[m][rt] - (int32_t)BD_BUS[m];
         t += cho ? (int32_t)BD_CHO[m] - (int32_t)BD_BUS[m] : 0;
+        t += song.g[G_DMDEP] > 0 ? (int32_t)(dm < 2u ? BD_DMOD[m] : BD_DEV[m]) : 0;
     }
     if (!m) {
         t += (cmp_cfg & 0xF00u) && !(byp_sh & BYS_CMP) ? (int32_t)BD_COMP : 0;
@@ -265,6 +285,7 @@ static void bd_build(bd_t *b)
         for (p = 0; p < BD_N; p++)
             cho |= !trk[p].p[P_MUTE] && trk[p].p[P_CHOR] != 0;
         b->fx += (k & 1u) && !cho ? (uint32_t)BD_CHO[m] - BD_BUS[m] : 0u;
+        b->fx += (k & 2u) && song.g[G_DMDEP] <= 0 ? (song.g[G_DMODE] != DMD_RAND && song.g[G_DMODE] != DMD_OCTUP ? BD_DMOD[m] : BD_DEV[m]) : 0u;
     }
 }
 static uint32_t bd_worst(const uint32_t *c, const uint32_t *n)

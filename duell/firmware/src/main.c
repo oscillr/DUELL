@@ -221,6 +221,7 @@ static void fm1_main(void)
 #endif
     if (autosave_boot(boot_clean))
         first_boot_pending = 0;
+    map_analog(cv_was);
     splash_begin();
     scrn.idle = fm1_ms;
 

@@ -475,6 +475,13 @@ static void one_line(char *d, uint32_t n, const char *s)
         d[i] = s[i] == '\n' ? ' ' : s[i];
     d[i] = 0;
 }
+static void slot_no(char *b, uint32_t n)
+{
+    if (n > 9u)
+        *b++ = '1', n -= 10u;
+    *b++ = (char)('0' + n);
+    *b = 0;
+}
 static void graph_mod(const track_t *t, uint16_t c)
 {
     uint32_t k, base = mod_page_base(cur_page());
@@ -490,8 +497,7 @@ static void graph_mod(const track_t *t, uint16_t c)
         const char *unit;
         if (sel)
             { CV_HL(6, y, 228, 17); cv_rrect(6, y, 228, 17, 4, T_THEME, T_BG); }
-        b[0] = (char)('1' + base + k);
-        b[1] = 0;
+        slot_no(b, base + k + 1u);
         GFX_HOOK_ALIGN(0, y, 0, y + 17, AL_V, "mod row text centred up/down");
         cv_text_on(14, y + CAP_IN(M, 17), &AF_M, b, sel ? T_INK : T_MID, bg);
         GFX_HOOK_ALIGN(0, y, 0, y + 17, AL_V, "mod row text centred up/down");
@@ -554,43 +560,6 @@ static void pic_draw(uint32_t kind, uint32_t pw, uint16_t c)
             cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
         py = y;
         first = 0;
-    }
-}
-static int32_t pic_analog_at(const track_t *t, uint64_t ph)
-{
-    if (t->p[P_E0] == AW_FOLD)
-        return analog_fold(osc_tri((uint32_t)ph + 0x40000000u), 256 + ((clamp(t->p[P_E5], 0, 127) << 8) * 903 >> 14)) * 1000 / 32768;
-    uint32_t w = (uint32_t)clamp(t->p[P_E0], 0, 6), p0 = (uint32_t)ph, i1 = pitch_inc(PIC_NOTE16);
-    int32_t m2 = clamp(t->p[P_E2], 0, 127) * 258, m1 = 32767 - m2, det = clamp(t->p[P_E1], 0, 127), shape = 64 << 8, s;
-    if (w == 4u)
-        return osc_pulse(p0, 0u, 0x80000000u + (uint32_t)((shape - (64 << 8)) << 15)) * 2 * 1000 / 32768;
-    if (w == 5u) {
-        uint32_t i2 = pitch_inc((uint32_t)clamp(PIC_NOTE16 + det * 3 + (((shape - (64 << 8)) * 3) >> 8), 0, 2047));
-        uint32_t p1 = (uint32_t)((uint64_t)p0 * i2 / i1);
-        s = mulq15(osc_saw(p0, 0u), m1) + mulq15((int32_t)(p1 >> 16) - 32768, m2);
-    } else {
-        uint32_t i2 = (det ? cents_inc(PIC_NOTE16, det, 0) : i1) >> 1;
-        uint32_t p1 = 0x40000000u + (uint32_t)(ph * i2 / i1);
-        s = mulq15(osc_saw(p0, 0u), m1) + mulq15(osc_pulse(p1, 0u, 0x80000000u), m2);
-    }
-    return s * 1000 / 32768;
-}
-static void graph_pic_analog(const track_t *t, uint16_t c)
-{
-    uint32_t w = (uint32_t)clamp(t->p[P_E0], 0, 7);
-    if (w < 4u) {
-        pic_draw(w == 1u ? 1u : w == 2u ? 2u : w == 3u ? 3u : 0u, 512u, c);
-        return;
-    }
-    {
-        int32_t x, py = 0, cy = graph_ht / 2, a = graph_ht * 4 / 10;
-        cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
-        for (x = 0; x < PANEL_W; x++) {
-            int32_t y = cy - pic_analog_at(t, (uint64_t)x * (0xFFFFFFFFu / (PANEL_W / 2u))) * a / 1000;
-            if (x)
-                cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 2);
-            py = y;
-        }
     }
 }
 static void graph_calm(uint32_t seed)
@@ -792,54 +761,38 @@ static void pic_phys(const track_t *t, uint16_t c)
             cv_rect(PANEL_X0 + CH[k] * (PANEL_W - 14) / (1500 + strc * 4), cy + 2, 2, 22, T_MID);
     }
 }
-static int32_t pic_trio_osc(uint32_t shape, uint32_t ph, int32_t pw)
-{
-    int32_t v = (int32_t)(ph >> 22);
-    switch (shape) {
-    case 1: return v < pw ? 1000 : -1000;
-    case 2: return v < 512 ? -1000 + v * 4000 / 1023 : 3000 - v * 4000 / 1023;
-    case 3: return (int32_t)((ph >> 24) * 2654435761u >> 22 & 1023u) * 2000 / 1023 - 1000;
-    default: return -1000 + v * 2000 / 1023;
-    }
-}
-#define PIC_TRIO_CYC 3u
-static uint32_t pic_trio_dph(int32_t semi)
+#define PIC_AN_CYC 3u
+static uint32_t pic_analog_dph(int32_t semi)
 {
     uint64_t i1 = pitch_inc(PIC_NOTE16), ik = cents_inc(PIC_NOTE16 + semi * 16, 0, 0);
-    return (uint32_t)((((uint64_t)PIC_TRIO_CYC << 32) / PANEL_W) * ik / i1);
+    return (uint32_t)((((uint64_t)PIC_AN_CYC << 32) / PANEL_W) * ik / i1);
 }
-static void pic_trio(const track_t *t, uint16_t c)
+static void graph_pic_analog(const track_t *t, uint16_t c)
 {
-    uint32_t wv = (uint32_t)clamp(t->p[P_E0], 0, 15), sh[3] = {0, 0, 0}, k;
-    const char *nm = N_TRIO_WAVE[wv];
-    int32_t semi[3] = {0, clamp(t->p[P_E1], -24, 24), clamp(t->p[P_E2], -24, 24)}, pw = 128 + clamp(t->p[P_E7], 0, 127) * 3, lane = graph_ht / 3;
-    {
-        uint32_t found = 0, i;
-        uint32_t seq[3] = {0, 0, 0};
-        for (i = 0; nm[i] && found < 3u; i++) {
-            if (!memcmp(nm + i, "SAW", 3)) { seq[found++] = 0; i += 2; }
-            else if (!memcmp(nm + i, "PULSE", 5)) { seq[found++] = 1; i += 4; }
-            else if (!memcmp(nm + i, "TRI", 3)) { seq[found++] = 2; i += 2; }
-            else if (!memcmp(nm + i, "NOISE", 5)) { seq[found++] = 3; i += 4; }
-        }
-        for (k = 0; k < 3u; k++)
-            sh[k] = found ? seq[nm[0] == '3' || found == 1u ? 0 : k < found ? k : found - 1u] : 0u;
-        if (nm[0] == '2' && found >= 2u)
-            sh[2] = seq[1];
-    }
+    const int16_t *p = t->p;
+    const int32_t lane = graph_ht / 3, lv[3] = {p[P_E0], p[P_E4], p[P_E6]};
+    const uint32_t d1 = pic_analog_dph(0), d2 = pic_analog_dph(p[P_E1]), d3 = pic_analog_dph(p[P_E2]);
+    const uint32_t pw = (uint32_t)clamp(p[P_E7] << 8, 768, 32000) << 17;
+    uint32_t k;
     for (k = 0; k < 3u; k++) {
         int32_t x, py = 0, cy = (int32_t)k * lane + lane / 2;
-        uint32_t dph = pic_trio_dph(semi[k]);
+        uint32_t w = (uint32_t)clamp(p[XW_BASE + X_OW1 + k], 0, AW_N - 1);
         for (x = 0; x < PANEL_W; x++) {
-            uint32_t ph = (uint32_t)x * dph;
-            int32_t y = cy - pic_trio_osc(sh[k], ph, pw) * (lane * 4 / 10) / 1000;
+            uint32_t ph = (uint32_t)x * (k == 0u ? d1 : k == 1u ? d2 : d3), p1 = (uint32_t)x * d1;
+            int32_t y;
+            if (k == 1u && (p[XW_BASE + X_OSYNC] & AN_SYNC))
+                ph = (uint32_t)((uint64_t)p1 * (d2 >> 8) / (d1 >> 8));
+            y = w == AW_NOI ? (int32_t)((ph >> 28) * 2654435761u + (ph >> 28) * (uint32_t)(x >> 5) * 7919u) >> 17 : an_wave_x(w, ph, pw, p[P_E5] << 16);
+            if (!k && (p[XW_BASE + X_OSYNC] & AN_RING) && ((uint32_t)x * d3 >> 31))
+                y = -y;
+            y = cy - ((y * lv[k]) >> 7) * (lane * 4 / 10) / 32768;
             if (x)
-                cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, c, 1);
+                cv_line_t(PANEL_X0 + x - 1, py, PANEL_X0 + x, y, lv[k] ? c : T_RAISE, 1);
             py = y;
         }
     }
 }
-static const uint8_t MDST_GRP[59] = {
+static const uint8_t MDST_GRP[63] = {
     0, 1, 2, 4, 3, 3, 10, 11, 12, 13,
     7, 1,
     4, 4, 4, 4, 4, 4, 4, 4,
@@ -852,7 +805,8 @@ static const uint8_t MDST_GRP[59] = {
     2,
     5, 5, 5, 5,
     2, 2, 2, 2,
-    4, 14, 15, 1};
+    4, 14, 15, 1,
+    4, 4, 4, 4};
 static const char *const MDST_GRPNAME[16] = {"", "PITCH", "FILTER", "AMP", "ENGINE", "AMP ENV", "FILTER ENV", "LFO", "INSERT", "DUCK", "PART FX", "CHORUS", "DELAY", "REVERB", "SPACE", "MORPH"};
 static const uint8_t MDST_GRP_STRIP[15] = {0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0};
 #define MX_LEG_Y 28
@@ -892,9 +846,10 @@ static void graph_mod_new(const track_t *t)
             const int16_t p[3] = {tp[0], tp[1], (int16_t)morph_view(song.sel, MSLOT_ID(base + k) + 2u)};
             int32_t sel = k == mod_ui_slot, on = p[0] && p[1] && p[2] && !mod_dst_why(t, p[1]);
             uint16_t bg = sel ? T_THEME : T_BG, big = sel ? T_INK : on ? T_TEXT : T_DIM, sm = sel ? T_INK : T_MID, amc = sel ? T_INK : on ? T_THEME : T_DIM;
-            char b[PV_LEN], sn[24], dn[40], line[32], num[2] = {(char)('1' + base + k), 0}, am[16];
+            char b[PV_LEN], sn[24], dn[40], line[32], num[3], am[16];
             const char *unit, *more = 0, *grp;
             int32_t x, aw, room;
+            slot_no(num, base + k + 1u);
             if (y + MX_H <= y0 || y >= y0 + (int32_t)cv_h)
                 continue;
             if (sel) CV_HL(3, y, 234, MX_H);
@@ -911,7 +866,7 @@ static void graph_mod_new(const track_t *t)
             param_format(mx_amt_desc(t, base + k, p[0], p[1]), p[2], b, &unit);
             one_line(am, sizeof am, b);
             aw = text_w(&AF_L, am) + (unit[0] ? text_w(&AF_M, unit) + UT_A_UNIT_GAP : 0);
-            cv_text_on(12, y + HALF_UP(MX_H - AF_L_CAP_H) - AF_L_CAP_Y, &AF_L, num, sel ? T_INK : T_THEME, bg);
+            cv_text_on(num[1] ? 6 : 12, y + HALF_UP(MX_H - AF_L_CAP_H) - AF_L_CAP_Y, &AF_L, num, sel ? T_INK : T_THEME, bg);
             cv_text_on(34, y, &AF_S, sn, sm, bg);
             if (grp[0])
                 cv_text_on(34 + text_w(&AF_S, sn) + 12, y, &AF_S, grp, sm, bg);
@@ -1168,19 +1123,10 @@ static void graph_fm6env(const track_t *t, uint16_t c)
     cv_text_r(grid_on ? 231 : 228, grid_on ? 2 - GOY : 4 - GOY, &AF_S, b, T_TEXT, T_BG);
 }
 
-static char graph_pname[MU_SLOTS][13];
-static uint32_t graph_pname_sig;
-static int graph_project_used(uint32_t slot)
-{
-    uint32_t i;
-    for (i = 0; i < MU_SLOTS; i++)
-        project_info(i, graph_pname[i]);
-    graph_pname_sig = fnv(2166136261u, graph_pname, sizeof graph_pname);
-    return project_used(slot % MU_SLOTS);
-}
+static char mu_names[MU_SLOTS][13];
 static const char *graph_project_name(uint32_t slot)
 {
-    return graph_pname[slot % MU_SLOTS];
+    return mu_names[slot % MU_SLOTS];
 }
 
 static int page_parts(char *nm, char *ct)
@@ -1532,6 +1478,26 @@ static void graph_sub(const track_t *t, uint16_t c)
         graph_cap("NOT RUN AT LEVEL 0", T_MID);
 }
 
+static void graph_noise(const track_t *t, uint16_t c)
+{
+    const int32_t cy = graph_ht / 2, lv = clamp(XV(t, X_NLVL), 0, 127), col = clamp(XV(t, X_NCOL), 0, 127), a = lv ? 6 + lv * 40 / 127 : 0;
+    int32_t i, b = 0, py = cy;
+    uint32_t r = 0x2545F491u;
+    cv_rect(PANEL_X0, cy, PANEL_W, 1, T_RAISE);
+    for (i = 0; i <= 110; i++) {
+        int32_t w, y;
+        r ^= r << 13, r ^= r >> 17, r ^= r << 5;
+        w = (int32_t)(r >> 16) - 32768;
+        b += (w - b) / 9;
+        y = cy - clamp((w * (128 - col) + b * 3 * col) >> 7, -32768, 32767) * a / 32768;
+        if (i)
+            cv_line_t(PANEL_X0 + 2 * (i - 1), py, PANEL_X0 + 2 * i, y, lv ? c : T_DIM, 1);
+        py = y;
+    }
+    if (!lv)
+        graph_cap("NOT RUN AT LEVEL 0", T_MID);
+}
+
 static void graph_cycle(const track_t *t, uint16_t c)
 {
     const int big = cur_page()->id[0] == XW_BASE + X_CYCURVE;
@@ -1798,7 +1764,7 @@ static uint32_t graph_signature(void)
         h = (h ^ (ui.hot_t && ui.hot_col == 0u ? 0x51ED27u : 0u)) * 16777619u;
     if (pg->graph == GR_CHORD)
         h = (h ^ (uint32_t)song.octave * 2246822519u) * 16777619u;
-    if (pg->graph == GR_FILT || pg->graph == GR_SUB || pg->graph == GR_CYCLE || pg->graph == GR_ADSR || pg->graph == GR_LFO)
+    if (pg->graph == GR_FILT || pg->graph == GR_SUB || pg->graph == GR_ENGINE || pg->graph == GR_OSC || pg->graph == GR_NOISE || pg->graph == GR_CYCLE || pg->graph == GR_ADSR || pg->graph == GR_LFO)
         for (i = 0; i < NX; i++)
             h = (h ^ (uint32_t)XV(t, i)) * 16777619u;
     h = (h ^ ((uint32_t)scale_g | (uint32_t)root_g << 4 | (uint32_t)offscale_g << 8)) * 16777619u;
@@ -1853,8 +1819,7 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_SLOTS) {
         for (i = 0; i < MU_SLOTS; i++)
             h ^= (uint32_t)project_used(i) << (8u + i);
-        graph_project_used(0);
-        h += graph_pname_sig;
+        h += fnv(2166136261u, mu_names, sizeof mu_names);
     }
     if (pg->graph == GR_TOOLS)
         h = (h ^ (up_count() != 0u) * 0x27D4EB2Fu) * 16777619u;
@@ -2299,7 +2264,7 @@ static void graph_slots(void)
         uint32_t r, f = list5_first(cur, MU_SLOTS);
         for (r = 0; r < UT_L5_ROWS && f + r < MU_SLOTS; r++) {
             char b[4];
-            int used = graph_project_used(f + r);
+            int used = project_used(f + r);
             const char *nmp = graph_project_name(f + r);
             mu_label(b, f + r);
             list_row5(r, f + r == cur, b, !used ? "--" : nmp[0] ? nmp : "USED", used ? T_TEXT : T_DIM, 0);
@@ -2309,7 +2274,7 @@ static void graph_slots(void)
     for (row = 0; row < 7; row++) {
         uint32_t k = (uint32_t)(first + row);
         char b[4];
-        int used = graph_project_used(k);
+        int used = project_used(k);
         const char *n = graph_project_name(k);
         mu_label(b, k);
         list_row(LIST_Y(row), k == cur, b, T_MID, !used ? "--" : n[0] ? n : "USED", used ? T_TEXT : T_DIM, 232);
@@ -2654,7 +2619,7 @@ static void graph_morph(void)
             }
 #else
             cv_text_on(UT_GR_TITLE_X + UT_CARD_LBL_DX, UT_TY(S, by), &AF_S, "MORPH", T_MID, T_BG);
-            cv_text_on(UT_GR_NOTE_X, UT_TY(S, UT_GR_NOTE_BASE - UT_GR_Y), &AF_S, "Hold SAVE = save patch", T_DIM, T_BG);
+            cv_text_on(UT_GR_NOTE_X, UT_TY(S, UT_GR_NOTE_BASE - UT_GR_Y) - 2, &AF_S, "Hold SAVE = save patch", T_DIM, T_BG);
 #endif
         }
         return;
@@ -3072,8 +3037,6 @@ static void draw_graph(void)
                     pic_voice(t, c);
                 else if (ENGINES[t->eng_req % NENGINES] == &ENG_PHYS)
                     pic_phys(t, c);
-                else if (ENGINES[t->eng_req % NENGINES] == &ENG_TRIO)
-                    pic_trio(t, c);
                 break;
             }
             cv_oy = 0;
@@ -3133,6 +3096,12 @@ static void draw_graph(void)
             break;
         case GR_SUB:
             graph_sub(t, c);
+            break;
+        case GR_NOISE:
+            graph_noise(t, c);
+            break;
+        case GR_OSC:
+            graph_pic_analog(t, c);
             break;
         case GR_CYCLE:
             graph_cycle(t, c);

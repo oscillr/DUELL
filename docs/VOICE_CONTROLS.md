@@ -1,4 +1,4 @@
-# VOICE controls: when each one is heard (DUELL 1.6.2)
+# VOICE controls: when each one is heard (DUELL 1.7)
 
 The editor hides a control that cannot be heard in the current setting and shows the reason in its place (`web/editor/layout.js` `voiceWhy`).
 The unit itself shows every VOICE card all the time; nothing on the unit changed.

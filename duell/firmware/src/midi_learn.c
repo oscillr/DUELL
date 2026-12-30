@@ -64,7 +64,10 @@ static const char *const MAP_ACT_NAME[MAP_T_ACT_END - MAP_T_MORPH] = {
 static const char *const MAP_X_NAME[NX] = {"ROUTE", "LINK", "TWIN KEY TRK", "ENV TO TWIN CUTOFF", "LFO 1 TO TWIN CUTOFF", "LFO 2 TO TWIN CUTOFF", "SUB LEVEL",
                                            "SUB OCTAVE", "SUB WAVE", "ANALOG DRIFT", "CYCLE MODE", "CYCLE RISE", "CYCLE FALL", "CYCLE CURVE",
                                            "CYCLE SYNC", "AMP ENV TO SATURATION", "FILTER ENV TO FILTER BLEND", "FILTER ENV TO FILTER DRIVE", "FILTER ENV TO MULTI RES", "CYCLE TO TWIN CUTOFF", "CYCLE TO PAN", "CYCLE TO PITCH",
-                                           "LFO 2 TO TWIN RES", "LFO 2 TO MULTI MODE", "LFO 2 TO FILTER BLEND", "LFO 1 LEVEL", "LFO 2 LEVEL", "STRUM", "SUB CLEAN", "BASS GUARD", "UNISON"};
+                                           "LFO 2 TO TWIN RES", "LFO 2 TO MULTI MODE", "LFO 2 TO FILTER BLEND", "LFO 1 LEVEL", "LFO 2 LEVEL", "STRUM", "SUB CLEAN", "BASS GUARD", "UNISON",
+                                           "-", "OSC 1 WAVE", "OSC 2 WAVE", "OSC 3 WAVE", "SYNC / RING", "DRIVE", "NOISE COLOR", "NOISE LEVEL",
+                                           "SLOT 9 SOURCE", "SLOT 9 DESTINATION", "SLOT 9 AMOUNT", "SLOT 10 SOURCE", "SLOT 10 DESTINATION", "SLOT 10 AMOUNT",
+                                           "SLOT 11 SOURCE", "SLOT 11 DESTINATION", "SLOT 11 AMOUNT", "SLOT 12 SOURCE", "SLOT 12 DESTINATION", "SLOT 12 AMOUNT"};
 static void map_name(uint32_t l, char *b)
 {
     uint32_t code = MAP_TARGET(l), k = MAP_WHO(l) == MAP_W_LEARNED ? MAP_RULE(l) : MAP_RULE(l) == MAP_R_PART1 ? 0u : MAP_RULE(l) == MAP_R_PART2 ? 1u : trk_index(TSEL);
@@ -125,8 +128,9 @@ static void map_target_info(uint32_t code, const track_t *t, map_info_t *r)
         }
     } else if (code >= XW_BASE && code < XW_BASE + NX) {
         uint32_t k = code - XW_BASE;
-        r->kind = k == X_ROUTE || k == X_LINK || k == X_CYMODE || k == X_CYSYNC || k == X_BGUARD ? MAP_K_SWITCH : k == X_SUBOCT || k == X_SUBWAVE || k == X_UNI ? MAP_K_STEPPED : MAP_K_CONTINUOUS;
-        r->inert = k >= NX || (k <= X_LFO2 && !t->p[P_TWTYPE]) || (k == X_E2BLD || k == X_E2DRV || k == X_CYCUT2 || k == X_L2RES2 || k == X_L2BLD ? !t->p[P_TWTYPE] : 0) || (((k >= X_SUBOCT && k <= X_SUBWAVE) || k == X_SUBCLEAN) && !XV(t, X_SUBLVL)) || card_hidden_vp(&XV(t, k));
+        r->kind = k == X_ROUTE || k == X_LINK || k == X_CYMODE || k == X_CYSYNC || k == X_BGUARD ? MAP_K_SWITCH : k == X_SUBOCT || k == X_SUBWAVE || k == X_UNI || (k >= X_OW1 && k <= X_OSYNC) ? MAP_K_STEPPED : MAP_K_CONTINUOUS;
+        r->inert = k >= NX || (k <= X_LFO2 && !t->p[P_TWTYPE]) || (k == X_E2BLD || k == X_E2DRV || k == X_CYCUT2 || k == X_L2RES2 || k == X_L2BLD ? !t->p[P_TWTYPE] : 0) || (((k >= X_SUBOCT && k <= X_SUBWAVE) || k == X_SUBCLEAN) && !XV(t, X_SUBLVL)) || (X_ANALOG(k) && ENGINES[eng_idx(t->eng_req)] != &ENG_ANALOG) ||
+                   (k == X_NCOL && !XV(t, X_NLVL)) || card_hidden_vp(&XV(t, k));
     } else if (code >= MAP_T_G0 && code < MAP_T_G0 + G_COUNT) {
         const param_desc_t *d = &GP[code - MAP_T_G0];
         r->kind = d->fmt == F_ENUM ? MAP_K_STEPPED : MAP_K_CONTINUOUS;
@@ -211,6 +215,20 @@ static void map_sanitize(void)
         midi_map[cc] = (uint16_t)l;
     }
     midi_map_ready = 1;
+}
+static uint8_t map_old;
+static void map_analog(const uint8_t *was)
+{
+    static const uint8_t TO[7] = {XW_BASE + X_OW1, P_E3, P_E4, XW_BASE + X_NLVL, P_E7, P_E5, XW_BASE + X_ODRV};
+    uint32_t cc, l, k, w;
+    for (cc = 0; map_old && cc < MAP_N; cc++) {
+        l = midi_map[cc];
+        k = MAP_TARGET(l) - P_E0;
+        w = was[MAP_WHO(l) == MAP_W_LEARNED ? MAP_RULE(l) & 1u : MAP_RULE(l) == MAP_R_PART2];
+        if (k < 7u && !MAP_IS_LOCKED(l) && (w == ENGI_ANALOG + 1u || (w == ENGI_TRIO + 1u && !k)))
+            midi_map[cc] = (uint16_t)((l & ~0x3FFu) | TO[k]);
+    }
+    map_old = 0;
 }
 static void map_merge_new(void)
 {

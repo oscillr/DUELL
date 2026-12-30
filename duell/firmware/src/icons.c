@@ -186,8 +186,6 @@ static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_LFO_WAVE;
     if (d == &TP[P_ARATE])
         return ICON_DIVISION;
-    if (d->names == N_TRIO_MODE)
-        return ICON_CUTOFF;
     if (d == &TP[P_TWTYPE] || d == &TP[P_FREEC] || d == &TP[P_FREED])
         return ICON_CUTOFF;
     if (d == &TP[P_DKRATE])
@@ -240,7 +238,7 @@ static uint32_t engine_icon(const char *name)
     static const icon_map_t M[] = {
         {"ANALOG", ICON_WAVE},
         {"PHASE", ICON_PHASE}, {"LOFI", ICON_BITS},
-        {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
+        {"VOICE", ICON_MOUTH}, {"WHEEL", ICON_DRAWBAR},
         {"PHYS", ICON_PHYS},
         {"NOISE", ICON_NOISE},
         {"FM6", ICON_MOD},

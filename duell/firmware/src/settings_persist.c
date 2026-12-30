@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 static void settings_defaults(uint8_t *s)
 {
+    if (!(s[23] & MULTI_SETS_BIT)) {
+        s[23] = (uint8_t)(s[23] | MULTI_SETS_BIT);
+        s[24] = (uint8_t)(s[24] | PREF_MODE_RECALL >> 16);
+    }
     if (s[24] & (PREF_DEFAULTS >> 16))
         return;
     s[30] = (uint8_t)(s[30] | PREF_ACCEL | PREF_SERIAL_OFF);
@@ -50,6 +54,16 @@ static int settings_import(persist_t *p, int n)
         p->favorites.defaults[15][27] = 0;
     if (p->favorites.defaults[15][11] > CAT_N + 14u)
         p->favorites.defaults[15][11] = 0;
+    {
+        uint8_t *a = p->favorites.defaults[ENGI_ANALOG], *o = p->favorites.defaults[ENGI_TRIO];
+        uint32_t f;
+        for (f = 0; f < 12u; f++)
+            if (o[f >> 3] >> (f & 7u) & 1u)
+                a[(20u + f) >> 3] |= (uint8_t)(1u << ((20u + f) & 7u));
+        memset(o, 0, sizeof p->favorites.defaults[ENGI_TRIO]);
+        if (p->favorites.defaults[15][11] == CAT_N + ENGI_TRIO)
+            p->favorites.defaults[15][11] = CAT_N + ENGI_ANALOG;
+    }
     p->magic = PERSIST_MAGIC;
     cmp_set = p->rsv;
     p->palette = palette_to_stored(palette_from_stored(p->palette));
@@ -68,6 +82,7 @@ static int settings_import(persist_t *p, int n)
     if (p->favorites.defaults[14][0] == MAP_REC_VER) {
         memcpy(midi_map, p->map, sizeof midi_map);
         map_sanitize();
+        map_old = !(p->favorites.defaults[14][1] & 2u);
         if (p->favorites.defaults[14][2] != MIDI_MAP_DEFAULTS_REV)
             map_merge_new();
     } else {
@@ -88,7 +103,7 @@ static void settings_export(persist_t *p)
     favorites.defaults[15][25] = 1u;
     (void)map_line(0);
     favorites.defaults[14][0] = MAP_REC_VER;
-    favorites.defaults[14][1] = memcmp(midi_map, MIDI_MAP_DEFAULTS, sizeof midi_map) != 0;
+    favorites.defaults[14][1] = (memcmp(midi_map, MIDI_MAP_DEFAULTS, sizeof midi_map) != 0) | 2u;
     favorites.defaults[14][2] = MIDI_MAP_DEFAULTS_REV;
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif

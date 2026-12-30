@@ -355,6 +355,10 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 static const int8_t MAP_XRANGE[NX][2] = {
     {0, 1}, {0, 1}, {-63, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {0, 127}, {0, 2}, {0, 3}, {0, 127}, {0, 1}, {0, 127}, {0, 127}, {-64, 63}, {0, 1},
     {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {-64, 63}, {0, 127}, {0, 127}, {0, 100}, {0, 127}, {0, 1}, {0, 3},
+    {0, 0}, {0, 8}, {0, 8}, {0, 8}, {0, 3}, {0, 127}, {0, 127}, {0, 127},
+#define MSL {0, NELEM(N_MSRC) - 1}, {0, NELEM(N_MDST) - 1}, {-64, 63}
+    MSL, MSL, MSL, MSL,
+#undef MSL
 };
 static void midi_xv_set(track_t *t, uint32_t slot, uint32_t value)
 {
@@ -364,14 +368,35 @@ static void midi_xv_set(track_t *t, uint32_t slot, uint32_t value)
         midi_moved_set(XW_BASE + slot, trk_index(t));
     }
 }
+static void midi_glob_put(uint32_t g, int32_t v)
+{
+    if (song.g[g] != v) {
+        song.g[g] = (int16_t)v;
+        midi_moved_set(MAP_T_G0 + g, 0u);
+    }
+}
+static __attribute__((noinline)) void midi_glob_late(void)
+{
+    uint32_t k;
+    for (k = 0; k < MG_NB; k++)
+        if ((mod_glate_m >> k) & 1u)
+            midi_glob_put(MG_ID[k], mod_glate[k]);
+    mod_glate_m = 0;
+}
 static void midi_glob_set(uint32_t g, uint32_t value)
 {
     const param_desc_t *d = &GP[g];
     int32_t v = d->min + ((int32_t)value * (d->max - d->min) + 63) / 127;
-    if (d->max > d->min && song.g[g] != v) {
-        song.g[g] = (int16_t)v;
-        midi_moved_set(MAP_T_G0 + g, 0u);
-    }
+    uint32_t k;
+    if (d->max <= d->min)
+        return;
+    for (k = 0; k < MG_NB && mgs.on; k++)
+        if (MG_ID[k] == g) {
+            mod_glate[k] = (int16_t)v;
+            mod_glate_m |= (uint8_t)(1u << k);
+            return;
+        }
+    midi_glob_put(g, v);
 }
 
 static volatile uint8_t *const ml_io;

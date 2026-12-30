@@ -50,6 +50,17 @@ static void st_led_snapshot(void)
     }
 }
 #endif
+static int st_erase_hw(uint32_t off, uint32_t *took)
+{
+#if FL_LED_STEPS
+    st_led_snapshot();
+    fl_led_c0 = fm1__tick_col;
+    return fl_erase4k_led(off, took);
+#else
+    fm1__led_lines(0);
+    return FL_FAR(fl_erase4k_ram)(off, took);
+#endif
+}
 static int st_erase(uint32_t off)
 {
     uint32_t took = 0, f;
@@ -62,14 +73,7 @@ static int st_erase(uint32_t off)
     st_duck_begin();
     f = irq_save();
     audio_silence();
-#if FL_LED_STEPS
-    st_led_snapshot();
-    fl_led_c0 = fm1__tick_col;
-    rc = fl_erase4k_led(off, &took);
-#else
-    fm1__led_lines(0);
-    rc = FL_FAR(fl_erase4k_ram)(off, &took);
-#endif
+    rc = st_erase_hw(off, &took);
     irq_restore(f);
     st_duck_end();
     felucca_dbg.erase_last_us = took;

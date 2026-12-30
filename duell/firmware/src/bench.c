@@ -45,7 +45,6 @@ typedef struct {
 #define E_PHASE 3u
 #define E_LOFI 4u
 #define E_VOICE 6u
-#define E_TRIO 7u
 #define E_WHEEL 8u
 #define E_PHYS 10u
 #define E_NOISE 12u
@@ -71,7 +70,6 @@ static const bench_scn_t BENCH_SCN[] BENCH_RO = {
     VX("PHASE 1", E_PHASE, 1, "voice/PHASE"), VX("PHASE 4", E_PHASE, 4, 0),
     VX("LOFI 1", E_LOFI, 1, "voice/LOFI"), VX("LOFI 4", E_LOFI, 4, 0),
     VX("VOICE 1", E_VOICE, 1, "voice/VOICE"), VX("VOICE 4", E_VOICE, 4, 0),
-    VX("TRIO 1", E_TRIO, 1, "voice/TRIO"), VX("TRIO 4", E_TRIO, 4, 0),
     VX("WHEEL 1", E_WHEEL, 1, "voice/WHEEL"), VX("WHEEL 4", E_WHEEL, 4, 0),
     VX("PHYS 1", E_PHYS, 1, "voice/PHYS"), VX("PHYS 4", E_PHYS, 4, 0),
     VX("NOISE 1", E_NOISE, 1, "voice/NOISE"), VX("NOISE 4", E_NOISE, 4, 0),
@@ -1284,7 +1282,7 @@ static BENCH_FN void bench_reset_phases(void)
     dlyev_clear();
     for (p = 0; p < NLIVE; p++)
         memset(eqs[p].s, 0, sizeof eqs[p].s);
-    lim_env = lim_env_r = LIM_T;
+    lim_env = lim_env_r = LIM_T, lim_h = lim_h_r = 0;
     sw_a = SW_ONE, sw_b = 0, sw_em = sw_es = 0, sw_g = 4096;
     memset(&bm, 0, sizeof bm);
     memset(&cmp, 0, sizeof cmp);
@@ -1504,7 +1502,7 @@ static BENCH_FN void bench_half(void)
 static BENCH_FN uint32_t bench_uac(uint32_t k)
 {
 #if defined(FELUCCA_UAC) && FELUCCA_UAC && !defined(BENCH_HOST)
-    return k == 0u ? (uac.r48 ? 48000u : 44100u) : k == 1u ? uac.underruns : k == 2u ? uac.overruns : k == 3u ? uac.missed : uac.stalls;
+    return k == 0u ? 44100u : k == 1u ? uac.underruns : k == 2u ? uac.overruns : k == 3u ? uac.missed : uac.stalls;
 #else
     return k == 0u ? 44100u : 0u;
 #endif

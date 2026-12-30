@@ -24,6 +24,7 @@ def main(argv):
     snd = fm.sounds()
     fm.resolve(snd)
     by_idx = {(s["engine"], s["idx"]): s["name"] for s in snd}
+    by_idx.update({("TRIO", k): by_idx[("ANALOG", 20 + k)] for k in range(12)})
     P = fm.p_ids()
     multis = sorted(fm.MULTIS, key=lambda m: m["slot"])
     recs = []

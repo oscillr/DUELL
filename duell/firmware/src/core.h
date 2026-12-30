@@ -30,8 +30,9 @@ _Static_assert(NSHOWN <= NPART, "core.h: NSHOWN parts are shown, NPART parts exi
 #define NENGINES 15
 #define ENGI_ANALOG 0u
 #define ENGI_WAVE 14u
-#define ENGI_RETIRED(e) ((e) == 1u || (e) == 4u || (e) == 8u || (e) == 10u || (e) == 13u)
-#define NENG_RETIRED 5
+#define ENGI_TRIO 6u
+#define ENGI_RETIRED(e) ((e) == 1u || (e) == 4u || (e) == ENGI_TRIO || (e) == 8u || (e) == 10u || (e) == 13u)
+#define NENG_RETIRED 6
 #define NENG_SHOWN (NENGINES - NENG_RETIRED)
 #define UP_SLOTS 128u
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
@@ -260,7 +261,7 @@ typedef struct {
     int16_t prev;
 } lfo_t;
 
-enum { MX_LWAVE, MX_L2WAVE, MX_FTYPE, MX_SLOPE, MX_E0, MX_N = MX_E0 + 8 };
+enum { MX_LWAVE, MX_L2WAVE, MX_FTYPE, MX_SLOPE, MX_E0, MX_OW1 = MX_E0 + 8, MX_N = MX_OW1 + 3 };
 typedef struct {
     uint8_t on;
     uint8_t b[MX_N];
@@ -325,7 +326,9 @@ typedef struct {
     uint8_t atgt;
     uint8_t ufilt;
 } engine_t;
-enum { ATG_NONE, ATG_ANALOG, ATG_TRIO, ATG_FM6, ATG_KINDS };
+#define PE_N 13u
+#define PE_ID(i) ((i) < 8u ? P_E0 + (i) : XW_BASE + X_OW1 + (i) - 8u)
+enum { ATG_NONE, ATG_ANALOG, ATG_FM6, ATG_KINDS };
 
 enum { ST_NOTE, ST_TIE, ST_REST };
 #define SF_ACCENT 1u
@@ -377,7 +380,7 @@ _Static_assert(sizeof(motion_store_t) == 388u, "motion disk layout (FUN10)");
 #define PS_SLOTS 32u
 #define MU_SLOTS 16u
 
-#define NMSLOT 8u
+#define NMSLOT 12u
 #define MOD_NK 32u
 typedef struct {
     uint8_t on;
@@ -459,7 +462,7 @@ typedef struct track {
     uint8_t mf;
     int16_t armp, aholdp;
     uint8_t xf_on, xf;
-    int16_t pe_old[8];
+    int16_t pe_old[PE_N];
     uint8_t xp_n, xp_note[4], xp_vel[4];
     uint8_t mw, at;
     uint8_t ex_off;
@@ -475,8 +478,10 @@ typedef struct track {
     uint32_t esk[3], esk2[3];
     uint32_t rngs;
     int32_t m_cycle, f2add;
-    uint8_t f2m, cym, cy;
+    uint16_t f2m, cym;
+    uint8_t cy;
     uint8_t vrm;
+    uint8_t rsv_sz[4];
 } track_t;
 _Static_assert(P_EQLG == PL_ED_FX && P_M5SRC == PL_FM1_ATK && P_E2ATK == P_M8AMT + 1 && P_L2FADE == PL_FM4_LEVEL &&
                P_L2SYNC == PL_LN0 && P_EQMQ == PL_LN7 && P_EQMQ + 1 == P_LSYNC && P_ESYNC + 3 == P_DKCRV && P_DKRLS + 1 == P_DKSRC && P_DKTHR + 1 == P_E2FLT && P_L2SHP + 1 == P_E0 && P_E0 == 119 && P_COUNT == 127,
@@ -484,7 +489,7 @@ _Static_assert(P_EQLG == PL_ED_FX && P_M5SRC == PL_FM1_ATK && P_E2ATK == P_M8AMT
 _Static_assert(P_LWAVE == P_LRATE + 1 && P_LFADE == P_LRATE + 3 && P_LPOL == P_LSYNC + 2 && P_L2WAVE == P_L2RATE + 1 &&
                P_L2FADE == P_L2RATE + 3 && P_L2POL == P_L2SYNC + 2, "LFO ids in a row");
 _Static_assert(sizeof(track_t) % 16u == 0, "track_t: a multiple of 16 bytes (a cheap trk[] index on the target)");
-_Static_assert(P_COUNT < XW_BASE && EXT_P_LEN == 159, "ext.h: the grown p[] (P_COUNT 127, a gap at 127, NX slots)");
+_Static_assert(P_COUNT < XW_BASE && EXT_P_LEN == 179, "ext.h: the grown p[] (P_COUNT 127, a gap at 127, NX slots)");
 _Static_assert(P_COUNT <= MOTION_ESC && XW_BASE == MOTION_ESC + 1u, "no real parameter id is 127 (MOTION_ESC, the reserved extension escape); the slots' wide ids start at 128");
 #define DUELL_EXT_TYPES_DONE
 #include "ext.h"

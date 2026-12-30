@@ -1,42 +1,29 @@
-# DUELL 1.6.2
+# DUELL 1.7
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.6.2 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.7 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
 
-## Changed in 1.6.2
-- UNISON goes up to 4x and 5x in MONO and LEGATO: one note on 4 or 5 voices. Patches saved with MAX play as 5x.
+## New in 1.7
+- **THREE OSCILLATORS.** The ANALOG engine has three oscillators, each with its own wave and level. Tune OSC 2 and OSC 3 to any interval. SYNC, RING and DRIVE make them rougher.
+- **NOISE EVERYWHERE.** Put white, pink or brown noise under any engine. It goes through the same filters and envelope as the rest of the sound.
+- **BIGGER MATRIX.** More slots for each part, and new destinations: OSC MIX, OSC DRIVE, NOISE LEVEL and NOISE COLOR.
 
-## Changed in 1.6.1
-- ANALOG WARMTH colours the sound in every MODE, DUEL included.
-- AVAILABLE VOICES counts every effect, so every note it shows plays, on the fullest patches too. With several effects on, the number can be 1 to 3 notes lower.
+## Changed in 1.7
+- The filters are in tune in the bass.
+- LFOs, envelopes and GLIDE move the pitch smoothly.
+- Loud bass is cleaner.
+- DELAY and CHORUS overload softly.
+- A multi brings its own MODE, XFADE and SPLIT. SETTINGS > PLAYING > MULTI LOAD keeps yours.
+- PHYSICAL plays more notes.
+- AVAILABLE VOICES counts DELAY.
+- USB recording runs at 44.1 kHz.
 
-## New in 1.6
-- **SELF-OSCILLATION.** Turn RES up to 100 % and the filter whistles a clean tone of its own, on the MULTI FILTER and on the TWIN FILTER. CUTOFF sets its pitch.
-- **WAVEFOLD.** A new wave for the ANALOG engine, with its own FOLD control: from a soft triangle to bright, metallic folds.
-- **UNISON CHORDS.** UNISON 2x and 3x thicken every note you play, in POLY, MONO and LEGATO. 4x and 5x stack 4 or 5 voices on one note in MONO and LEGATO. UNISON DETUNE spreads them.
-- **MORE BASS.** BASS GUARD keeps the low end under the LADDER and COMB filters. CLEAN sends the SUB OSC around both filters.
+Saved patches, multis and settings stay. Patches made with TRIO play on ANALOG. A patch saved in 1.7 shows as an empty slot in earlier versions.
 
-## Changed in 1.6
-- In a chord every note moves on its own: velocity, key, random and the envelopes shape each note wherever the matrix sends them, PAN and SATURATION included. With TRIGGER at EACH NOTE, every note starts its own LFO.
-- The sequencer plays its steps FORWARD, REVERSE, PING-PONG or in RANDOM order.
-- SMK-37: the MORPH page has PATCH, FILTER MACRO, MULTI RES and UNDO for both parts.
-- Turning a knob while you play stays smooth: LEVEL, the engine controls, FLANGER DEPTH and the COMB filter included.
-- When MIDI moves a value, the header shows its name and the value.
-- Many patches have a newly set MULTI FILTER, and #81 is DX REBIRTH.
-- A page for playing DUELL from an Akai MPC or Force, or a Novation Circuit Tracks: <https://oscillr.github.io/DUELL/midi/>.
-- The matrix has pitch bend and the sustain pedal as sources, and ANALOG DRIFT as a destination.
-- MIDI START/STOP decides whether other devices start and stop DUELL.
-- REC as the HOLD switch holds both parts in every MODE.
-- With ALGORITHM at BOTH, PRESETS asks which part you mean.
-- MORPH glides the sound and leaves the switches where you set them.
-- RES of the MULTI FILTER and the TWIN FILTER rises evenly over the whole knob.
-
-Saved patches, multis and settings stay.
-
-Everything since 1.5 is in the [changelog](https://github.com/oscillr/DUELL/blob/main/CHANGELOG.md).
+Everything since 1.6 is in the [changelog](https://github.com/oscillr/DUELL/blob/main/CHANGELOG.md).
 
 ## Read this before you flash
 - **Install at your own risk.** Back up first. No warranty (GPL-3.0). Use a data USB cable straight into the computer and never interrupt the write.
@@ -47,10 +34,10 @@ Everything since 1.5 is in the [changelog](https://github.com/oscillr/DUELL/blob
 ## Assets
 | File | What |
 |---|---|
-| `duell-1.6.2.fwsc` | the FM-1 package (the installer page loads this one) |
-| `duell-1.6.2-smk37-pro.fwsc` | the SMK-37 Pro package |
-| `duell-1.6.2-smk37-elite.fwsc` | the SMK-37 Elite package |
-| `duell-1.6.2-smk37-mke.fwsc` | the MKE-P37 package |
+| `duell-1.7.fwsc` | the FM-1 package (the installer page loads this one) |
+| `duell-1.7-smk37-pro.fwsc` | the SMK-37 Pro package |
+| `duell-1.7-smk37-elite.fwsc` | the SMK-37 Elite package |
+| `duell-1.7-smk37-mke.fwsc` | the MKE-P37 package |
 | `SHA256SUMS` | checksums |
 
 `SHA256SUMS` on the release page lists the checksum of each package.

@@ -153,11 +153,7 @@ static __attribute__((noinline)) uint32_t BUS_FN(rev_byp)(const int32_t *rev_in,
 
 static inline const int32_t *BUS_FN(rev_locut)(const int32_t *in, uint32_t n) { return rev_locut_p(&BUS_SELF, in, n); }
 
-static inline void BUS_FN(cho_glide)(int32_t cdepth, int32_t *cdq, int32_t *cst) { cho_glide_p(&BUS_SELF, cdepth, cdq, cst); }
-
-static inline int32_t BUS_FN(cho_tap)(uint32_t ph, int32_t cdq, uint32_t cw, int32_t *lp) { return cho_tap_p(&BUS_SELF, ph, cdq, cw, lp); }
 _Static_assert(CTL < 75, "fx_bus.c cho_write: a block must be shorter than the chorus's shortest read");
-static inline void BUS_FN(cho_write)(const int32_t *in, uint32_t n, uint32_t cw) { cho_write_p(&BUS_SELF, in, n, cw); }
 
 #ifdef CHO_SKIP_STATS
 static uint32_t BUS_FN(cho_skipped);
@@ -179,113 +175,6 @@ static __attribute__((noinline)) void BUS_FN(cho_zrun)(const int32_t *cho_in, ui
     BUS_FX.cho_z = (uint16_t)z;
 }
 
-#ifndef DX_STEP
-#define DX_STEP 64
-static uint32_t dly_time(fxs_t *f, uint32_t dl)
-{
-    if (!f->dx_g && dl != f->dx_c) {
-        if (f->dx_c)
-            f->dx_o = f->dx_c, f->dx_g = 32768;
-        f->dx_c = dl;
-    }
-    return f->dx_c;
-}
-#endif
-static inline void BUS_FN(dm_next)(uint32_t dmask, uint32_t dl, uint32_t pp, int32_t *o) { dm_next_p(&BUS_SELF, dmask, dl, pp, o); }
-static inline __attribute__((always_inline)) void BUS_FN(dly_mod_body)(uint32_t dmask, uint32_t dl, const int32_t *cho_in, const int32_t *dly_in,
-                                                      int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd, uint32_t fade)
-{
-    uint32_t i, st = dsd != 0, w = BUS_FX.dly_w, ppos, qpos, pstep, qstep;
-    int32_t dms, fbs, dmix = dly_glide(BUS_SPLITB, 0, &dms), fb = dly_glide(BUS_SPLITB, 1, &fbs), col = dly_col(BUS_SPLITB);
-    int32_t cdepth = SV_CDEP, xl = BUS_FX.dm_xl, xr = BUS_FX.dm_xr, o[2], sl, sr, cdq, cst;
-    uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL, cw = BUS_FX.cho_w, cph = BUS_FX.cho_ph;
-    int32_t xg = fade ? BUS_FX.dx_g : 0;
-    uint32_t od = (BUS_FX.dx_o - dl) << 16;
-    BUS_FN(dm_next)(dmask, dl, pp, o);
-    sl = o[0], sr = o[1];
-    BUS_FN(cho_glide)(cdepth, &cdq, &cst);
-    BUS_FN(cho_write)(cho_in, n, cw);
-    ppos = (w << 16) - (dl << 16) - (uint32_t)(xl + sl);
-    pstep = 65536u - (uint32_t)sl;
-    qpos = (w << 16) - ((pp ? dl << 1 : dl) << 16) - (uint32_t)(xr + sr);
-    qstep = 65536u - (uint32_t)sr;
-    for (i = 0; i < n; i++) {
-        int32_t y = 0, a, b, r, x;
-        cph += cinc;
-        cdq += cst;
-        {
-            int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw, &BUS_FX.cho_lpl);
-            if (st) {
-                int32_t cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw, &BUS_FX.cho_lpr), cs = (cl - cr) >> 1;
-                y += (cl + cr) >> 1;
-                mix_l[i] += cs;
-                mix_r[i] -= cs;
-            } else {
-                y += cl;
-            }
-        }
-        cw++;
-        dmix += dms, fb += fbs;
-        if (pp) {
-            int32_t yl, yr;
-            a = dly_tap(BUS_DLY, dmask, ppos);
-            b = dly_tap(BUS_DLY, dmask, qpos);
-            if (xg) {
-                a += mulq15(dly_tap(BUS_DLY, dmask, ppos - od) - a, xg);
-                b += mulq15(dly_tap(BUS_DLY, dmask, qpos - 2u * od) - b, xg);
-            }
-            BUS_FX.dly_lp += mulq15(b - BUS_FX.dly_lp, col);
-            r = mulq15(BUS_FX.dly_lp, fb);
-            BUS_DLY[w & dmask] = (int16_t)clamp((dly_in[i] >> 1) + mulq15r(r, fb), -32768, 32767);
-            yl = mulq15(a << 1, dmix);
-            yr = mulq15(r << 1, dmix);
-            y += (yl + yr) >> 1;
-            dsd[i] = (yl - yr) >> 1;
-        } else if (st) {
-            a = dly_tap(BUS_DLY, dmask, ppos);
-            b = dly_tap(BUS_DLY, dmask, qpos);
-            if (xg) {
-                a += mulq15(dly_tap(BUS_DLY, dmask, ppos - od) - a, xg);
-                b += mulq15(dly_tap(BUS_DLY, dmask, qpos - od) - b, xg);
-            }
-            x = (a + b) >> 1;
-            BUS_FX.dly_lp += mulq15(x - BUS_FX.dly_lp, col);
-            BUS_DLY[w & dmask] = (int16_t)clamp((dly_in[i] >> 1) + mulq15r(BUS_FX.dly_lp, fb), -32768, 32767);
-            y += mulq15(x << 1, dmix);
-            r = mulq15(a - b, dmix);
-            mix_l[i] += r;
-            mix_r[i] -= r;
-        } else {
-            x = dly_tap(BUS_DLY, dmask, ppos);
-            if (xg)
-                x += mulq15(dly_tap(BUS_DLY, dmask, ppos - od) - x, xg);
-            BUS_FX.dly_lp += mulq15(x - BUS_FX.dly_lp, col);
-            BUS_DLY[w & dmask] = (int16_t)clamp((dly_in[i] >> 1) + mulq15r(BUS_FX.dly_lp, fb), -32768, 32767);
-            y += mulq15(x << 1, dmix);
-        }
-        xg = xg > DX_STEP ? xg - DX_STEP : 0;
-        w++;
-        ppos += pstep;
-        qpos += qstep;
-        wet[i] = y;
-    }
-    BUS_FX.cho_w = cw;
-    BUS_FX.cho_ph = cph;
-    BUS_FX.dly_w = w;
-    if (fade)
-        BUS_FX.dx_g = xg;
-    BUS_FX.dm_xl = xl + sl * (int32_t)n;
-    BUS_FX.dm_xr = xr + sr * (int32_t)n;
-}
-static __attribute__((noinline)) void BUS_FN(dly_modx)(uint32_t dmask, uint32_t dl, const int32_t *cho_in, const int32_t *dly_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
-{
-    BUS_FN(dly_mod_body)(dmask, dl, cho_in, dly_in, wet, n, pp, dsd, 1u);
-}
-static __attribute__((noinline, unused)) void BUS_FN(dly_mod)(uint32_t dmask, uint32_t dl, const int32_t *cho_in, const int32_t *dly_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
-{
-    BUS_FN(dly_mod_body)(dmask, dl, cho_in, dly_in, wet, n, pp, dsd, 0);
-}
-
 static inline void BUS_FN(fx_buses_m)(uint32_t dmask, uint32_t dl, const int32_t *cho_in, const int32_t *dly_in,
                                       const int32_t *rev_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
 {
@@ -293,31 +182,15 @@ static inline void BUS_FN(fx_buses_m)(uint32_t dmask, uint32_t dl, const int32_t
     uint32_t i;
     int32_t xg = BUS_FX.dx_g;
     int32_t dms, fbs, dmix = dly_glide(BUS_SPLITB, 0, &dms), fb = dly_glide(BUS_SPLITB, 1, &fbs), col = dly_col(BUS_SPLITB);
-    int32_t cdepth = SV_CDEP, rt, cdq, cst;
-    uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL, st = dsd != 0;
-    uint32_t cw = BUS_FX.cho_w, cph = BUS_FX.cho_ph, cz = BUS_FX.cho_zs;
+    int32_t rt;
     dl = dt;
-    BUS_FN(cho_glide)(cdepth, &cdq, &cst);
-    if (!cz)
-        BUS_FN(cho_write)(cho_in, n, cw);
+#ifdef CHO_SKIP_STATS
+    if (BUS_FX.cho_zs)
+        BUS_FN(cho_skipped)++;
+#endif
+    cho_run_p(&BUS_SELF, cho_in, wet, n, dsd != 0);
     for (i = 0; i < n; i++) {
-        int32_t y = 0, x, r;
-        if (!cz) {
-            cph += cinc;
-            cdq += cst;
-            {
-                int32_t cl = BUS_FN(cho_tap)(cph, cdq, cw, &BUS_FX.cho_lpl);
-                if (st) {
-                    int32_t cr = BUS_FN(cho_tap)(cph + CHO_OFF, cdq, cw, &BUS_FX.cho_lpr), cs = (cl - cr) >> 1;
-                    y += (cl + cr) >> 1;
-                    mix_l[i] += cs;
-                    mix_r[i] -= cs;
-                } else {
-                    y += cl;
-                }
-            }
-            cw++;
-        }
+        int32_t y = wet[i], x, r;
         dmix += dms, fb += fbs;
         if (pp) {
             int32_t x2 = BUS_DLY[(BUS_FX.dly_w - 2u * dl) & dmask], yl, yr;
@@ -330,7 +203,7 @@ static inline void BUS_FN(fx_buses_m)(uint32_t dmask, uint32_t dl, const int32_t
             BUS_FX.dly_lp += mulq15(x2 - BUS_FX.dly_lp, col);
             r = mulq15(BUS_FX.dly_lp, fb);
             BUS_DLY[BUS_FX.dly_w & dmask] =
-                (int16_t)clamp((dly_in[i] >> 1) + mulq15r(r, fb), -32768, 32767);
+                (int16_t)dly_lim((dly_in[i] >> 1) + mulq15r(r, fb));
             BUS_FX.dly_w++;
             yl = mulq15(x << 1, dmix);
             yr = mulq15(r << 1, dmix);
@@ -344,23 +217,14 @@ static inline void BUS_FN(fx_buses_m)(uint32_t dmask, uint32_t dl, const int32_t
             }
             BUS_FX.dly_lp += mulq15(x - BUS_FX.dly_lp, col);
             BUS_DLY[BUS_FX.dly_w & dmask] =
-                (int16_t)clamp((dly_in[i] >> 1) + mulq15r(BUS_FX.dly_lp, fb), -32768, 32767);
+                (int16_t)dly_lim((dly_in[i] >> 1) + mulq15r(BUS_FX.dly_lp, fb));
             BUS_FX.dly_w++;
             y += mulq15(x << 1, dmix);
         }
         wet[i] = y;
     }
-    if (cz) {
-        cw += n;
-        cph += cinc * n;
-#ifdef CHO_SKIP_STATS
-        BUS_FN(cho_skipped)++;
-#endif
-    }
     BUS_FX.dx_g = xg;
     BUS_FX.cho_zs = 0;
-    BUS_FX.cho_w = cw;
-    BUS_FX.cho_ph = cph;
     rt = song.g[G_RTYPE];
     rt = rt >= 1 && rt <= 5 ? rt : 0;
     BUS_HL.side = 0;
@@ -391,10 +255,11 @@ static __attribute__((noinline)) void BUS_FN(fx_buses_mod)(uint32_t dmask, uint3
                                                            const int32_t *rev_in, int32_t *wet, uint32_t n, uint32_t pp, int32_t *dsd)
 {
     dl = dly_time(&BUS_FX, dl);
-    if (BUS_SPLITB || BUS_FX.dx_g)
-        BUS_FN(dly_modx)(dmask, dl, cho_in, dly_in, wet, n, pp, dsd);
+    cho_run_p(&BUS_SELF, cho_in, wet, n, dsd != 0);
+    if (BUS_FX.dx_g)
+        dly_modx_p(&BUS_SELF, dmask, dl, dly_in, wet, n, pp, dsd);
     else
-        BUS_FN(dly_mod)(dmask, dl, cho_in, dly_in, wet, n, pp, dsd);
+        dly_mod_p(&BUS_SELF, dmask, dl, dly_in, wet, n, pp, dsd);
     BUS_FN(rev_tail)(rev_in, wet, n);
 }
 

@@ -20,15 +20,10 @@
 #ifndef FELUCCA_UAC
 #define FELUCCA_UAC 0
 #endif
-#ifndef FELUCCA_UAC_48K
-#define FELUCCA_UAC_48K 1
-#endif
 #ifndef FELUCCA_UAC_AS_FIRST
 #define FELUCCA_UAC_AS_FIRST 1
 #endif
 #if !FELUCCA_UAC
-#undef FELUCCA_UAC_48K
-#define FELUCCA_UAC_48K 0
 #undef FELUCCA_UAC_AS_FIRST
 #define FELUCCA_UAC_AS_FIRST 0
 #endif
@@ -68,16 +63,7 @@ static struct {
 #define UA_LO 176u
 #define UA_HI 224u
 #define UAC_RATE 44100u
-#if FELUCCA_UAC_48K
-#define UA_PRIME48 218u
-#define UA_LO48 192u
-#define UA_HI48 244u
-#define UA_REND48 ((HALF_FRAMES * 160u + 146u) / 147u)
-#define UA_MAXF 49u
-_Static_assert(UA_HI48 + UA_REND48 + UA_MAXF < UA_N, "the ring holds the band, a render and a packet (48 kHz)");
-#else
 #define UA_MAXF 46u
-#endif
 #define UAC_MAXP (UA_MAXF * 4u)
 _Static_assert(UA_HI + HALF_FRAMES + UA_MAXF < UA_N, "the ring holds the band, a render and a packet");
 static uint32_t ua_ring[UA_N];
@@ -85,8 +71,6 @@ static volatile uint32_t ua_w, ua_r;
 static uint32_t ep4tx[UA_MAXF] __attribute__((aligned(4)));
 static struct {
     volatile uint8_t alt;
-    volatile uint8_t r48;
-    uint8_t ring48;
     volatile uint8_t go;
     volatile uint8_t flowing;
     uint8_t queued;
@@ -103,19 +87,6 @@ static struct {
     uint32_t fill_lo, fill_hi;
     uint32_t rate_sets;
 } uac;
-#if FELUCCA_UAC_48K
-#include "uac_fir.h"
-#define RS_H 32u
-_Static_assert(RS_H >= UAC_FIR_N && (RS_H & (RS_H - 1u)) == 0, "the history holds a window");
-static struct {
-    int16_t l[2u * RS_H], r[2u * RS_H];
-    uint32_t w;
-    uint32_t ph;
-#if FELUCCA_UAC_TONE
-    uint32_t tone;
-#endif
-} rs;
-#endif
 #endif
 
 static struct {
@@ -201,10 +172,7 @@ static void midi_out_event(uint32_t pkt)
 
 #define D_CFG(len, nif) 9, 2, (len) & 0xFF, (len) >> 8, (nif), 1, 0, 0x80, 50
 #define D_IAD(first, n, cls, sub, proto) 8, 0x0B, (first), (n), (cls), (sub), (proto), 0
-#if FELUCCA_UAC_48K
-#define D_FMT 14, 0x24, 2, 1, 2, 2, 16, 2, 0x44, 0xAC, 0x00, 0x80, 0xBB, 0x00,
-#define FMT_LEN 14
-#elif FELUCCA_UAC
+#if FELUCCA_UAC
 #define D_FMT 11, 0x24, 2, 1, 2, 2, 16, 1, UAC_RATE & 0xFF, (UAC_RATE >> 8) & 0xFF, UAC_RATE >> 16,
 #define FMT_LEN 11
 #else
@@ -259,7 +227,7 @@ static void midi_out_event(uint32_t pkt)
     7, 5, 0x83, 2, 64, 0, 0,
 #define CDC_LEN 66
 #define BCD_LO(cdc)                                                                                  \
-    (0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + 0x08 * FELUCCA_UAC_AS_FIRST + ((cdc) ? 0x01 + 2 * FELUCCA_USB_LAYOUT : 0))
+    (0x10 * FELUCCA_UAC + 0x08 * FELUCCA_UAC_AS_FIRST + ((cdc) ? 0x01 + 2 * FELUCCA_USB_LAYOUT : 0))
 #define D_DEV(bcdusb, cls, sub, proto, cdc)                                                          \
     18, 1, (bcdusb) & 0xFF, (bcdusb) >> 8, (cls), (sub), (proto), 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF, \
     FELUCCA_USB_PID >> 8, BCD_LO(cdc), 0x03, 1, 2, 0, 1
@@ -411,18 +379,6 @@ static void uac_stream(uint32_t alt)
         uac.fill_hi = 0;
     }
 }
-
-static void uac_rate_set(uint32_t hz)
-{
-    uint8_t r48 = FELUCCA_UAC_48K && hz >= (UAC_RATE + 48000u) / 2u;
-    if (r48 == uac.r48)
-        return;
-    uac.go = 0;
-    RING_PUBLISH();
-    uac.r48 = r48;
-    uac.acc = 0;
-    uac.pkts = uac.frames = 0;
-}
 #endif
 
 static void ep1_config(void)
@@ -554,8 +510,6 @@ static void ep0_service(void)
 #if FELUCCA_UAC
     if (uac.e0_rx) {
         uac.rate_sets++;
-        if (sie_rd(S_COUNT0) >= 3u)
-            uac_rate_set(ep0buf[0] | (uint32_t)ep0buf[1] << 8 | (uint32_t)ep0buf[2] << 16);
         uac.e0_rx = 0;
         goto ack;
     }
@@ -592,7 +546,6 @@ static void ep0_service(void)
 #if FELUCCA_UAC
         if (usb.config != 1u)
             uac_stream(0);
-        uac_rate_set(UAC_RATE);
 #endif
         goto ack;
     case 0x8008:
@@ -683,17 +636,8 @@ static void ep0_service(void)
     case 0xA282:
     case 0xA283: {
         static const uint8_t RATE[3] = {UAC_RATE & 0xFF, (UAC_RATE >> 8) & 0xFF, UAC_RATE >> 16};
-#if FELUCCA_UAC_48K
-        static const uint8_t RATE48[3] = {48000u & 0xFF, (48000u >> 8) & 0xFF, 48000u >> 16};
-#endif
         if (s[4] != 0x84u || s[3] != 1u)
             goto stall;
-#if FELUCCA_UAC_48K
-        if (s[1] == 0x83u || (s[1] == 0x81u && uac.r48)) {
-            e0_send(RATE48, 3, wlength);
-            return;
-        }
-#endif
         e0_send(RATE, 3, wlength);
         return;
     }
@@ -994,23 +938,13 @@ static __attribute__((noinline)) void uac_render_start(void)
         uac.go = 0;
         return;
     }
-    if (!uac.go || uac.ring48 != uac.r48) {
-        uint32_t r = ua_r, i, prime = UA_PRIME;
-        uac.go = 0;
-#if FELUCCA_UAC_48K
-        uac.ring48 = uac.r48;
-        if (uac.ring48) {
-            prime = UA_PRIME48;
-            for (i = 0; i < 2u * RS_H; i++)
-                rs.l[i] = rs.r[i] = 0;
-            rs.w = rs.ph = 0;
-        }
-#endif
-        for (i = 0; i < prime; i++)
+    if (!uac.go) {
+        uint32_t r = ua_r, i;
+        for (i = 0; i < UA_PRIME; i++)
             ua_ring[(r + i) & (UA_N - 1u)] = 0;
         RING_PUBLISH();
-        ua_w = r + prime;
-        uac.fill_min = prime;
+        ua_w = r + UA_PRIME;
+        uac.fill_min = UA_PRIME;
         RING_PUBLISH();
         uac.go = 1;
         return;
@@ -1028,73 +962,11 @@ static inline int32_t uac_s16(int32_t v)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
-#if FELUCCA_UAC_48K
-static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
-{
-    uint32_t w = ua_w, i, j, k = 0, h = rs.w, ph = rs.ph;
-    if (UA_N - (w - ua_r) < n + n / 8u + 2u) {
-        uac.overruns++;
-        return;
-    }
-    for (i = 0; i < n; i++) {
-        uint32_t s = h & (RS_H - 1u);
-        int16_t l = (int16_t)uac_s16(out[2u * i]), r = (int16_t)uac_s16(out[2u * i + 1u]);
-        rs.l[s] = rs.l[s + RS_H] = l;
-        rs.r[s] = rs.r[s + RS_H] = r;
-        h++;
-        s = (h - UAC_FIR_N) & (RS_H - 1u);
-        do {
-            const int16_t *x = &rs.l[s];
-            int64_t al = 0, ar = 0;
-            int32_t yl, yr;
-            if (ph < UAC_FIR_L / 2u) {
-                const int16_t *c = UAC_FIR[ph];
-                for (j = UAC_FIR_N; j; j--, x++) {
-                    int32_t t = *c++;
-                    al += (int64_t)t * x[0];
-                    ar += (int64_t)t * x[2u * RS_H];
-                }
-            } else {
-                const int16_t *c = &UAC_FIR[UAC_FIR_L - 1u - ph][UAC_FIR_N - 1u];
-                for (j = UAC_FIR_N; j; j--, x++) {
-                    int32_t t = *c--;
-                    al += (int64_t)t * x[0];
-                    ar += (int64_t)t * x[2u * RS_H];
-                }
-            }
-            yl = uac_s16((int32_t)((al + (1 << (UAC_FIR_Q - 1))) >> UAC_FIR_Q));
-            yr = uac_s16((int32_t)((ar + (1 << (UAC_FIR_Q - 1))) >> UAC_FIR_Q));
-#if FELUCCA_UAC_TONE
-            {
-                uint32_t t = rs.tone, q = t < 50u ? t : 100u - t, q2 = t < 50u ? 50u - t : t - 50u;
-                rs.tone = t == 99u ? 0u : t + 1u;
-                yl = (int32_t)q * 1000 - 25000;
-                yr = (int32_t)q2 * 1000 - 25000;
-            }
-#endif
-            ua_ring[(w + k++) & (UA_N - 1u)] = (uint32_t)(uint16_t)yl | (uint32_t)(uint16_t)yr << 16;
-            ph += UAC_FIR_M;
-        } while (ph < UAC_FIR_L);
-        ph -= UAC_FIR_L;
-    }
-    rs.w = h;
-    rs.ph = ph;
-    RING_PUBLISH();
-    ua_w = w + k;
-}
-#endif
-
 static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)
 {
     uint32_t w = ua_w, i;
     if (!uac.feed)
         return;
-#if FELUCCA_UAC_48K
-    if (uac.ring48) {
-        uac_tap48(out, n);
-        return;
-    }
-#endif
     if (UA_N - (w - ua_r) < n) {
         uac.overruns++;
         return;
@@ -1120,30 +992,21 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)
 
 static uint32_t uac_packet(uint32_t *d)
 {
-    uint32_t n = 44u, r, fill, k, i, lo = UA_LO, hi = UA_HI;
-#if FELUCCA_UAC_48K
-    if (uac.r48) {
-        n = 48u;
-        lo = UA_LO48;
-        hi = UA_HI48;
-    } else
-#endif
-    {
-        uac.acc += UAC_RATE % 1000u;
-        if (uac.acc >= 1000u) {
-            uac.acc -= 1000u;
-            n++;
-        }
+    uint32_t n = 44u, r, fill, k, i;
+    uac.acc += UAC_RATE % 1000u;
+    if (uac.acc >= 1000u) {
+        uac.acc -= 1000u;
+        n++;
     }
-    if (!uac.go || uac.ring48 != uac.r48) {
+    if (!uac.go) {
         for (i = 0; i < n; i++)
             d[i] = 0;
         return n;
     }
-    if (uac.fill_min > hi) {
+    if (uac.fill_min > UA_HI) {
         n++;
         uac.adj_up++;
-    } else if (uac.fill_min < lo) {
+    } else if (uac.fill_min < UA_LO) {
         n--;
         uac.adj_down++;
     }
@@ -1264,7 +1127,6 @@ static void usb_poll(void)
 #if FELUCCA_UAC
         uac.e0_rx = 0;
         uac_stream(0);
-        uac_rate_set(UAC_RATE);
 #endif
         fm1_usb_ep0_buf(ep0buf);
         sie_wr(S_INTRUSBE, 0x07);

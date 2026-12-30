@@ -84,23 +84,30 @@ static uint32_t part_rand(track_t *t, uint32_t *st)
     return s;
 }
 
-typedef struct { int32_t a1, a2, a3; } tsvf_t;
-static inline void tsvf_coef_k(tsvf_t *c, int32_t cut, int32_t k)
+typedef struct { int32_t r, a, g; } tsvf_t;
+static inline uint32_t svf_g(int32_t cut)
 {
-    int32_t i, g, den;
+    int32_t i, g;
     cut = clamp(cut, 0, 127 << 8);
     i = cut >> 8;
-    g = SVF_G[i];
+    g = (int32_t)SVF_G[i];
     if (i < 127)
-        g += ((SVF_G[i + 1] - g) * (cut & 255)) >> 8;
-    den = 4096 + ((g * (g + k)) >> 12);
-    c->a1 = (int32_t)((4096u << 13) / (uint32_t)den);
-    c->a2 = (c->a1 * g) >> 12;
-    c->a3 = (c->a2 * g) >> 12;
+        g += (((int32_t)SVF_G[i + 1] - g) * (cut & 255)) >> 8;
+    return (uint32_t)g;
 }
-static inline void tsvf_coef(tsvf_t *c, int32_t cut, int32_t reso)
+static inline uint32_t svf_sh(uint32_t g)
 {
-    tsvf_coef_k(c, cut, 8192 - reso * 7600 / 127);
+    uint32_t sh = 0;
+    while (sh < 7u && (g << sh) <= (1u << 18))
+        sh++;
+    return sh;
+}
+static inline void tsvf_coef_k(tsvf_t *c, int32_t cut, int32_t k, uint32_t sh)
+{
+    const uint32_t g = svf_g(cut), den = 65536u + (uint32_t)(((int64_t)g * ((int32_t)g + k * 256)) >> 24);
+    c->r = (int32_t)((g + 128u) >> 8) + k;
+    c->a = (int32_t)(((g << (9u + sh)) + (den >> 1)) / den);
+    c->g = (int32_t)((g + (64u >> sh)) >> (7u - sh));
 }
 
 static __attribute__((noinline)) int32_t res_k(int32_t r, uint32_t s24)
@@ -111,22 +118,12 @@ static __attribute__((noinline)) int32_t res_k(int32_t r, uint32_t s24)
     return d < 975 ? k - (((975 - d) * 42) >> 10) : k;
 }
 
-static inline int32_t svf_hold(int32_t s, int32_t a2)
+static inline int32_t svf_hold(int32_t s, int32_t a, uint32_t q)
 {
     int32_t t;
     s = clamp(s, -65536, 65536);
     t = s >> 9;
-    return s - ((((t * t * a2) >> 13) * (s >> 4) + 2048) >> 12);
-}
-
-static inline int32_t tsvf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)
-{
-    int32_t v3 = in - *ic2;
-    int32_t v1 = (c->a1 * *ic1 + c->a2 * v3) >> 13;
-    int32_t v2 = *ic2 + ((c->a2 * *ic1 + c->a3 * v3) >> 13);
-    *ic1 = clamp(2 * v1 - *ic1, -150000, 150000);
-    *ic2 = clamp(2 * v2 - *ic2, -150000, 150000);
-    return v2;
+    return s - ((((t * t * a) >> q) * (s >> 4) + 2048) >> 12);
 }
 
 #define CTL_LOG2 5
@@ -139,10 +136,21 @@ static inline int32_t amp_at(const vmod_t *m, uint32_t i)
     return m->amp0 + ((x + ((x >> 31) & (CTL - 1))) >> CTL_LOG2);
 }
 
+#define AMP_RAMP(m) int32_t amp_x = (m)->amp0 * (int32_t)CTL + ((m)->amp1 < (m)->amp0 ? (int32_t)CTL - 1 : 0); const int32_t amp_d = (m)->amp1 - (m)->amp0
+#define AMP_NEXT() (((amp_x += amp_d) - amp_d) >> CTL_LOG2)
+
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i)
 {
     return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS);
 }
+
+#define DLY_KNEE 24576
+static __attribute__((noinline)) int32_t dly_top(int32_t v)
+{
+    int32_t a = DLY_KNEE + (softclip(((v < 0 ? -v : v) - DLY_KNEE) << 2) >> 2);
+    return v < 0 ? -a : a;
+}
+static inline int32_t dly_lim(int32_t v) { return (uint32_t)(v + DLY_KNEE) <= 2u * DLY_KNEE ? v : dly_top(v); }
 
 static inline int32_t soft_knee(int32_t y, int32_t k)
 {
@@ -152,6 +160,10 @@ static inline int32_t soft_knee(int32_t y, int32_t k)
     a = k + (softclip((a - k) * 2) >> 1);
     return y < 0 ? -a : a;
 }
+
+static inline int32_t voice_amp_r(int32_t s, int32_t amp) { return mulq15(mulq15(s, amp), VOICE_FS); }
+static __attribute__((noinline)) int32_t knee_top(int32_t y, int32_t k) { return soft_knee(y, k); }
+#define KNEE(y, k) if ((uint32_t)((y) + (k)) > 2u * (k)) y = knee_top(y, k)
 
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)
 {

@@ -77,6 +77,8 @@ static void host_tracks_init(void)
     for (k = 0; k < NTRK; k++) {
         for (i = 0; i < P_E0; i++)
             trk[k].p[i] = TP[i].def;
+        for (i = 0; i < 8u; i++)
+            trk[k].p[P_E0 + i] = ENG_ANALOG.edit[i].def;
         ext_defaults(&trk[k]);
         for (i = 0; i < NSTEP; i++)
             trk[k].step[i].time = ST_REST;
@@ -85,6 +87,7 @@ static void host_tracks_init(void)
     song.master_q12 = 4096;
 }
 
+#include "an_presets_host.h"
 static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset_t *p)
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
@@ -93,6 +96,9 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     t->preset = (uint8_t)pi;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = p->e[i];
+    if (e == ENGI_ANALOG && pi < NELEM(AN_PRESETS_X))
+        for (i = 0; i < 6u; i++)
+            t->p[XW_BASE + (i < 5u ? X_OW1 + i : X_NLVL)] = AN_PRESETS_X[pi][i];
     t->p[P_ATK] = p->env[0];
     t->p[P_DEC] = p->env[1];
     t->p[P_SUS] = p->env[2];

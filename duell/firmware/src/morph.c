@@ -100,17 +100,19 @@ static const mtag_t MTX[NX] = {
     [X_CYMODE] = T_HARD, [X_CYRISE] = T_CL, [X_CYFALL] = T_CL, [X_CYCURVE] = T_C, [X_CYSYNC] = T_HARD,
     [X_ESAT] = T_C, [X_E2BLD] = T_C, [X_E2DRV] = T_C, [X_E2RES] = T_C, [X_CYCUT2] = T_C, [X_CYPAN] = T_C,
     [X_L2RES2] = T_CF(MF_CAP, 32), [X_L2FMODE] = T_CF(MF_CAP, 32), [X_L2BLD] = T_CF(MF_CAP, 32),
+    [X_OW1] = T_F, [X_OW2] = T_F, [X_OW3] = T_F, [X_OSYNC] = T_HARD, [X_ODRV] = T_CF(MF_RISE, 48), [X_NCOL] = T_C, [X_NLVL] = T_CF(MF_RISE, 48),
+    [X_M9SRC] = T_SLOT, [X_M9DST] = T_SLOT, [X_M9AMT] = T_SLOT, [X_M10SRC] = T_SLOT, [X_M10DST] = T_SLOT, [X_M10AMT] = T_SLOT,
+    [X_M11SRC] = T_SLOT, [X_M11DST] = T_SLOT, [X_M11AMT] = T_SLOT, [X_M12SRC] = T_SLOT, [X_M12DST] = T_SLOT, [X_M12AMT] = T_SLOT,
     [X_SUBCLEAN] = T_C,
 };
 #define MORPH_OLD(id) ((id) == P_RES2 || (id) == P_DRV2 || (id) == P_TWTYPE || (id) == P_BLEND || (id) == P_CUT2)
 
 typedef struct { const engine_t *e; mtag_t t[8]; } metag_t;
 static const metag_t MET[] = {
-    {&ENG_ANALOG, {T_FN(5), T_CF(MF_CAP, 10), T_C, T_CF(MF_RISE, 48), T_EX, T_EX, T_C, T_EX}},
+    {&ENG_ANALOG, {T_C, T_PIT, T_PIT, T_CF(MF_CAP, 10), T_C, T_C, T_C, T_C}},
     {&ENG_PHASE, {T_F, T_F, T_C, T_C, T_CF(MF_CAP, 10), T_EX, T_EX, T_EX}},
     {&ENG_LOFI, {T_HARD, T_FN(3), T_C, T_C, T_C, T_C, T_HARD, T_C}},
     {&ENG_FORMANT, {T_C, T_C, T_CL, T_CF(MF_CAP, 3), T_C, T_CF(MF_CEIL, 100), T_C, T_C}},
-    {&ENG_TRIO, {T_EX, T_PIT, T_PIT, T_CF(MF_CAP, 10), T_EX, T_EX, T_EX, T_C}},
     {&ENG_WHEEL, {T_F, T_EX, T_C, T_C, T_HARD, T_C, T_C, T_HARD}},
     {&ENG_PHYS, {T_HARD, T_C, T_C, T_CF(MF_CEIL, 110), T_C, T_C, T_CF(MF_CEIL, 100), T_C}},
     {&ENG_NOISE, {T_HARD, T_C, T_EX, T_EX, T_EX, T_C, T_C, T_C}},
@@ -200,6 +202,13 @@ static mtag_t morph_tag(const engine_t *e, const int8_t *o, uint32_t id, uint32_
     if (id >= P_COUNT) {
         if (id == XW_BASE + X_SUBCLEAN)
             return mrc & MC_LIST ? MTX[X_SUBCLEAN] : g;
+        if (id >= XW_BASE + X_OW1) {
+            if (X_ANALOG(id - XW_BASE) && e != &ENG_ANALOG)
+                return g;
+            if (!(mrc & (MC_WILD | MC_LIST)) && ((id == XW_BASE + X_NLVL && !o[id] && e != &ENG_ANALOG) || (id == XW_BASE + X_NCOL && !o[XW_BASE + X_NLVL])))
+                return g;
+            return morph_cfg_tag(MTX[id - XW_BASE], e, id, stereo);
+        }
         if (id < XW_BASE || id > XW_BASE + X_L2BLD || id == XW_BASE + X_CYPIT)
             return g;
         return morph_twin_gate(morph_cfg_tag(MTX[id - XW_BASE], e, id, stereo), o, id);
@@ -232,9 +241,9 @@ static mtag_t morph_tag(const engine_t *e, const int8_t *o, uint32_t id, uint32_
             g = MET[i].t[k];
             break;
         }
-    if (e == &ENG_ANALOG && k == 1u && o[P_E0] == AW_SYNC)
-        g.flags &= (uint16_t)~MF_CAP;
-    else if (e == &ENG_LOFI && (k == 3u || k == 2u) && o[P_E0] == BITS_STEP)
+    if (e == &ENG_ANALOG && !o[id] && (k == 0u || k == 4u || k == 6u) && !(mrc & (MC_WILD | MC_LIST)))
+        g.kind = MK_EX;
+    if (e == &ENG_LOFI && (k == 3u || k == 2u) && o[P_E0] == BITS_STEP)
         g.kind = MK_HARD;
     else if (e == &ENG_PHYS && k == 1u && o[P_E0] == PM_SYMP)
         g.kind = MK_HARD;
@@ -377,7 +386,7 @@ static void morph_slot(uint32_t *rs, uint32_t *rz, const engine_t *e, const int8
             n += q[MSLOT_ID(i)] && q[MSLOT_ID(i) + 1u] && q[MSLOT_ID(i) + 2u];
         }
         if (n < 4u)
-            end[id + 2u] = (int8_t)morph_cont(rz, (mtag_t)T_C, &TP[id + 2u], 0, 0, amount);
+            end[id + 2u] = (int8_t)morph_cont(rz, (mtag_t)T_C, morph_desc(e, id + 2u), 0, 0, amount);
         return;
     }
     if (!(mrc & MC_WILD)) {
@@ -388,7 +397,7 @@ static void morph_slot(uint32_t *rs, uint32_t *rz, const engine_t *e, const int8
             end[id + 2u] = (int8_t)a;
             return;
         }
-        end[id + 2u] = (int8_t)morph_cont(rs, (mtag_t)T_C, &TP[id + 2u], a, a, amount);
+        end[id + 2u] = (int8_t)morph_cont(rs, (mtag_t)T_C, morph_desc(e, id + 2u), a, a, amount);
         return;
     }
     if (s == MS_MORPH)
@@ -410,7 +419,7 @@ static void morph_slot(uint32_t *rs, uint32_t *rz, const engine_t *e, const int8
                 s = cand[mr_below(rs, n)];
         }
         if (mr_below(rs, 100u) < amount) {
-            for (i = 1, n = 0; i < MD_N; i++)
+            for (i = 1, n = 0; i < MD_OSCMIX; i++)
                 if (i != d && morph_dst_ok(e, o, s, i, stereo))
                     cand[n++] = (uint8_t)i;
             if (n)
@@ -423,7 +432,7 @@ static void morph_slot(uint32_t *rs, uint32_t *rz, const engine_t *e, const int8
     }
     end[id] = (int8_t)s;
     end[id + 1u] = (int8_t)d;
-    end[id + 2u] = (int8_t)morph_cont(rs, (mtag_t)T_C, &TP[id + 2u], a, a, amount);
+    end[id + 2u] = (int8_t)morph_cont(rs, (mtag_t)T_C, morph_desc(e, id + 2u), a, a, amount);
 }
 
 static int morph_resp(const engine_t *e, const int8_t *end, uint32_t d)
@@ -432,7 +441,7 @@ static int morph_resp(const engine_t *e, const int8_t *end, uint32_t d)
         return 1;
     if (d == MD_SHP)
         return e == &ENG_ANALOG || e == &ENG_FM6 || e == &ENG_FORMANT || e == &ENG_NOISE ||
-               e == &ENG_PHASE || e == &ENG_TRIO || e == &ENG_WAVE;
+               e == &ENG_PHASE || e == &ENG_WAVE;
     return 1;
 }
 static int morph_cutlike(const engine_t *e, uint32_t k)
@@ -781,7 +790,7 @@ static void morph_uf_open(const int8_t *o, int8_t *end, const engine_t *e)
     static const uint8_t DEP[4] = {P_ED_FLT, P_E2FLT, P_LD_FLT, P_L2FLT};
     int32_t m = end[P_FREEC], bw = m <= 64 ? m : (127 - m) * 64 / 63, lw = m < 64 ? 64 - m : 0, hw = m > 64 ? (m - 64) * 64 / 63 : 0, wlo, whi, k, over;
     uint32_t tried = 0;
-    int sine = e == &ENG_ANALOG && (end[P_E0] == 2 || end[P_E0] == 3);
+    int sine = e == &ENG_ANALOG && (end[XW_BASE + X_OW1] == AW_TRI || end[XW_BASE + X_OW1] == AW_SIN);
     if (bw < 16 && hw < 16)
         return;
     wlo = bw >= 16 && hw < 16 ? MORPH_UF_BP0 - 6 : -255;
@@ -824,7 +833,7 @@ static void morph_rules(const engine_t *e, const int8_t *o, const int8_t *st, in
 {
     int32_t win = (int32_t)amount * 127 / 100;
     morph_env_level(end, o, st, amount);
-    if (e == &ENG_ANALOG || e == &ENG_TRIO) {
+    if (e == &ENG_ANALOG) {
         int32_t m = end[P_FREEC], bw = m <= 64 ? m : (127 - m) * 64 / 63, lw = m < 64 ? 64 - m : 0, hw = m > 64 ? (m - 64) * 64 / 63 : 0;
         morph_cut_steer(end, o, st, P_FREEA, win, bw >= lw && bw >= hw && bw >= 16 ? 1 : hw > lw ? 2 : 0);
     }
@@ -883,6 +892,21 @@ static void morph_twin_roll(const int8_t *o, const int8_t *st, const int8_t *org
     if (end[P_TWTYPE] >= TT_LP && end[P_TWTYPE] <= TT_NOTCH && end[P_RES2] > MORPH_TW_RES && end[P_RES2] > st[P_RES2] && end[P_RES2] > org[P_RES2])
         end[P_RES2] = (int8_t)(st[P_RES2] > org[P_RES2] ? (st[P_RES2] > MORPH_TW_RES ? st[P_RES2] : MORPH_TW_RES) : org[P_RES2] > MORPH_TW_RES ? org[P_RES2] : MORPH_TW_RES);
 }
+static void morph_new_roll(const int8_t *o, const int8_t *st, const int8_t *org, int8_t *end, const engine_t *e, uint32_t amount, uint32_t seed, uint32_t part, uint32_t stereo)
+{
+    uint32_t rn = morph_state(seed, part + 50u), rn6 = morph_state(seed, part + 60u), k;
+    for (k = X_OW1; k <= X_NLVL; k++) {
+        const uint32_t id = XW_BASE + k;
+        const mtag_t g = morph_tag(e, o, id, stereo);
+        const param_desc_t *pd = morph_desc(e, id);
+        if (g.kind == MK_CONT)
+            end[id] = (int8_t)morph_cont(&rn, g, pd, st[id], org[id], amount);
+        else if ((g.kind == MK_STEP || g.kind == MK_FADE) && mr_below(&rn, 100u) < amount)
+            end[id] = (int8_t)morph_other(&rn, pd->min, pd->max + 1, st[id]);
+    }
+    for (k = 8; k < NMSLOT; k++)
+        morph_slot(&rn, &rn6, e, o, st, org, end, k, amount, stereo);
+}
 static int32_t morph_twin_eff(const int8_t *r)
 {
     int32_t bo = r[XW_BASE + X_LINK] ? r[P_FREEA] : 0;
@@ -924,9 +948,9 @@ static int morph_is_switch(const engine_t *e, uint32_t w)
 static void morph_switch_home(const int8_t *org, int8_t *end, const engine_t *e)
 {
     uint32_t w;
-    for (w = P_M1SRC; w <= P_M8AMT; w += 3u)
-        if (end[w] != org[w] || end[w + 1u] != org[w + 1u])
-            memcpy(end + w, org + w, 3);
+    for (w = 0; w < NMSLOT; w++)
+        if (end[MSLOT_ID(w)] != org[MSLOT_ID(w)] || end[MSLOT_ID(w) + 1u] != org[MSLOT_ID(w) + 1u])
+            memcpy(end + MSLOT_ID(w), org + MSLOT_ID(w), 3);
     for (w = 0; w < EXT_P_LEN; w++)
         if (mbv_wid(w) && morph_is_switch(e, w))
             end[w] = org[w];
@@ -994,8 +1018,8 @@ static void morph_roll_step(const int8_t *org, const int8_t *st, int8_t *end, co
                 if (!(g.flags & MF_SW))
                     end[id] = (int8_t)v;
             }
-        } else if (g.kind == MK_SLOT && id >= P_M1SRC && (id - P_M1SRC) % 3u == 0u) {
-            morph_slot(&rs, &rs6, e, o, st, org, end, (id - P_M1SRC) / 3u, amount, stereo);
+        } else if (g.kind == MK_SLOT && mod_is_src(id)) {
+            morph_slot(&rs, &rs6, e, o, st, org, end, mslot_of(id) - 1u, amount, stereo);
         }
     }
     end[P_TRIM] = org[P_TRIM];
@@ -1005,9 +1029,10 @@ static void morph_roll_step(const int8_t *org, const int8_t *st, int8_t *end, co
         morph_rules(e, org, st, end, amount);
     if (e->ufilt)
         morph_uf_safe(st, org, end, amount);
-    if ((e == &ENG_ANALOG || e == &ENG_TRIO) && !(mrc & MC_WILD))
+    if ((e == &ENG_ANALOG) && !(mrc & MC_WILD))
         morph_uf_open(st, end, e);
     morph_twin_roll(o, st, org, end, e, amount, seed, part);
+    morph_new_roll(o, st, org, end, e, amount, seed, part, stereo);
     if (!(mrc & MC_WILD)) {
         morph_twin_rules(org, st, end);
         morph_switch_home(org, end, e);
@@ -1087,7 +1112,7 @@ static const int8_t *morph_curx(const morph_part_t *mp, uint32_t e) { return mp-
 static int32_t morph_wb(uint32_t f) { return f >= 127u ? 32768 : (int32_t)((f * 32768u + 63u) / 127u); }
 static uint32_t morph_mx(uint32_t id)
 {
-    return id == P_LWAVE ? MX_LWAVE : id == P_L2WAVE ? MX_L2WAVE : id == P_FREED ? MX_SLOPE : id >= P_E0 ? MX_E0 + id - P_E0 : 0xFFu;
+    return id == P_LWAVE ? MX_LWAVE : id == P_L2WAVE ? MX_L2WAVE : id == P_FREED ? MX_SLOPE : id >= XW_BASE + X_OW1 && id <= XW_BASE + X_OW3 ? MX_OW1 + id - XW_BASE - X_OW1 : id >= XW_BASE ? 0xFFu : id >= P_E0 ? MX_E0 + id - P_E0 : 0xFFu;
 }
 
 static int morph_isfm(const morph_part_t *mp) { return mp->eng == ENGI_FM6; }
@@ -1133,7 +1158,7 @@ static void morph_build(morph_part_t *mp)
     mrc = MC_ARP | MC_PIT | MC_LIST;
     for (ii = 0; ii < MV_N; ii++) {
         mtag_t g;
-        uint32_t w, diff = 0, x = ii >= P_COUNT, ix = x ? ii - P_COUNT : ii, wq = x ? 1u : P_COUNT - ii < 3u ? P_COUNT - ii : 3u;
+        uint32_t w, diff = 0, x = ii >= P_COUNT, ix = x ? ii - P_COUNT : ii, wq = x ? (mslot_of(XW_BASE + ix) && !mslot_v(XW_BASE + ix) ? 3u : 1u) : P_COUNT - ii < 3u ? P_COUNT - ii : 3u;
         const int8_t *A = x ? ax : a, *B = x ? bx : b, *S = x ? sx : s, *O = x ? mp->base + XW_BASE : mp->base;
         id = x ? XW_BASE + ix : ii;
         for (q = 0; q < wq; q++)
@@ -1156,7 +1181,7 @@ static void morph_build(morph_part_t *mp)
             g.kind = MK_CONT;
         if (g.kind != MK_CONT && g.kind != MK_FADE && g.kind != MK_SLOT && g.kind != MK_STEP)
             continue;
-        if (g.kind == MK_SLOT && (id - P_M1SRC) % 3u)
+        if (g.kind == MK_SLOT && mslot_v(id))
             continue;
         for (q = 0; q < w; q++)
             diff |= A[ix + q] != O[ix + q] || B[ix + q] != O[ix + q] ||
@@ -1841,7 +1866,7 @@ static int morph_editable(const morph_part_t *mp, uint32_t wid, int strict)
     if (g.flags & MF_GONE)
         return 0;
     if (k == MK_SLOT)
-        return (wid - P_M1SRC) % 3u == 2u;
+        return mslot_v(wid) == 2u;
     return k == MK_CONT || k == MK_FADE;
 }
 
@@ -1961,15 +1986,13 @@ static uint32_t morph_sig(void)
 
 #define MBV_PINS 1u
 #define MBV_FMB 2u
-#define MBV_HDR 22u
+#define MBV_HDR 2u
 #define MBV_FMN ((NFM * 7u + 7u) / 8u)
-#define MBV_VMAX 97u
-#define MBV_MAX (MBV_HDR + MBV_VMAX + PIN_BYTES + MBV_FMN)
-_Static_assert(PIN_BYTES == 20u && EXT_P_LEN <= 160u && MBV_FMN == 57u && MBV_MAX == 196u, "MBV: the two bitmaps and the FM6 bytes");
-static int mbv_wid(uint32_t w) { return w < P_COUNT || (w >= XW_BASE && w < EXT_P_LEN); }
+#define MBV_MAX 204u
+_Static_assert(EXT_P_LEN <= 192u && MBV_FMN == 57u, "MBV: the FM6 bytes");
+static int mbv_wid(uint32_t w) { return w < P_COUNT || (w >= XW_BASE && w < EXT_P_LEN && w != XW_BASE + X_NONE); }
 #define WV_LTE 159u
-_Static_assert(EXT_P_LEN == WV_LTE, "the LFO TRIGs' stored id is the first one past the part's values");
-static int wv_stored(uint32_t w) { return w == WV_LTE || mbv_wid(w); }
+_Static_assert(XW_BASE + X_NONE == WV_LTE, "the LFO TRIGs' stored id is the slot that is never a value");
 static int32_t wv_lte(const int16_t *v) { return (v[P_LTRIG] == LT_EACH) | (v[P_L2TRIG] == LT_EACH) << 1; }
 static int mbv_never(uint32_t w)
 {
@@ -1983,6 +2006,24 @@ static int mbv_never(uint32_t w)
     return 0;
 }
 _Static_assert(X_L2BLD + 3u == X_STRUM, "mbv_never: X25 .. X27 follow X_L2BLD");
+enum { WL_PATCH, WL_MULTI, WL_ENDB, WL_PINS };
+static int wl_has(uint32_t eng, uint32_t w, uint32_t l)
+{
+    if (w == WV_LTE)
+        return l != WL_PINS;
+    if (!mbv_wid(w) || (w >= XW_BASE && X_ANALOG(w - XW_BASE) && eng != ENGI_ANALOG))
+        return 0;
+    if (l >= WL_ENDB)
+        return !mbv_never(w);
+    return (w != P_LEVEL || l == WL_MULTI) && w != P_ED_FLT && w != P_E2SHP && w != P_L2PIT && w != P_L2FLT && w != P_L2SHP;
+}
+static uint32_t wl_len(uint32_t eng, uint32_t l)
+{
+    uint32_t w, n = 0;
+    for (w = 0; w < EXT_P_LEN; w++)
+        n += (uint32_t)wl_has(eng, w, l);
+    return (n + 7u) / 8u;
+}
 static uint32_t wv_bits(uint32_t eng, uint32_t w)
 {
     const param_desc_t *d = w == WV_LTE ? 0 : param_desc_of(eng % NENGINES, w);
@@ -2031,38 +2072,95 @@ static uint32_t bs_get(const uint8_t *b, uint32_t *at, uint32_t n)
         v |= (uint32_t)(b[*at >> 3] >> (*at & 7u) & 1u) << i;
     return v;
 }
+static uint32_t wl_bits(uint32_t eng, uint32_t w, uint32_t l) { return l == WL_MULTI && w == P_AORDER ? 3u : wv_bits(eng, w); }
+static uint32_t wl_code(uint32_t eng, uint32_t w, uint32_t l, int32_t v) { return l == WL_MULTI && w == P_AORDER ? (uint32_t)v & 7u : wv_code(eng, w, v); }
+static uint32_t wl_size(const uint8_t *bm, uint32_t avail, uint32_t eng, uint32_t l, uint32_t *n)
+{
+    uint32_t w, k = 0, nb = 0, len = wl_len(eng, l);
+    *n = 0;
+    if (len > avail)
+        return 0;
+    for (w = 0; w < EXT_P_LEN; w++)
+        if (wl_has(eng, w, l)) {
+            if (bm[k >> 3] >> (k & 7u) & 1u) {
+                nb += l == WL_PINS ? 0u : wl_bits(eng, w, l);
+                (*n)++;
+            }
+            k++;
+        }
+    for (; k & 7u; k++)
+        if (bm[k >> 3] >> (k & 7u) & 1u)
+            return 0;
+    len += (nb + 7u) / 8u;
+    return len > avail ? 0u : len;
+}
+static uint32_t wl_put(uint8_t *o, uint32_t eng, uint32_t l, const int16_t *v, const int16_t *d, uint32_t *n)
+{
+    uint32_t w, k = 0, at = wl_len(eng, l) * 8u, c;
+    *n = 0;
+    for (w = 0; w < EXT_P_LEN; w++) {
+        if (!wl_has(eng, w, l))
+            continue;
+        if (w == WV_LTE ? wv_lte(v) != wv_lte(d) : wl_code(eng, w, l, v[w]) != wl_code(eng, w, l, d[w]) || (l < WL_ENDB && w == XW_BASE + X_UNI && v[w] == UNI_4X)) {
+            c = w == WV_LTE ? (uint32_t)wv_lte(v) : wl_code(eng, w, l, v[w]);
+            o[k >> 3] |= (uint8_t)(1u << (k & 7u));
+            bs_put(o, &at, c, wl_bits(eng, w, l));
+            (*n)++;
+        }
+        k++;
+    }
+    return (at + 7u) / 8u;
+}
+static void wl_get(const uint8_t *b, uint32_t eng, uint32_t l, int16_t *v, uint8_t *has)
+{
+    uint32_t w, k = 0, at = wl_len(eng, l) * 8u, c, lte = 4u;
+    for (w = 0; w < EXT_P_LEN; w++) {
+        if (!wl_has(eng, w, l))
+            continue;
+        if (b[k >> 3] >> (k & 7u) & 1u) {
+            c = bs_get(b, &at, wl_bits(eng, w, l));
+            if (w == WV_LTE)
+                lte = c;
+            else
+                v[w] = (int16_t)wv_val(eng, w, c);
+            if (has)
+                has[w >> 3] |= (uint8_t)(1u << (w & 7u));
+        }
+        k++;
+    }
+    for (k = 0; k < 2u && lte < 4u; k++) {
+        int16_t *q = &v[k ? P_L2TRIG : P_LTRIG];
+        *q = (int16_t)(lte >> k & 1u ? LT_EACH : *q == LT_EACH ? 0 : *q);
+    }
+}
+static uint32_t wl_most(uint32_t e, uint32_t l)
+{
+    uint32_t w, nb = 0;
+    for (w = 0; w < EXT_P_LEN; w++)
+        nb += wl_has(e, w, l) ? wl_bits(e, w, l) : 0u;
+    return wl_len(e, l) + (l == WL_PINS ? 0u : (nb + 7u) / 8u);
+}
+static uint32_t morph_bv_most(uint32_t e) { return MBV_HDR + wl_most(e, WL_ENDB) + wl_most(e, WL_PINS) + (e == ENGI_FM6 ? MBV_FMN : 0u); }
 static int morph_bv_limits_ok(void)
 {
-    uint32_t e, w, nb;
-    for (e = 0; e < NENGINES; e++) {
-        for (w = 0, nb = 0; w < EXT_P_LEN; w++)
-            if (mbv_wid(w) && !mbv_never(w))
-                nb += wv_bits(e, w);
-        nb += wv_bits(e, WV_LTE);
-        if ((nb + 7u) / 8u > MBV_VMAX)
+    uint32_t e;
+    for (e = 0; e < NENGINES; e++)
+        if (morph_bv_most(e) > MBV_MAX)
             return 0;
-    }
     return 1;
 }
 static uint32_t morph_bv_size(const uint8_t *b, uint32_t avail, uint32_t eng)
 {
-    uint32_t w, nb = 0, len, at, i;
+    uint32_t len = MBV_HDR, n, at, i;
     if (avail < MBV_HDR || eng >= NENGINES || (b[0] & ~(MBV_PINS | MBV_FMB)) || b[1] > 101u || ((b[0] & MBV_FMB) && eng != ENGI_FM6))
         return 0;
-    for (w = 0; w < 160u; w++)
-        if (b[2u + w / 8u] >> (w % 8u) & 1u) {
-            if (!wv_stored(w) || mbv_never(w))
-                return 0;
-            nb += wv_bits(eng, w);
-        }
-    len = MBV_HDR + (nb + 7u) / 8u;
+    if (!(n = wl_size(b + len, avail - len, eng, WL_ENDB, &i)))
+        return 0;
+    len += n;
     if (b[0] & MBV_PINS) {
-        if (len + PIN_BYTES > avail)
+        if (!(n = wl_size(b + len, avail - len, eng, WL_PINS, &i)))
             return 0;
-        for (w = 0; w < 160u; w++)
-            if ((b[len + w / 8u] >> (w % 8u) & 1u) && !mbv_wid(w))
-                return 0;
-        len += PIN_BYTES;
+        len += n;
     }
     if (b[0] & MBV_FMB) {
         if (len + MBV_FMN > avail)
@@ -2074,92 +2172,92 @@ static uint32_t morph_bv_size(const uint8_t *b, uint32_t avail, uint32_t eng)
     }
     return len;
 }
+static uint32_t morph_bv_pack(uint8_t *out, uint32_t eng, uint32_t amount, const int16_t *v, const int16_t *ref, const uint8_t *pn, const uint8_t *fm)
+{
+    uint32_t w, k, n, at = MBV_HDR, any = 0;
+    memset(out, 0, MBV_MAX);
+    out[1] = (uint8_t)amount;
+    at += wl_put(out + at, eng, WL_ENDB, v, ref, &n);
+    for (w = k = 0; w < EXT_P_LEN; w++)
+        if (wl_has(eng, w, WL_PINS)) {
+            if (pn[w >> 3] >> (w & 7u) & 1u) {
+                out[at + (k >> 3)] |= (uint8_t)(1u << (k & 7u));
+                any = 1;
+            }
+            k++;
+        }
+    if (any) {
+        out[0] |= MBV_PINS;
+        at += wl_len(eng, WL_PINS);
+    }
+    if (fm) {
+        out[0] |= MBV_FMB;
+        for (at *= 8u, k = 0; k < NFM; k++)
+            bs_put(out, &at, fm[k], 7u);
+        at = (at + 7u) / 8u;
+    }
+    return at;
+}
 static uint32_t morph_bv_make(uint32_t pi, const int16_t *ref, uint8_t *out)
 {
     morph_part_t *mp;
     int16_t v[EXT_P_LEN];
-    uint32_t w, at, eng, i, any = 0;
+    uint8_t live[NFM], bb[NFM];
+    uint32_t i, d = 0;
     if (pi >= NSHOWN || !mph[pi].n[0] || morph_stale(&trk[pi], &mph[pi]))
         return 0;
     mp = &mph[pi];
-    eng = mp->eng;
     morph_effective_x(pi, 1u, v);
-    memset(out, 0, MBV_MAX);
-    out[1] = (uint8_t)(mp->amount + 1u);
-    for (w = 0; w < EXT_P_LEN; w++)
-        if (mbv_wid(w) && !mbv_never(w) && wv_code(eng, w, v[w]) != wv_code(eng, w, ref[w]))
-            out[2u + w / 8u] |= (uint8_t)(1u << (w % 8u));
-    at = MBV_HDR * 8u;
-    for (w = 0; w < EXT_P_LEN; w++)
-        if (out[2u + w / 8u] >> (w % 8u) & 1u)
-            bs_put(out, &at, wv_code(eng, w, v[w]), wv_bits(eng, w));
-    if (wv_lte(v) != wv_lte(ref)) {
-        out[2u + WV_LTE / 8u] |= (uint8_t)(1u << (WV_LTE % 8u));
-        bs_put(out, &at, (uint32_t)wv_lte(v), 2u);
-    }
-    at = (at + 7u) & ~7u;
-    {
-        const uint8_t *pn = mp->pin[mp->top[1] % EDITB_PINH];
-        for (i = 0; i < PIN_BYTES; i++)
-            any |= pn[i];
-        if (any) {
-            out[0] |= MBV_PINS;
-            memcpy(out + at / 8u, pn, PIN_BYTES);
-            at += PIN_BYTES * 8u;
-        }
-    }
     if (morph_isfm(mp)) {
-        uint8_t live[NFM], bb[NFM];
-        uint32_t d = 0;
         morph_fm_live(pi, live);
         for (i = 0; i < NFM; i++) {
             bb[i] = (uint8_t)clamp((int32_t)live[i] + mp->fh[1][mp->top[1]][i] - (int32_t)mp->fb[i], 0, 99);
             d |= bb[i] != live[i];
         }
-        if (d) {
-            out[0] |= MBV_FMB;
-            for (i = 0; i < NFM; i++)
-                bs_put(out, &at, bb[i], 7u);
-        }
     }
-    return (at + 7u) / 8u;
+    return morph_bv_pack(out, mp->eng, mp->amount + 1u, v, ref, morph_pins(mp), d ? bb : 0);
 }
 static void morph_bv_load(uint32_t pi, const uint8_t *b)
 {
     morph_part_t *mp = &mph[pi];
-    uint32_t eng = mp->eng, len = morph_bv_size(b, MBV_MAX, eng), w, at, k, i;
+    uint32_t eng = mp->eng, len = morph_bv_size(b, MBV_MAX, eng), w, at = MBV_HDR, k, i;
     int8_t end[EXT_P_LEN];
+    int16_t v[EXT_P_LEN];
+    uint8_t has[PIN_BYTES], pn[PIN_BYTES];
     if (!len)
         return;
     if (b[1])
         mp->amount = (uint8_t)(b[1] - 1u);
-    memcpy(end, mp->base, EXT_P_LEN);
-    at = MBV_HDR * 8u;
+    memset(has, 0, sizeof has);
+    memset(pn, 0, sizeof pn);
     for (w = 0; w < EXT_P_LEN; w++)
-        if (b[2u + w / 8u] >> (w % 8u) & 1u)
-            end[w] = (int8_t)clamp(wv_val(eng, w, bs_get(b, &at, wv_bits(eng, w))), -128, 127);
-    if (b[2u + WV_LTE / 8u] >> (WV_LTE % 8u) & 1u)
-        for (w = bs_get(b, &at, 2u), i = 0; i < 2u; i++) {
-            int8_t *q = &end[i ? P_L2TRIG : P_LTRIG];
-            *q = (int8_t)(w >> i & 1u ? LT_EACH : *q == LT_EACH ? 0 : *q);
-        }
+        v[w] = mp->base[w];
+    wl_get(b + at, eng, WL_ENDB, v, has);
+    at += wl_size(b + at, len - at, eng, WL_ENDB, &i);
+    for (w = 0; w < EXT_P_LEN; w++)
+        end[w] = (int8_t)clamp(v[w], -128, 127);
+    if (b[0] & MBV_PINS) {
+        for (w = k = 0; w < EXT_P_LEN; w++)
+            if (wl_has(eng, w, WL_PINS)) {
+                if (b[at + (k >> 3)] >> (k & 7u) & 1u)
+                    pn[w >> 3] |= (uint8_t)(1u << (w & 7u));
+                k++;
+            }
+        at += wl_len(eng, WL_PINS);
+    }
+    at *= 8u;
     if (morph_ld_rc) {
         const int32_t sa = res_law1(mp->base[P_FREED]), sb = res_law1(end[P_FREED]), ta = res_law2(mp->base[P_TWTYPE]), tb = res_law2(end[P_TWTYPE]);
-        end[P_FREEB] = (int8_t)res_new(b[2u + P_FREEB / 8u] >> (P_FREEB % 8u) & 1u ? end[P_FREEB] : res_old(end[P_FREEB], sa), sb);
-        end[P_RES2] = (int8_t)res_new(b[2u + P_RES2 / 8u] >> (P_RES2 % 8u) & 1u ? end[P_RES2] : res_old(end[P_RES2], ta), tb);
+        end[P_FREEB] = (int8_t)res_new(pin_get(has, P_FREEB) ? end[P_FREEB] : res_old(end[P_FREEB], sa), sb);
+        end[P_RES2] = (int8_t)res_new(pin_get(has, P_RES2) ? end[P_RES2] : res_old(end[P_RES2], ta), tb);
     }
-    at = (at + 7u) & ~7u;
     MORPH_LOCK();
     k = (mp->top[1] + 1u) % MORPH_HIST;
     memcpy(mp->h[1][k], end, P_COUNT);
     memcpy(mp->hx[1][k % XH], end + XW_BASE, NX);
     mp->xv[1] = (uint8_t)(mp->xv[1] < XH ? mp->xv[1] + 1u : XH);
     memcpy(mp->fh[1][k], mp->fb, NFM);
-    memset(mp->pin[k % EDITB_PINH], 0, PIN_BYTES);
-    if (b[0] & MBV_PINS) {
-        memcpy(mp->pin[k % EDITB_PINH], b + at / 8u, PIN_BYTES);
-        at += PIN_BYTES * 8u;
-    }
+    memcpy(mp->pin[k % EDITB_PINH], pn, PIN_BYTES);
     if ((b[0] & MBV_FMB) && morph_isfm(mp))
         for (i = 0; i < NFM; i++)
             mp->fh[1][k][i] = (uint8_t)bs_get(b, &at, 7u);

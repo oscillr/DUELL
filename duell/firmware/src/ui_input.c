@@ -1806,12 +1806,7 @@ static void first_boot_poll(void)
         return;
     first_boot_pending = 0;
     duell_mode_req = DM_LAYER;
-    {
-        uint8_t keep = ui_prefs2;
-        ui_prefs2 |= PREF_MODE_RECALL >> 16;
-        project_load(0);
-        ui_prefs2 = keep;
-    }
+    project_load(0);
     morph.target = MT_BOTH;
     settings_save();
 }

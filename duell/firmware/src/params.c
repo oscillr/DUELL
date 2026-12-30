@@ -81,22 +81,24 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                      "CRT", "CDP", "FDBK", "DMDEP", "DMRAT", "RSIZE", "RDAMP",
                                      "FMODE",
                                      "AATK", "ADEC", "ASUS", "AREL",
-                                     "CUT2", "FRES2", "FDRV", "FBLND", "SUBLV", "SPACE", "MORPH", "DRIFT"};          
+                                     "CUT2", "FRES2", "FDRV", "FBLND", "SUBLV", "SPACE", "MORPH", "DRIFT", "OMIX", "ODRV", "NLVL", "NCOL"};          
 static const char *const N_ENGNAME[] = {"ANALOG", "-"  , "PHASE", "LOFI", "-"  , "VOICE",
-                                             "TRIO", "WHEEL", "-"  , "PHYS", "-"  , "NOISE", "FM6",
+                                             "-"  , "WHEEL", "-"  , "PHYS", "-"  , "NOISE", "FM6",
                                              "-",
                                              "WAVE",
 };
 
 static const char *const N_ATG_NONE[] = {"ALL", "ALL", "ALL", "ALL", "ALL", "ALL", "ALL", "ALL", "ALL"};
-static const char *const N_ATG_ANALOG[] = {"ALL", "A", "B", "ALL", "ALL", "ALL", "ALL", "ALL", "ALL"};
-static const char *const N_ATG_TRIO[] = {"ALL", "OSC1", "OSC2", "OSC3", "1+2", "2+3", "1+3", "ALL", "ALL"};
+static const char *const N_ATG_ANALOG[] = {"ALL", "OSC1", "OSC2", "OSC3", "1+2", "2+3", "1+3", "ALL", "ALL"};
 static const char *const N_ATG_FM6[] = {"ALL", "OP1", "OP2", "OP3", "OP4", "OP5", "OP6", "ODD", "EVEN"};
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
 #define PFREE {"-", F_INT, 0, 0, 0, 0, 0}
 #define PE(l, n, df) {l, F_ENUM, 0, (int16_t)(sizeof(n) / sizeof(n[0]) - 1), df, n, 0}
 
+static const char *const N_ANALOG_WAVE[] = {"SAW", "SQUARE", "TRIANGLE", "SINE", "PULSE", "WAVEFOLD", "SAW\n& TRI", "PULSE\n& SAW", "NOISE"};
+static const char *const N_ANALOG_SR[] = {"OFF", "SYNC", "RING", "RING SYNC"};
+_Static_assert(NELEM(N_ANALOG_WAVE) == AW_N && NELEM(N_ANALOG_SR) == 4, "eng_analog.c: ANALOG's waves and their names");
 static const param_desc_t TP[P_COUNT] = {
     [P_LEVEL] = PD("LVL", F_DB, 0, 127, 112),
     [P_ATK] = PD("ATK", F_TIME, 0, 127, 10),
@@ -230,6 +232,17 @@ static const param_desc_t XTP[NX] = {
     [X_STRUM] = {"STRUM", F_INT, 0, 100, 0, 0, "ms"},
     [X_SUBCLEAN] = PD("CLEAN", F_PCT, 0, 127, 0),
     [X_BGUARD] = PE("BASS GUARD", N_ONOFF, 0),
+    [X_NONE] = PFREE,
+    [X_OW1] = PE("WAV1", N_ANALOG_WAVE, 0),
+    [X_OW2] = PE("WAV2", N_ANALOG_WAVE, 0),
+    [X_OW3] = PE("WAV3", N_ANALOG_WAVE, 0),
+    [X_OSYNC] = PE("SYNC/RING", N_ANALOG_SR, 0),
+    [X_ODRV] = PD("DRV", F_ADRVDB, 0, 127, 0),
+    [X_NCOL] = PD("COLOR", F_PCT, 0, 127, 0),
+    [X_NLVL] = PD("LEVEL", F_SUBDB, 0, 127, 0),
+#define MSLOT(k) [X_M##k##SRC] = PE("SRC" #k, N_MSRC, 0), [X_M##k##DST] = PE("DST" #k, N_MDST, 0), [X_M##k##AMT] = PD("AMT" #k, F_BIPCT, -64, 63, 0)
+    MSLOT(9), MSLOT(10), MSLOT(11), MSLOT(12),
+#undef MSLOT
     [X_UNI] = PE("UNISON", N_UNI, 0),
 };
 static uint32_t stk_eng(uint32_t eng) { return eng != ENGI_PHYS && eng != ENGI_FM6 && eng != 7u  ; }
@@ -433,14 +446,12 @@ static uint32_t dly_mode_changed(int32_t was)
 
 static const uint8_t ATG_BITS[ATG_KINDS][9] = {
     {0},
-    {0, 1, 2},
     {0, 1, 2, 4, 3, 6, 5},
     {0, 1u << 5, 1u << 4, 1u << 3, 1u << 2, 1u << 1, 1u, (1u << 5) | (1u << 3) | (1u << 1), (1u << 4) | (1u << 2) | 1u},
 };
 static const param_desc_t ATG_DESC[ATG_KINDS] = {
     {"TRGT", F_ENUM, 0, 0, 0, N_ATG_NONE, 0},
-    {"TRGT", F_ENUM, 0, 2, 0, N_ATG_ANALOG, 0},
-    {"TRGT", F_ENUM, 0, 6, 0, N_ATG_TRIO, 0},
+    {"TRGT", F_ENUM, 0, 6, 0, N_ATG_ANALOG, 0},
     {"TRGT", F_ENUM, 0, 8, 0, N_ATG_FM6, 0},
 };
 static uint32_t atgt_bits(const track_t *t)
@@ -454,16 +465,17 @@ static uint32_t atgt_bits(const track_t *t)
 static const param_desc_t ADIR_DESC = PE("DIR", N_ADIR, 0);
 static const param_desc_t GLIDE_TIME_D = PD("GLD", F_GLTIME, 0, 127, 0);
 #define MXD(k, f) {"AMT" #k, f, -64, 63, 0, 0, 0}
-#define MXROW(f) {MXD(1, f), MXD(2, f), MXD(3, f), MXD(4, f), MXD(5, f), MXD(6, f), MXD(7, f), MXD(8, f)}
+#define MXROW(f) {MXD(1, f), MXD(2, f), MXD(3, f), MXD(4, f), MXD(5, f), MXD(6, f), MXD(7, f), MXD(8, f), MXD(9, f), MXD(10, f), MXD(11, f), MXD(12, f)}
 enum { MXU_PITCH, MXU_CUT, MXU_COMB, MXU_AMP, MXU_LEVEL, MXU_E2, MXU_N };
-static const param_desc_t MX_DESC[MXU_N][8] = {MXROW(F_ENVPIT), MXROW(F_ENVCUT), MXROW(F_COMBST), MXROW(F_MXAMP), MXROW(F_MXLVL), MXROW(F_MXE2)};
+static const param_desc_t MX_DESC[MXU_N][NMSLOT] = {MXROW(F_ENVPIT), MXROW(F_ENVCUT), MXROW(F_COMBST), MXROW(F_MXAMP), MXROW(F_MXLVL), MXROW(F_MXE2)};
 #undef MXROW
 #undef MXD
+static uint32_t mslot_of(uint32_t w), mslot_v(uint32_t w);
 static const param_desc_t *mx_amt_desc(const track_t *t, uint32_t k, int32_t src, int32_t dst);
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
-    if (id >= P_M1SRC && id <= P_M8AMT && (id - P_M1SRC) % 3u == 2u)
-        return mx_amt_desc(t, (id - P_M1SRC) / 3u, t->p[id - 2u], t->p[id - 1u]);
+    if (mslot_of(id) && mslot_v(id) == 2u)
+        return mx_amt_desc(t, mslot_of(id) - 1u, t->p[id - 2u], t->p[id - 1u]);
     if (id == P_GLIDE && t->p[P_GLMODE])
         return &GLIDE_TIME_D;
     if (id == P_AORDER && t->p[P_AMODE] == AM_SEQ_ID)
@@ -522,11 +534,11 @@ static int32_t enum_step(const param_desc_t *d, int32_t from, int32_t v)
 static const uint8_t DIV_ORDER[17] = {9, 8, 7, 13, 6, 14, 11, 0, 15, 10, 1, 16, 4, 2, 5, 3, 12};
 static const uint8_t LSYNC_ORDER[18] = {0, 1, 2, 3, 14, 4, 15, 12, 5, 16, 11, 6, 17, 7, 8, 9, 10, 13};
 static const uint8_t MSRC_ORDER[20] = {0, 2, 11, 15, 1, 12, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 16, 17, 18, 19};
-static const uint8_t MDST_ORDER[59] = {0,
+static const uint8_t MDST_ORDER[63] = {0,
                                        1, 11, 58,
                                        2, 38, 46, 51, 52, 53, 54,
                                        4, 23, 5,
-                                       3, 55, 12, 13, 14, 15, 16, 17, 18, 19,
+                                       3, 59, 60, 12, 13, 14, 15, 16, 17, 18, 19, 55, 61, 62,
                                        47, 48, 49, 50,
                                        32, 33, 34, 35, 36, 37,
                                        10, 20, 21, 22,
@@ -1276,7 +1288,9 @@ enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_
        GR_SUB,
        GR_CYCLE,
        GR_SEQHELP,
-       GR_MAC1, GR_MAC2 };            
+       GR_MAC1, GR_MAC2,
+       GR_OSC,
+       GR_NOISE };            
 
 typedef struct {
     const char *title;
@@ -1317,6 +1331,7 @@ static const page_t PAGES[] = {
     {"LFO 2 DEST", FAM_LFO, SC_TRACK, GR_LFO, {XW_BASE + X_LFO2, XW_BASE + X_L2RES2, XW_BASE + X_L2FMODE, XW_BASE + X_L2BLD}},
     {"MATRIX 1-4", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},
     {"MATRIX 5-8", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, P_M5SRC, P_M5DST, P_M5AMT}},
+    {"MATRIX 9-12", FAM_LFO, SC_TRACK, GR_MOD, {0xFF, XW_BASE + X_M9SRC, XW_BASE + X_M9DST, XW_BASE + X_M9AMT}},
 #if SMK_SCREEN
     {"FX", FAM_FX, SC_TRACK, GR_NONE, {P_DIST, P_CHOR, P_DLY, P_REV}},
     {"INSERT 1/2", FAM_FX, SC_TRACK, GR_INS, {P_ITYPE, P_IA, P_IB, P_IC}},
@@ -1344,10 +1359,14 @@ static const page_t PAGES[] = {
     {"ENGINE", FAM_EDIT, SC_ENGINE, GR_ENGINE, {0xFF, P_E0, P_E1, P_E2}},
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E3, P_E4, P_E5, P_E6}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E7, 0xFF, 0xFF, 0xFF}},
+    {"OSC TUNE", FAM_EDIT, SC_TRACK, GR_OSC, {XW_BASE + X_OSYNC, P_E1, P_E2, P_E3}},
+    {"OSC SHAPE", FAM_EDIT, SC_TRACK, GR_OSC, {P_E7, P_E5, 0xFF, 0xFF}},
+    {"OSC LEVEL", FAM_EDIT, SC_TRACK, GR_OSC, {P_E0, P_E4, P_E6, XW_BASE + X_ODRV}},
     {"OP MODE", FAM_EDIT, SC_TRACK, GR_FMOP2, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"OP TUNE", FAM_EDIT, SC_TRACK, GR_FMOP, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"OP ENV", FAM_EDIT, SC_TRACK, GR_FMENV, {0xFF, 0xFF, 0xFF, 0xFF}},
     {"SUB OSC", FAM_EDIT, SC_TRACK, GR_SUB, {XW_BASE + X_SUBWAVE, XW_BASE + X_SUBOCT, XW_BASE + X_SUBLVL, XW_BASE + X_SUBCLEAN}},
+    {"NOISE", FAM_EDIT, SC_TRACK, GR_NOISE, {XW_BASE + X_NCOL, XW_BASE + X_NLVL, 0xFF, 0xFF}},
     {"MULTI FILTER 1/2", FAM_EDIT, SC_TRACK, GR_FILT, {P_FREEA, P_FREEB, P_FREEC, P_FREED}},
 #if SMK_SCREEN
     {"MULTI FILTER 2/2", FAM_EDIT, SC_TRACK, GR_FILT, {P_KTRK, P_E2FLT, P_LD_FLT, P_BLEND}},
@@ -1400,6 +1419,7 @@ static const page_t PAGES[] = {
     {"CYCLE ENV 2/2", FAM_ENV, SC_TRACK, GR_CYCLE, {XW_BASE + X_CYCURVE, XW_BASE + X_CYCUT2, XW_BASE + X_CYPAN, XW_BASE + X_CYPIT}},
     {"MATRIX 1-4", FAM_ENV, SC_TRACK, GR_MOD, {0xFF, P_M1SRC, P_M1DST, P_M1AMT}},
     {"MATRIX 5-8", FAM_ENV, SC_TRACK, GR_MOD, {0xFF, P_M5SRC, P_M5DST, P_M5AMT}},
+    {"MATRIX 9-12", FAM_ENV, SC_TRACK, GR_MOD, {0xFF, XW_BASE + X_M9SRC, XW_BASE + X_M9DST, XW_BASE + X_M9AMT}},
 };
 #define NPAGES (sizeof(PAGES) / sizeof(PAGES[0]))
 #if DUELL_TEST_MODE
@@ -1418,7 +1438,7 @@ static int page_global(const page_t *pg)
     return pg->scope == SC_SCALE || (pg->fam == FAM_GLO && pg->scope != SC_TEST);
 }
 static uint8_t mod_ui_slot;
-static uint32_t mod_page_base(const page_t *pg) { return (uint32_t)(pg->id[1] - P_M1SRC) / 3u; }
+static uint32_t mod_page_base(const page_t *pg) { return pg->id[1] == XW_BASE + X_M9SRC ? 8u : (uint32_t)(pg->id[1] - P_M1SRC) / 3u; }
 
 static const uint8_t FXSUM_ID[3] = {P_CHOR, P_DLY, P_REV};
 static const uint8_t FXSUM_TO[3] = {G_CRATE, G_DMODE, G_RTYPE};
@@ -1451,16 +1471,19 @@ static int duck_forced(const track_t *t)
     return p < 2u && trk[p ^ 1u].p[P_DKSRC] == 1 && (t->p[P_DKSRC] != 1 || p > 0u);
 }
 
-static uint32_t pg_id(const page_t *pg, uint32_t slot)
+static uint32_t pg_id_of(const page_t *pg, uint32_t slot, const track_t *t)
 {
     uint32_t id = pg->id[slot & 3u];
+    if (pg->graph == GR_ENGINE && id != 0xFFu && ENGINES[t->eng_req % NENGINES] == &ENG_ANALOG)
+        return XW_BASE + X_OW1 + id - P_E0;
     if (pg->scope == SC_ENGINE && id >= P_E0 && id < P_E0 + 8u) {
-        const uint8_t *o = ENGINES[TSEL->eng_req % NENGINES]->uiord;
+        const uint8_t *o = ENGINES[t->eng_req % NENGINES]->uiord;
         if (o)
             return P_E0 + o[id - P_E0];
     }
     return id;
 }
+static uint32_t pg_id(const page_t *pg, uint32_t slot) { return pg_id_of(pg, slot, TSEL); }
 static const param_desc_t DST_TCUT = {"TCUT", F_BIPCT, -64, 63, 0, 0, 0};
 static const param_desc_t KT_FLT[3] = {{"ENV 2", F_ENVCUT, -64, 63, 0, 0, 0}, {"LFO 1", F_ENVCUT, -64, 63, 0, 0, 0}, {"LFO 2", F_ENVCUT, -64, 63, 0, 0, 0}};
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
@@ -1514,7 +1537,7 @@ static const char *const LBL_SHOWN[][2] = {
     {"SRC", "SOURCE"}, {"THR", "THRESHOLD"}, {"THRESH", "THRESHOLD"}, {"RLS", "RELEASE"},
     {"VOIC", "VOICING"}, {"TRN", "TRANSPOSE"}, {"TRANSP", "TRANSPOSE"}, {"TRGT", "TARGET"}, {"ORD", "ORDER"}, {"DIR", "ORDER"},
     {"KTRK", "KEY TRACK"}, {"KTR", "KEY TRACK"}, {"TRK", "KEY TRACK"},
-    {"KTRK2", "KEY TRACK"}, {"ENV2", "FILTER ENV\nDEPTH"}, {"LFO1", "LFO 1\nDEPTH"}, {"LFO2", "LFO 2\nDEPTH"},
+    {"KTRK2", "KEY TRACK"}, {"ENV2", "ENV\nDEPTH"}, {"LFO1", "LFO 1\nDEPTH"}, {"LFO2", "LFO 2\nDEPTH"},
     {"CUT", "CUTOFF"}, {"VCE", "MODE"}, {"PRIO", "PRIORITY"}, {"GLMOD", "GLIDE MODE"}, {"GLD", "GLIDE"}, {"SPRD", "SPREAD"},
     {"DTUNE", "DETUNE"}, {"DTN", "DETUNE"}, {"DTUN", "DETUNE"},
     {"SWG", "SWING"}, {"CLK", "CLOCK"}, {"COLR", "COLOR"}, {"CRT", "RATE"}, {"CDP", "DEPTH"},
@@ -1524,11 +1547,13 @@ static const char *const LBL_SHOWN[][2] = {
     {"DCW", "WAVE\nSHAPING"}, {"ENV", "SHAPING\nENV"},
     {"CRSH", "CRUSH"}, {"SWP", "SWEEP"}, {"VIB", "VIBRATO"}, {"DCY", "DECAY"},
     {"VOWL 1", "VOWEL 1"}, {"VOWL 2", "VOWEL 2"}, {"BRTH", "BREATH"}, {"RAND", "RANDOM\nVOWEL"},
-    {"ROTR", "ROTARY\nSPEAKER"}, {"INT2", "OSC 2\nINTERVAL"}, {"INT3", "OSC 3\nINTERVAL"}, {"REG", "BARS"},
+    {"ROTR", "ROTARY\nSPEAKER"}, {"INT2", "OSC 2\nINTERVAL"}, {"INT3", "OSC 3\nINTERVAL"},
+    {"WAV1", "OSC 1\nWAVE"}, {"WAV2", "OSC 2\nWAVE"}, {"WAV3", "OSC 3\nWAVE"}, {"LVL1", "OSC 1\nLEVEL"}, {"LVL2", "OSC 2\nLEVEL"}, {"LVL3", "OSC 3\nLEVEL"}, {"SYNC/RING", "SYNC / RING"},
+    {"REG", "BARS"},
     {"STRC", "TEXTURE"}, {"BRIT", "BRIGHT"}, {"ACC", "ACCENT"}, {"EXC", "EXCITER\nMIX"}, {"CHRD", "CHORD"},
     {"DENS", "DENSITY"}, {"DRFT", "DRIFT"},
     {"ALG", "ALGO"}, {"FB", "FEEDBACK"}, {"MLVL", "MOD LEVEL"}, {"MRAT", "MOD RATIO"}, {"MEG", "MOD ENV"}, {"VMOD", "VELOCITY MOD"},
-    {"QNTZ", "QUANTIZE"}, {"ARP", "ARPEGGIO"}, {"PW", "PULSE WIDTH"}, {"POS", "POSITION"}, {"PERC", "PERCUSSION"}, {"CLICK", "KEY\nCLICK"}, {"TALK", "TALK\nTIME"}, {"SHIFT", "FORMANT\nSHIFT"}, {"Q", "RESONANCE"},     {"DAMP", "DAMPING"}, {"HARM", "HARMONICS"},
+    {"QNTZ", "QUANTIZE"}, {"ARP", "ARPEGGIO"}, {"PW", "PULSE WIDTH"}, {"POS", "POSITION"}, {"PERC", "PERCUSSION"}, {"CLICK", "KEY\nCLICK"}, {"TALK", "TALK\nTIME"}, {"SHIFT", "FORMANT\nSHIFT"}, {"Q", "RESONANCE"},     {"DAMP", "DAMPING"}, {"HARM", "HARMONIC"},
     {"SYMP", "STRINGS"}, {"INS A", "INSERT A"}, {"INS B", "INSERT B"}, {"INS C", "INSERT C"}, {"ROUT", "ROUTING"},
     {"CRS", "COARSE"}, {"STG", "STAGE"},
 };
@@ -1565,7 +1590,7 @@ static const char *const VAL_SHOWN[][3] = {
     {"SRC", "PUMP", "TEMPO\nPUMP"}, {"SRC", "PART", "OTHER\nPART"}, {"SRC", "MIDI", "MIDI\nNOTE"},
     {"TRIG", "FREE", "FREE\nRUNNING"}, {"TRIG2", "FREE", "FREE\nRUNNING"}, {"TRIG", "EACH", "EACH\nNOTE"}, {"TRIG2", "EACH", "EACH\nNOTE"},
     {"TRGT", "OP1", "OPERATOR 1"}, {"TRGT", "OP2", "OPERATOR 2"}, {"TRGT", "OP3", "OPERATOR 3"}, {"TRGT", "OP4", "OPERATOR 4"}, {"TRGT", "OP5", "OPERATOR 5"},
-    {"TRGT", "OP6", "OPERATOR 6"}, {"TRGT", "OSC1", "OSC 1"}, {"TRGT", "OSC2", "OSC 2"}, {"TRGT", "OSC3", "OSC 3"}, {"TRGT", "A", "OSC A"}, {"TRGT", "B", "OSC B"},
+    {"TRGT", "OP6", "OPERATOR 6"}, {"TRGT", "OSC1", "OSC 1"}, {"TRGT", "OSC2", "OSC 2"}, {"TRGT", "OSC3", "OSC 3"}, {"TRGT", "1+2", "OSC 1\nAND 2"}, {"TRGT", "2+3", "OSC 2\nAND 3"}, {"TRGT", "1+3", "OSC 1\nAND 3"},
 };
 static const char *val_shown(const param_desc_t *d, const char *n)
 {
@@ -1622,15 +1647,13 @@ static const char *desc_shown(const param_desc_t *d)
     if (d == &GP[G_BM])
         return "BASS\nMONO";
     if (d == &KT_FLT[0])
-        return "FILTER ENV\nDEPTH";
+        return "ENV\nDEPTH";
     if (d == &KT_FLT[1])
         return "LFO 1\nDEPTH";
     if (d == &KT_FLT[2])
         return "LFO 2\nDEPTH";
     if (d->names == N_FM6_PATCH)
         return "SOURCE";
-    if (d->names == N_TRIO_MODE)
-        return "TYPE";
     return label_shown(d->label);
 }
 static void desc_said(const param_desc_t *d, char *b, uint32_t n)

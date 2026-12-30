@@ -21,6 +21,7 @@ enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY
        MD_SPACE,
        MD_MORPH,
        MD_DRIFT,
+       MD_OSCMIX, MD_ODRIVE, MD_NLEVEL, MD_NCOLOR,
        MD_N };
 #define MD_N_026 (MD_DEPTH2 + 1)
 #define MG_NB (MD_RDAMP + 1 - MD_BUS)
@@ -28,19 +29,21 @@ enum { MD_OFF, MD_PITCH, MD_CUT, MD_SHP, MD_AMP, MD_PAN, MD_DIST, MD_CHO, MD_DLY
 #define MD_IS_BUS(d) (((d) >= MD_BUS && (d) < MD_BUS + MG_NB) || (d) == MD_SPACE)
 #define MG_IDX(d) ((d) == MD_SPACE ? MG_NB : (d) - MD_BUS)
 _Static_assert(NELEM(N_MSRC) == MS_N && NELEM(N_MDST) == MD_N, "N_MSRC / N_MDST == MS_* / MD_*");
-_Static_assert(MD_LEVEL == 23 && MD_BUS == 39 && MG_NB == 7 && MD_FMODE == 46 && MD_AATK == 47 && MD_SPACE == 56 && MD_MORPH == 57 && MD_DRIFT == 58 && MD_N == 59 && MD_N < 128, "matrix DST: 0.2.6's 0..22 unchanged, appended after");
+_Static_assert(MD_LEVEL == 23 && MD_BUS == 39 && MG_NB == 7 && MD_FMODE == 46 && MD_AATK == 47 && MD_SPACE == 56 && MD_MORPH == 57 && MD_DRIFT == 58 && MD_OSCMIX == 59 && MD_NCOLOR == 62 && MD_N == 63, "matrix DST: 0.2.6's 0..22 unchanged, appended after");
 _Static_assert(MD_CUT2 == EXT_MD_CUT2 && MD_RES2 == EXT_MD_RES2 && MD_DRIVE == EXT_MD_DRIVE && MD_BLEND == EXT_MD_BLEND && MD_SUBLVL == EXT_MD_SUBLVL && MS_CYCLE == EXT_MS_CYCLE && MS_BREATH == 16 && MS_FOOT == 17 && MS_BEND == 18 && MS_SUS == 19 && MS_N == 20,
                "ext.h: the matrix numbers 51..55 and source 15");
 _Static_assert(P_DEC == P_ATK + 1 && P_SUS == P_ATK + 2 && P_REL == P_ATK + 3, "the AMP ENV times in a row");
-#define MSLOT_ID(k) (P_M1SRC + 3u * (k))
+#define MSLOT_ID(k) ((k) < 8u ? P_M1SRC + 3u * (k) : XW_BASE + X_M9SRC - 24u + 3u * (k))
+static uint32_t mslot_of(uint32_t w) { return w >= P_M1SRC && w <= P_M8AMT ? (w - P_M1SRC) / 3u + 1u : w >= XW_BASE + X_M9SRC && w <= XW_BASE + X_M12AMT ? (w - XW_BASE - X_M9SRC) / 3u + 9u : 0u; }
+static uint32_t mslot_v(uint32_t w) { return (w - (w >= XW_BASE ? XW_BASE + X_M9SRC : P_M1SRC)) % 3u; }
 static const param_desc_t *mx_amt_desc(const track_t *t, uint32_t k, int32_t src, int32_t dst)
 {
     int32_t u = dst == MD_PITCH ? MXU_PITCH : dst == MD_CUT ? MXU_CUT : dst == MD_CUT2 ? (t->p[P_TWTYPE] == TT_COMB ? MXU_COMB : MXU_CUT) :
                 dst == MD_AMP ? MXU_AMP : dst == MD_LEVEL ? MXU_LEVEL : dst == MD_E2FLT && src != MS_VEL ? MXU_E2 : -1;
-    return u < 0 ? &TP[MSLOT_ID(k) + 2u] : &MX_DESC[u][k & 7u];
+    return u < 0 ? (k < 8u ? &TP[MSLOT_ID(k) + 2u] : &XTP[MSLOT_ID(k) + 2u - XW_BASE]) : &MX_DESC[u][k % NMSLOT];
 }
-_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M5SRC == P_M4AMT + 1 && P_M8AMT == MSLOT_ID(NMSLOT) - 1,
-               "matrix slots: 3 ids each, 1..8 in a row");
+_Static_assert(P_M2SRC == P_M1SRC + 3 && P_M4AMT == P_M1SRC + 11 && P_M5SRC == P_M4AMT + 1 && P_M8AMT == MSLOT_ID(7) + 2 && XWID(X_M12AMT) == MSLOT_ID(NMSLOT - 1u) + 2,
+               "matrix slots: 3 ids each, 1..8 in a row, 9..12 in a row");
 typedef struct { uint8_t src, dst, slot; } vr_t;
 static const vr_t VR[] = {
     {MS_ENV2, MD_BLEND, X_E2BLD}, {MS_ENV2, MD_DRIVE, X_E2DRV}, {MS_ENV2, MD_RES, X_E2RES},
@@ -50,7 +53,7 @@ static const vr_t VR[] = {
 };
 #define VR_N (sizeof VR / sizeof VR[0])
 #define MR_N (NMSLOT + 2u + VR_N)
-_Static_assert(MR_N <= 24u, "mod.c: the active mask is a uint32_t and bits 8, 9 are the LFOs'");
+_Static_assert(MR_N <= 24u, "mod.c: the active mask is a uint32_t and two bits are the LFOs'");
 static __attribute__((noinline)) int mr_get(const int16_t *p, uint32_t k, uint32_t *s, uint32_t *d, int32_t *a)
 {
     if (k < NMSLOT) {
@@ -87,7 +90,8 @@ static uint32_t mod_param(uint32_t d)
                                        [MD_DUCK] = P_DKDEP, [MD_E2ATK] = P_E2ATK, [MD_E2DEC] = P_E2DEC, [MD_E2SUS] = P_E2SUS,
                                        [MD_E2REL] = P_E2REL, [MD_E2FLT] = P_E2FLT, [MD_E2SHP] = P_E2SHP, [MD_RES] = P_FREEB,
                                        [MD_FMODE] = P_FREEC, [MD_AATK] = P_ATK, [MD_ADEC] = P_DEC, [MD_ASUS] = P_SUS, [MD_AREL] = P_REL,
-                                       [MD_CUT2] = P_CUT2, [MD_RES2] = P_RES2, [MD_DRIVE] = P_DRV2, [MD_BLEND] = P_BLEND, [MD_SUBLVL] = XW_BASE + X_SUBLVL, [MD_DRIFT] = XW_BASE + X_DRIFT};
+                                       [MD_CUT2] = P_CUT2, [MD_RES2] = P_RES2, [MD_DRIVE] = P_DRV2, [MD_BLEND] = P_BLEND, [MD_SUBLVL] = XW_BASE + X_SUBLVL, [MD_DRIFT] = XW_BASE + X_DRIFT,
+                                       [MD_OSCMIX] = XW_BASE + X_NONE, [MD_ODRIVE] = XW_BASE + X_ODRV, [MD_NLEVEL] = XW_BASE + X_NLVL, [MD_NCOLOR] = XW_BASE + X_NCOL};    
     return MD_ENGINE(d) ? P_E0 + d - MD_E1 : ID[d];
 }
 
@@ -103,36 +107,29 @@ static __attribute__((noinline)) const char *mod_e_why(uint32_t e, uint32_t k)
     return 0;
 }
 
-static int trio_has(const int16_t *p, uint32_t w)
+static int an_has(const int16_t *p, uint32_t w)
 {
-    const trio_set_t *s = &TRIO_SETS[(uint32_t)p[P_E0] & 15u];
-    return s->w[0] == w || s->w[1] == w || s->w[2] == w;
+    return (p[XW_BASE + X_OW1] == (int32_t)w && p[P_E0]) || (p[XW_BASE + X_OW2] == (int32_t)w && p[P_E4]) || (p[XW_BASE + X_OW3] == (int32_t)w && p[P_E6]);
 }
+static int an_pw(const int16_t *p) { return an_has(p, AW_PLS) || an_has(p, AW_PS); }
 static __attribute__((noinline)) int mod_shp_inert(const track_t *t)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     const int16_t *p = t->p;
     if (e == &ENG_ANALOG)
-        return p[P_E0] != 4 && p[P_E0] != AW_SYNC && p[P_E0] != AW_FOLD;
+        return !an_pw(p) && !an_has(p, AW_FOLD) && !((p[XW_BASE + X_OSYNC] & AN_SYNC) && p[P_E4] && p[XW_BASE + X_OW2] != AW_NOI);
     if (e == &ENG_LOFI)
         return p[P_E1] != RW_PLS;
-    if (e == &ENG_TRIO)
-        return !trio_has(p, TW_PLS) && !trio_has(p, TW_PS);
     return 0;
 }
 static __attribute__((noinline)) int mod_e_inert(const track_t *t, uint32_t k)
 {
     const engine_t *e = ENGINES[eng_idx(t->eng_req)];
     const int16_t *p = t->p;
-    if (e == &ENG_TRIO) {
-        const trio_set_t *s = &TRIO_SETS[(uint32_t)p[P_E0] & 15u];
-        int o2 = s->w[1] != TW_OFF, o3 = s->w[2] != TW_OFF || (s->flags & TRIO_RING);
-        return k == 1u ? !o2 : k == 2u ? !o3 : k == 3u ? !o2 && !o3 : k == 7u ? mod_shp_inert(t) : 0;
-    }
     if (e == &ENG_LOFI)
         return k == 2u && p[P_E1] != RW_PLS;
     if (e == &ENG_ANALOG)
-        return k == 5u ? p[P_E0] != AW_FOLD : k == 4u && p[P_E0] != 4;         
+        return k == 1u ? !p[P_E4] : k == 2u ? !p[P_E6] && !(p[XW_BASE + X_OSYNC] & AN_RING) : k == 3u ? !p[P_E4] && !p[P_E6] && !(p[XW_BASE + X_OSYNC] & AN_RING) : k == 5u ? !an_has(p, AW_FOLD) : k == 7u && !an_pw(p);
     return 0;
 }
 static __attribute__((noinline)) int mod_dst_removed(uint32_t eng, int32_t d)
@@ -145,7 +142,7 @@ static __attribute__((noinline)) int mod_dst_removed(uint32_t eng, int32_t d)
         return 1;
     if (!MD_ENGINE(d))
         return 0;
-    m = e == &ENG_ANALOG ? 0x01u : e == &ENG_PHASE ? 0x23u : e == &ENG_LOFI ? 0x43u : e == &ENG_TRIO ? 0x11u
+    m = e == &ENG_PHASE ? 0x23u : e == &ENG_LOFI ? 0x43u
       : e == &ENG_PHYS || e == &ENG_NOISE || e == &ENG_FM6 ? 0x01u : 0u;
     return (int)((m >> k) & 1u);
 }
@@ -154,6 +151,8 @@ static const uint8_t MG_ID[MG_NB] = {G_CRATE, G_CDEPTH, G_DFDBK, G_DMDEP, G_DMRA
 static int16_t mod_goff[NLIVE][MG_N];
 static int16_t mod_gkeep[MG_NB];
 static uint8_t mod_gw;
+static int16_t mod_glate[MG_NB];
+static uint8_t mod_glate_m;
 static struct { int16_t off[NLIVE][MG_N]; uint8_t on; } mgs;
 static void mod_bus_snap(void)
 {
@@ -362,7 +361,7 @@ static int mod_compact_p(int16_t *p)
     return moved;
 }
 static int mod_compact(track_t *t) { return mod_compact_p(t->p); }
-static int mod_is_src(uint32_t id) { return id >= P_M1SRC && id <= P_M4AMT ? (id - P_M1SRC) % 3u == 0u : id >= P_M5SRC && id <= P_M8AMT ? (id - P_M5SRC) % 3u == 0u : 0; }
+static int mod_is_src(uint32_t id) { return mslot_of(id) && !mslot_v(id); }
 
 static __attribute__((noinline)) uint32_t mod_legacy_move_p(int16_t *p)
 {
@@ -409,7 +408,7 @@ static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
     (void)mod_compact_p(p);
     for (k = 0; k < NMSLOT; k++) {
         hv |= p[MSLOT_ID(k)] == MS_VEL && p[MSLOT_ID(k) + 1u] == MD_E2FLT;
-        if (fz == NMSLOT && p[MSLOT_ID(k) + 2u] == 0)
+        if (fz == NMSLOT && k < 8u && p[MSLOT_ID(k) + 2u] == 0)
             fz = k;
     }
     if (!hv && fz < NMSLOT) {
@@ -432,14 +431,17 @@ static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
             return;
         p[MSLOT_ID(k)] = MP_PRE[n].src;
         p[MSLOT_ID(k) + 1u] = MP_PRE[n].dst;
-        p[MSLOT_ID(k) + 2u] = MP_PRE[n].amt;
+        p[MSLOT_ID(k) + 2u] = 0;
         n++;
     }
 }
 static void mod_preselect(track_t *t) { mod_preselect_p(t->p); }
 
+static const param_desc_t MOD_OMIX = {"-", F_INT, -127, 127, 0, 0, 0};
 static __attribute__((noinline)) const param_desc_t *mod_pd(const track_t *t, uint32_t id)
 {
+    if (id == XW_BASE + X_NONE)
+        return &MOD_OMIX;
     return id >= XW_BASE || id == P_RES2 ? track_desc(t, id) : id >= P_E0 ? &ENGINES[t->engine]->edit[id - P_E0] : &TP[id];
 }
 
@@ -494,6 +496,18 @@ static __attribute__((noinline)) uint32_t mod_lock_virt(mod_win_t *mod, uint32_t
         if (k <= MD_AMP) {
             mod->amp |= k == MD_AMP;
             mod_voice_add(MS_MODW, k, 32767, a, &mod->pit, &mod->cut, &mod->shp, &mod->gain);
+        } else if (k == MD_OSCMIX) {
+            for (j = 0; j < mod->nk && mod->kid[j] != XW_BASE + X_NONE; j++)
+                ;
+            if (j == mod->nk) {
+                if (j >= MOD_NK)
+                    continue;
+                mod->kid[j] = XW_BASE + X_NONE;
+                mod->keep[j] = trk[pi].p[XW_BASE + X_NONE];
+                off[j] = 0;
+                mod->nk++;
+            }
+            off[j] += (127 * a) / 64;
         } else if (MD_IS_BUS(k)) {
             int32_t span = k == MD_SPACE ? 200 : GP[MG_ID[k - MD_BUS]].max - GP[MG_ID[k - MD_BUS]].min;
             if (!gb)
@@ -516,9 +530,10 @@ typedef struct {
     pn_dst_t d[PN_N];
     uint16_t nw;
     uint16_t fl;
-    uint16_t dl, dv, dr;
+    uint32_t dl, dv, dr;
     uint8_t nr, nd, res;
-    uint8_t lo, dm[2], f2l;
+    uint16_t dm[2], f2l;
+    uint8_t lo;
 } pn_t;
 static pn_t pn[NLIVE] __attribute__((section(".pool")));
 #define LT_EACH 2
@@ -595,7 +610,7 @@ static __attribute__((noinline)) int pn_dest(uint32_t e, uint32_t d)
     if (d >= MD_AATK && d <= MD_AREL)
         return !ENGINES[e]->ownenv;
     return d == MD_VIB || d == MD_LEVEL || (d >= MD_E2ATK && d <= MD_E2REL) || d == MD_E2FLT || d == MD_RES || d == MD_FMODE || d == MD_RES2 || d == MD_DRIVE || d == MD_BLEND ||
-           d == MD_SUBLVL || d == MD_DRIFT;
+           d == MD_SUBLVL || d >= MD_DRIFT;
 }
 static inline int pn_mix(const int16_t *p, uint32_t d) { return (d == MD_PAN && !dm_split && !UNI_STACKED(p)) || (d == MD_DIST && !UNI_STACKED(p)); }
 _Static_assert(MD_AREL == MD_AATK + 3 && MD_E2REL == MD_E2ATK + 3, "mod.c pn_dest: the envelopes' destinations follow each other");
@@ -611,19 +626,19 @@ static __attribute__((noinline)) void pn_add(pn_t *c, uint32_t k, uint32_t s, ui
         c->d[j].id = (uint8_t)id;
         c->d[j].kj = (uint8_t)kj;
         c->nd++;
-        if (id == P_FREEB || id == P_FREEC || id == P_RES2 || id == P_DRV2 || id == P_BLEND || id == XW_BASE + X_SUBLVL || id == P_LD_PIT || id == P_E2FLT || id == P_TRIM || id == P_PAN || id == P_DIST)
-            c->dl |= (uint16_t)(1u << j);
+        if (id == P_FREEB || id == P_FREEC || id == P_RES2 || id == P_DRV2 || id == P_BLEND || id == XW_BASE + X_SUBLVL || id == XW_BASE + X_NONE || (id >= XW_BASE + X_ODRV && id <= XW_BASE + X_NLVL) || id == P_LD_PIT || id == P_E2FLT || id == P_TRIM || id == P_PAN || id == P_DIST)
+            c->dl |= 1u << j;
         if (!((id >= P_ATK && id <= P_REL) || (id >= P_E2ATK && id <= P_E2REL) || id == P_LRATE || id == P_L2RATE || id == P_LD_PIT || id == P_E2FLT))
-            c->dr |= (uint16_t)(1u << j);
+            c->dr |= 1u << j;
     }
     c->r[c->nr].k = k & 15u;
-    c->r[c->nr].sh = bi ? 7u : 6u;
+    c->r[c->nr].sh = (bi ? 7u : 6u) + (id == XW_BASE + X_NONE);
     c->r[c->nr].s = (uint8_t)s;
     c->r[c->nr].j = (uint8_t)j;
     c->r[c->nr++].a = (int8_t)a;
     c->nw |= (uint16_t)(nw << k);
     if (!(s == MS_VEL || s == MS_KEY || s == MS_RAND))
-        c->dv |= (uint16_t)(1u << j);
+        c->dv |= 1u << j;
     c->fl |= (uint16_t)((s == MS_VEL || s == MS_KEY || s == MS_RAND ? 0 : PNF_ENVS) |
                        (id >= P_ATK && id <= P_REL ? PNF_E1T : id >= P_E2ATK && id <= P_E2REL ? PNF_E2T : id == P_E2FLT ? PNF_E2FLT : id == P_TRIM ? PNF_LEVEL :
                         id == XW_BASE + X_DRIFT ? PNF_DRIFT : id == P_LD_PIT || id == P_LRATE || id == P_L2RATE ? 0 : id == P_PAN ? PNF_PAN : id == P_DIST ? PNF_SAT : id == P_FREEB ? PNF_RES | PNF_REND : PNF_REND));
@@ -673,7 +688,7 @@ static __attribute__((noinline)) uint32_t pn_depth(pn_t *pc, uint32_t k, uint32_
 {
     if (!((d == MD_DEPTH && (pc->lo & 1u)) || (d == MD_DEPTH2 && (pc->lo & 2u))) || !MS_OWN(s, pc->lo))
         return 0;
-    pc->dm[d == MD_DEPTH2] |= (uint8_t)(1u << k);
+    pc->dm[d == MD_DEPTH2] |= (uint16_t)(1u << k);
     return 1;
 }
 static __attribute__((noinline)) uint32_t pn_own(const track_t *t, uint32_t k, uint32_t d, uint32_t lo)
@@ -691,7 +706,7 @@ static __attribute__((noinline)) uint32_t mod_rare(track_t *t, pn_t *pc, uint32_
         else if (MS_VOICE(s))
             return 1u << k;
         else if (pc && MS_OWN(s, pc->lo))
-            pc->f2l |= (uint8_t)(1u << k);
+            pc->f2l |= (uint16_t)(1u << k);
         else
             t->f2add += (mx_slew(t, k, mod_tsrc_x(t, s, lfo)) * a) >> 7;
     } else if (d == MD_MORPH) {
@@ -766,7 +781,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     t->f2m = t->cym = t->vrm = 0;
     t->cy = (uint8_t)(cy != 0);
     if (mc) {
-        mc->ok &= act | 0x300u;
+        mc->ok &= act | 3u << NMSLOT;
     }
     if (!act && !(pi < NLIVE && (lk_virt_n[pi] | mac_live[pi]))) {
         if (t->mgon | t->mdk)
@@ -843,7 +858,7 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
                 mc->ok |= 1u << k;
                 continue;
             }
-            off[j] += (((x * a) >> (MS_BIPOLAR(MS_GAIN(p, s)) ? 7 : 6)) * (pd->max - pd->min)) >> 15;
+            off[j] += (((x * a) >> ((MS_BIPOLAR(MS_GAIN(p, s)) ? 7 : 6) + (d == MD_OSCMIX))) * (pd->max - pd->min)) >> 15;
         }
     }
     if (pi < NLIVE && (lk_virt_n[pi] | mac_live[pi]))
@@ -855,8 +870,8 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     }
     if (pc && pc->nr)
         pn_bases(t, pc, mod, off);
-    t->f2m = (uint8_t)f2m;
-    t->cym = (uint8_t)cym;
+    t->f2m = (uint16_t)f2m;
+    t->cym = (uint16_t)cym;
     t->vrm |= (uint8_t)vrm;
     if (gb | dk | t->mgon | t->mdk)
         mod_part_put(t, gb ? goff : 0, dk);
@@ -1021,6 +1036,10 @@ static __attribute__((noinline)) const char *mod_dst_name(const track_t *t, int3
     case MD_DMDEP:  return "DELAY\nMOD DEPTH";
     case MD_DMRATE: return "DELAY\nMOD RATE";
     case MD_RDAMP:  return "REVERB\nDAMPING";
+    case MD_OSCMIX: return "OSC\nMIX";
+    case MD_ODRIVE: return "OSC\nDRIVE";
+    case MD_NLEVEL: return "NOISE\nLEVEL";
+    case MD_NCOLOR: return "NOISE\nCOLOR";
     case MD_AMP:    return "AMP\nLEVEL";
     case MD_FMODE:  return "MULTI\nMODE";
     case MD_SPACE:  return "SPACE";
@@ -1055,6 +1074,8 @@ static __attribute__((noinline)) const char *mod_dst_why(const track_t *t, int32
         return "ENGINE";
     if (v >= MD_AATK && v < MD_CUT2 && ENGINES[eng_idx(t->eng_req)]->ownenv)
         return "OWN ENV";
+    if ((v == MD_OSCMIX || v == MD_ODRIVE) && ENGINES[eng_idx(t->eng_req)] != &ENG_ANALOG)
+        return "ENGINE";
     if (v >= MD_CUT2 && v <= MD_BLEND && !t->p[P_TWTYPE])
         return "TWIN OFF";
     return 0;
@@ -1083,6 +1104,8 @@ static __attribute__((noinline)) uint32_t mod_lock_id(uint32_t d)
         [MD_CUT2] = P_CUT2, [MD_RES2] = P_RES2, [MD_DRIVE] = P_DRV2, [MD_BLEND] = P_BLEND,
         [MD_SUBLVL] = XW_BASE + X_SUBLVL,
         [MD_DRIFT] = XW_BASE + X_DRIFT,
+        [MD_ODRIVE] = XW_BASE + X_ODRV, [MD_NLEVEL] = XW_BASE + X_NLVL, [MD_NCOLOR] = XW_BASE + X_NCOL,
+        [MD_OSCMIX] = MOTION_VBASE + MD_OSCMIX,
         [MD_PITCH] = MOTION_VBASE + MD_PITCH, [MD_SHP] = MOTION_VBASE + MD_SHP, [MD_AMP] = MOTION_VBASE + MD_AMP,
         [MD_CRATE] = MOTION_VBASE + MD_CRATE, [MD_CDEP] = MOTION_VBASE + MD_CDEP, [MD_DFB] = MOTION_VBASE + MD_DFB, [MD_DMDEP] = MOTION_VBASE + MD_DMDEP,
         [MD_DMRATE] = MOTION_VBASE + MD_DMRATE, [MD_RSIZE] = MOTION_VBASE + MD_RSIZE, [MD_RDAMP] = MOTION_VBASE + MD_RDAMP, [MD_SPACE] = MOTION_VBASE + MD_SPACE};
@@ -1119,7 +1142,7 @@ static __attribute__((noinline)) void mod_dst_line(const track_t *t, int32_t v, 
         "FILTER ENV TIMBRE\0""MULTI RES\0""CHORUS RATE\0""CHORUS DEPTH\0""DELAY FEEDBACK\0""DELAY MOD DEPTH\0"
         "DELAY MOD RATE\0""REVERB SIZE\0""REVERB DAMPING\0""MULTI MODE\0"
         "AMP ENV ATTACK\0""AMP ENV DECAY\0""AMP ENV SUSTAIN\0""AMP ENV RELEASE\0"
-        "TWIN CUTOFF\0""TWIN RES\0""FILTER DRIVE\0""FILTER BLEND\0""SUB LEVEL\0""SPACE\0""MORPH\0""ANALOG DRIFT\0";
+        "TWIN CUTOFF\0""TWIN RES\0""FILTER DRIVE\0""FILTER BLEND\0""SUB LEVEL\0""SPACE\0""MORPH\0""ANALOG DRIFT\0""OSC MIX\0""OSC DRIVE\0""NOISE LEVEL\0""NOISE COLOR\0";
     const char *f = FULL;
     const char *why;
     uint32_t n;
@@ -1155,7 +1178,7 @@ static __attribute__((noinline)) void mod_dst_line(const track_t *t, int32_t v, 
           : why[0] == 'D' ? "DUEL: EACH PART ON ITS SIDE" : why[0] == 'I' ? "THE INSERT TYPE IS OFF"
           : why[0] == 'W' ? "NOT USED WITH THIS WAVE" : why[0] == 'O' ? "NOT USED BY THIS ENGINE"
           : why[0] == 'T' ? "THE TWIN FILTER IS OFF"
-          : "THIS ENGINE HAS ITS OWN FILTER";
+          : v == MD_OSCMIX || v == MD_ODRIVE ? "ONLY ON THE ANALOG ENGINE" : "THIS ENGINE HAS ITS OWN FILTER";
     if (!why && v == MD_SPACE)
         *more = "SHARED: BOTH PARTS ADD";
     else if (!why && MD_IS_BUS(v))
