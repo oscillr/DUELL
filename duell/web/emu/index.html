@@ -6,7 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>@VERSION@@PREVIEW@ - MultiMorphing Bitimbral Synthesizer by OSCILL/R</title>
+<title>@VERSION@@PREVIEW@ Web Emulator: play the FM-1 firmware in your browser</title>
+<meta name="description" content="Play DUELL in your browser: two synths in one small box, firmware for the M-VAVE FM-1 and SMK-37.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23fff%22/%3E%3C/svg%3E">
 <meta name="description" content="DUELL, MultiMorphing Bitimbral Synthesizer by OSCILL/R: a two-part synth firmware for the FM-1 (a fork of Felucca), running in your browser: the same code the instrument runs.">
 <style>
@@ -100,12 +101,12 @@ footer small { font-size: 11px; opacity: .8; }
 <div class="sitebar"><div class="sb">
  <div class="who"><a href="../"><img class="lg" src="../home/logo.webp" alt="DUELL"></a><a href="../#oscillr"><img class="byl" src="../home/by-oscillr.svg" alt="by OSCILL/R"></a></div>
  <nav aria-label="Pages"><a href="../emu/" aria-current="page">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a class="try" href="https://oscillr.github.io/LRRY/">Try <img src="../home/lrry.webp" alt="L/RRY"></a></nav>
- <a class="in" href="../install/">Install</a>
+ <a class="in" href="https://thefirmwarehub.com/?q=DUELL#fw-duell">Install</a>
  <details><summary>Menu</summary><div><a href="../emu/" aria-current="page">Emulator</a><a href="../editor/">Editor</a><a href="../manual/">Manual</a><a href="https://www.patreon.com/oscillr">Patreon</a><a href="https://oscillr.github.io/LRRY/">Try L/RRY</a></div></details>
 </div></div>
 
 <main>
-<div class="head"><a href="../"><img class="logo" src="img/duell-logo-white.png" alt="DUELL"></a><div class="row"><img class="desc" src="img/multimorphing-bitimbral-white.png" alt="MultiMorphing Bitimbral Synthesizer by OSCILL/R"><a class="install" href="../install/">Install DUELL</a></div><p class="ver">@VERSION@ Web Emulator</p></div>
+<div class="head"><a href="../"><img class="logo" src="img/duell-logo-white.png" alt="DUELL"></a><div class="row"><img class="desc" src="img/multimorphing-bitimbral-white.png" alt="MultiMorphing Bitimbral Synthesizer by OSCILL/R"><a class="install" href="https://thefirmwarehub.com/?q=DUELL#fw-duell">Install DUELL</a></div><p class="ver">@VERSION@ Web Emulator</p></div>
 <div class="device" id="device">
   <svg id="panel" viewBox="0 0 1000 624" aria-hidden="true"></svg>
   <canvas id="screen" width="240" height="240" role="img" aria-label="The screen. Its words are read out: see Screen reader, below."></canvas>
@@ -136,7 +137,7 @@ footer small { font-size: 11px; opacity: .8; }
 <footer>
   <small class="version">@VERSION@@PREVIEW@</small><br>
   Based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita, Hügelton Instruments · <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0</a> · browser build after <a href="https://github.com/charlesvestal/fm1-x0x">X0X</a> · screen reader after <a href="https://github.com/charlesvestal/fm1-reader">FM-1 Screen Reader</a> (MIT) · voice <a href="https://github.com/espeak-ng/espeak-ng">eSpeak NG</a> · font <a href="fonts/OFL.txt">DotGothic16</a><br>
-  <nav><a href="../install/">Install</a><a href="../cheatsheet/">FM-1 Cheat Sheet</a><a href="../cheatsheet/smk37/">SMK-37 Cheat Sheet</a><a href="https://github.com/oscillr/DUELL">Source Code</a><button type="button" id="dl">Download saved data</button><button type="button" id="ul">Load saved data</button><input type="file" id="ulfile" accept=".bin" hidden></nav>
+  <nav><a href="../install/">Installer</a><a href="../cheatsheet/">FM-1 Cheat Sheet</a><a href="../cheatsheet/smk37/">SMK-37 Cheat Sheet</a><a href="https://github.com/oscillr/DUELL">Source Code</a><button type="button" id="dl">Download saved data</button><button type="button" id="ul">Load saved data</button><input type="file" id="ulfile" accept=".bin" hidden></nav>
   <small><a href="https://www.patreon.com/oscillr" target="_blank" rel="noopener">Support OSCILL/R on Patreon</a></small><br>
   <small>Not affiliated with M-VAVE.</small>
 </footer>
