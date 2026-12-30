@@ -1,10 +1,13 @@
-# DUELL 1.7
+# DUELL 1.7.1
 
 **DUELL**
 **MultiMorphing Bitimbral Synthesizer**
 **by OSCILL/R**
 
-DUELL 1.7 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+DUELL 1.7.1 runs on the M-VAVE FM-1 (also sold as the Donner POCKET FM) and the M-VAVE SMK-37 (Pro, Elite and MKE-P37).
+
+## Changed in 1.7.1
+- The source code is prepared for the Firmware Hub's VST converter. Sound, screens and patches are the same as in 1.7.
 
 ## New in 1.7
 - **THREE OSCILLATORS.** The ANALOG engine has three oscillators, each with its own wave and level. Tune OSC 2 and OSC 3 to any interval. SYNC, RING and DRIVE make them rougher.
@@ -34,10 +37,10 @@ Everything since 1.6 is in the [changelog](https://github.com/oscillr/DUELL/blob
 ## Assets
 | File | What |
 |---|---|
-| `duell-1.7.fwsc` | the FM-1 package (the installer page loads this one) |
-| `duell-1.7-smk37-pro.fwsc` | the SMK-37 Pro package |
-| `duell-1.7-smk37-elite.fwsc` | the SMK-37 Elite package |
-| `duell-1.7-smk37-mke.fwsc` | the MKE-P37 package |
+| `duell-1.7.1.fwsc` | the FM-1 package (the installer page loads this one) |
+| `duell-1.7.1-smk37-pro.fwsc` | the SMK-37 Pro package |
+| `duell-1.7.1-smk37-elite.fwsc` | the SMK-37 Elite package |
+| `duell-1.7.1-smk37-mke.fwsc` | the MKE-P37 package |
 | `SHA256SUMS` | checksums |
 
 `SHA256SUMS` on the release page lists the checksum of each package.

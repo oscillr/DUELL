@@ -5,7 +5,9 @@ static void ota_idle(void) { fm1_wdt_feed(); }
 #if BOARD_SMK37
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
 #else
+#ifdef FL_USR_LO
 _Static_assert(OTA_USR_LO == FL_USR_LO && OTA_USR_HI == FL_USR_HI, "ota.c: V15's USR region is fm1_flash.h's");
+#endif
 static int ota_in_area(uint32_t off, uint32_t n)
 {
     return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN) || FL_IN(off, n, OTA_USR_LO, OTA_USR_HI);

@@ -1,4 +1,4 @@
-# Known issues: DUELL 1.7
+# Known issues: DUELL 1.7.1
 
 - **Units tested.** The firmware has run on two FM-1 units, the author's, and more than 100 people have installed it through the Firmware Hub. Cables and USB hubs are untested. Use a data cable straight into the computer, no hub.
 - **The way back to the official firmware** (V15 or V16) has worked on the author's unit: the installer's return button wrote V15 and the unit booted normally. Other units are untested. Single-bank layout, no known rollback beyond that. See [RECOVERY.md](RECOVERY.md).
@@ -12,5 +12,5 @@
 - **MIDI is untested with many devices.** It follows the spec and the host tests; real controllers, sequencers and DAWs are still to be tested.
 - **WAVE user tables are new and tested on the computer only.** The three slots (USR1 to USR3) are checked by host tests (flash places, CRC, power cuts, refusal while playing, backup round trip) and the editor's WAVETABLES tab against a simulated unit; the writes have not been tried on other units than the author's, and the editor tab has not been used to write a table on a real unit in a long session. A user table is reduced to 19 frames x 64 harmonics with no phases; a file with a very sharp or noisy sound loses its top and its character. An empty slot plays a sine. ERASE DATA erases the tables.
 - **User sample slots:** gone since 0.2.9, with the sample engines. Slot 3's flash now holds the patch store; the WAVE user tables (0.2.14) sit in 24 KiB at the start of the old slot 1 range (0xA0000 to 0xA5FFF); the rest of the old sample flash (0xA6000 to 0xC5FFF) holds the patch store's chunks 6 to 21 (128 KiB), and the key velocity calibration follows at 0xC6000.
-- **Version text:** the device shows "DUELL 1.7" (splash, ABOUT). The release has no TEST screen and no test multi.
+- **Version text:** the device shows "DUELL 1.7.1" (splash, ABOUT). The release has no TEST screen and no test multi.
 - **What the web editor cannot set:** the output MODE (DUEL, STEREO, LAYER), CROSSFADE, SPLIT, the MORPH fader and its ROLL / UNDO, SCALE, ROOT and OFF-SCALE, and the parts' MIDI channels. Set them on the unit.

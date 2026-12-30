@@ -1,4 +1,4 @@
-# Installing DUELL 1.7
+# Installing DUELL 1.7.1
 
 **DUELL**
 MultiMorphing Bitimbral Synthesizer
@@ -6,7 +6,7 @@ by OSCILL/R
 
 > **Install DUELL at your own risk.** Back up first. No warranty. DUELL is not affiliated with M-VAVE, and M-VAVE's firmware is not distributed here. Read [RECOVERY.md](RECOVERY.md) first.
 >
-> The installer page is <https://oscillr.github.io/DUELL/install/>; the package `duell-1.7.fwsc` is attached to the [release](https://github.com/oscillr/DUELL/releases) (compare its SHA-256 with the `SHA256SUMS` file there). If the page ever shows "DUELL firmware is not yet released", no package was found and the install flow stays hidden.
+> The installer page is <https://oscillr.github.io/DUELL/install/>; the package `duell-1.7.1.fwsc` is attached to the [release](https://github.com/oscillr/DUELL/releases) (compare its SHA-256 with the `SHA256SUMS` file there). If the page ever shows "DUELL firmware is not yet released", no package was found and the install flow stays hidden.
 
 ## What you need
 - An M-VAVE FM-1, or an M-VAVE SMK-37 (Pro, Elite or MKE-P37).
@@ -26,12 +26,12 @@ The installer page is `duell/web/install/index.html`. It keeps Felucca's install
 
 | Command | File written to `duell/build/` |
 |---|---|
-| `tools/build.py --release` (recommended) | `duell-<VERSION>.fwsc` (e.g. `duell-1.7.fwsc`; the version is the `VERSION` file; a 0.x.y test version is named `duell-<VERSION>-beta.fwsc`), plus a folder `release-<VERSION>/` with the package, the app, `SHA256SUMS`, licences |
+| `tools/build.py --release` (recommended) | `duell-<VERSION>.fwsc` (e.g. `duell-1.7.1.fwsc`; the version is the `VERSION` file; a 0.x.y test version is named `duell-<VERSION>-beta.fwsc`), plus a folder `release-<VERSION>/` with the package, the app, `SHA256SUMS`, licences |
 | `tools/build.py` (no flag) | the same package, without the release folder |
 
 Every build also writes `duell-latest.fwsc` (the same file) and `duell-version.json` next to it.
 
-(The package is named `duell-...`; the older name `felucca-0.1-beta.fwsc` is still found by the installer page. The device shows the version as "DUELL 1.7" (the `VERSION` file). Build steps: [duell/BUILDING.md](../duell/BUILDING.md).)
+(The package is named `duell-...`; the older name `felucca-0.1-beta.fwsc` is still found by the installer page. The device shows the version as "DUELL 1.7.1" (the `VERSION` file). Build steps: [duell/BUILDING.md](../duell/BUILDING.md).)
 
 The page reads the version from `duell-version.json` and looks for **`duell-latest.fwsc` next to itself** (then `duell-<VERSION>.fwsc`, then the older names `duell-0.1-beta.fwsc`, `felucca-0.1-beta.fwsc`) (in `duell/web/install/`). If it is not there, the page shows the notice **"DUELL firmware is not yet released"** and keeps the install flow hidden; the flow appears when the file exists. It accepts only a Felucca-loader package (identity `FM-1_9xx`, which `tools/build.py` makes `FM-1_901`), and it shows the SHA-256 so you can compare it with `SHA256SUMS`.
 
@@ -51,7 +51,7 @@ While one of them runs, a coloured banner at the top says which ("BACKING UP", "
 3. **The file.** The page loads the DUELL package that sits next to it; you do not choose it. (Only the official M-VAVE file for the way back is chosen by hand.)
 4. **Connect** the FM-1 and allow MIDI/SysEx in the browser.
 5. **Install.** Wait for "Done".
-6. **Switch the unit off and on**, then hold HOME and open SYSTEM > ABOUT to see the version (DUELL 1.7). While the firmware is written the unit shows the update screen (DUELL, WRITING, the percent, a bar and DO NOT SWITCH OFF); a dark screen does not mean the write has stopped.
+6. **Switch the unit off and on**, then hold HOME and open SYSTEM > ABOUT to see the version (DUELL 1.7.1). While the firmware is written the unit shows the update screen (DUELL, WRITING, the percent, a bar and DO NOT SWITCH OFF); a dark screen does not mean the write has stopped.
 
 If anything stops: replug the cable and press Install again. The device stays in update mode until the write is finished. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and [RECOVERY.md](RECOVERY.md).
 
@@ -71,7 +71,7 @@ Your DUELL data cannot be opened by the official firmware. This path is the same
 
 ## SMK-37 (Pro, Elite, MKE-P37)
 
-DUELL 1.7 also runs on the M-VAVE SMK-37. Each model has its own package (`duell-1.7-smk37-pro.fwsc`, `duell-1.7-smk37-elite.fwsc`, `duell-1.7-smk37-mke.fwsc`), and the same installer page picks the one for the keyboard you connect: it asks the unit (or its update mode) which model it is.
+DUELL 1.7.1 also runs on the M-VAVE SMK-37. Each model has its own package (`duell-1.7.1-smk37-pro.fwsc`, `duell-1.7.1-smk37-elite.fwsc`, `duell-1.7.1-smk37-mke.fwsc`), and the same installer page picks the one for the keyboard you connect: it asks the unit (or its update mode) which model it is.
 
 - **Install:** the same steps as above, with the SMK-37 connected. After a clean install the unit shows a start-up guide for its buttons.
 - **Back to the official firmware:** on the installer page, the SMK-37 Elite's official `SMK-37 Elite_016.fwsc` from M-VAVE (<https://www.m-vave.com/download>) is accepted under "Return to the official firmware". For the SMK-37 Pro and the MKE-P37 use M-VAVE's own updater: DUELL's update mode answers to it with the keyboard's own name.

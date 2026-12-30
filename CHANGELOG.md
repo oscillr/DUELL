@@ -6,6 +6,13 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.7.1
+
+The source code is prepared for the Firmware Hub's VST converter.
+
+- **Changed:** one build-time check in the update code runs only where the FM-1's memory map is defined.
+- **Compatibility:** sound, screens, patches, multis and settings are the same as in 1.7.
+
 ## DUELL 1.7
 
 Three oscillators in ANALOG, NOISE under every engine, a 12-slot matrix, and multis that bring back their MODE.
