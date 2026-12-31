@@ -124,6 +124,10 @@ static int32_t fm1bs_adc_read(uint32_t ch)
 #ifndef BOARD_SMK37
 #define BOARD_SMK37 0
 #endif
+#ifndef FM1_IN_LOCK
+#define fm1__lock() 0u
+#define fm1__unlock(v) ((void)(v))
+#endif
 #ifndef SMK_SCREEN
 #define SMK_SCREEN BOARD_SMK37
 #endif

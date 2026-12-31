@@ -169,27 +169,34 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
     t->dist_hp = hp, t->dist_lp1 = p1, t->dist_lp2 = p2;
 }
 
+/* * the S curve is Clipper 0.9's (both by isod89, GPL-3.0, github.com/isod89/clipper-fm1). In DUEL each side has its own (a linked one would duck part 2 on part 1's peaks) */
 #define LIM_T 29000
-#define LIM_TOP 32600
-static inline __attribute__((always_inline)) int32_t out_clip(int32_t x)
+#define LIM_HOLD 48
+typedef struct {
+    int32_t env;
+    int32_t g;
+    int32_t pk;
+    int32_t h;
+} mlim_t;
+static mlim_t mlim[2];
+static int32_t mlim_d[2][CTL];
+static void lim_clear(void) { memset(mlim, 0, sizeof mlim); memset(mlim_d, 0, sizeof mlim_d); }
+static void lim_step(mlim_t *m, int32_t pk)
 {
-    int32_t a = (x < 0 ? -x : x) - LIM_T;
-    if (a <= 0)
-        return x;
-    a = LIM_T + (a >= 2 * (LIM_TOP - LIM_T) ? LIM_TOP - LIM_T : a - a * a / (4 * (LIM_TOP - LIM_T)));
-    return x < 0 ? -a : a;
-}
-static inline __attribute__((always_inline)) int32_t lim_attack(int32_t o) { return o < 8192 ? (o * o) >> 15 : o >> 2; }
-static int32_t lim_env = LIM_T, lim_h;
-#define LIM_HOLD 529
-static inline __attribute__((always_inline)) void lim_step(int32_t a, int32_t *env, int32_t *h)
-{
-    if (a > *env)
-        *env += lim_attack(a - *env), *h = LIM_HOLD;
-    else if (*h)
-        --*h;
-    else if (*env > LIM_T)
-        *env -= ((*env - LIM_T) >> 12) + 1;
+    int32_t p = pk > m->pk ? pk : m->pk, e = m->env;
+    m->pk = pk;
+    if ((uint32_t)p * 17u >= (uint32_t)e * 16u)
+        m->h = LIM_HOLD;
+    if (m->h)
+        m->h--;
+    else if (e > LIM_T)
+        e -= ((e - LIM_T) >> 6) + 1;
+    if (e < LIM_T)
+        e = LIM_T;
+    if (p > e)
+        e = p, m->h = LIM_HOLD;
+    m->env = e;
+    m->g = e > LIM_T ? (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)e) : 32768;
 }
 #define LV4(g) (((g) + 2) >> 2)
 #define OUT4(g) (LV4(g) * 181 >> 8)
@@ -229,41 +236,37 @@ static inline int32_t dc_block(int32_t x, int32_t *dc, int32_t *err)
     return x - ((*dc + 32) >> 6);
 }
 
-static inline void master_out(int32_t *l, int32_t *r)
+static __attribute__((noinline)) void master_out(int32_t *out, uint32_t n, int duel)
 {
-    int32_t al, ar, a;
-    *l = dc_block(*l, &dc_l, &dce_l);
-    *r = dc_block(*r, &dc_r, &dce_r);
-    al = *l < 0 ? -*l : *l;
-    ar = *r < 0 ? -*r : *r;
-    a = al > ar ? al : ar;
-    lim_step(a, &lim_env, &lim_h);
-    if (lim_env > LIM_T) {
-        int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)lim_env);
-        *l = mul_hi(*l, g, 15u);
-        *r = mul_hi(*r, g, 15u);
+    int32_t pk[2] = {0, 0};
+    uint32_t i, c;
+    for (i = 0; i < n; i++) {
+        int32_t l = dc_block(out[2u * i], &dc_l, &dce_l), r = dc_block(out[2u * i + 1u], &dc_r, &dce_r);
+        out[2u * i] = l;
+        out[2u * i + 1u] = r;
+        l = l < 0 ? -l : l;
+        r = r < 0 ? -r : r;
+        pk[0] = l > pk[0] ? l : pk[0];
+        pk[1] = r > pk[1] ? r : pk[1];
     }
-    *l = out_clip(*l);
-    *r = out_clip(*r);
-}
-
-static int32_t lim_env_r = LIM_T, lim_h_r;
-static inline int32_t lim_one(int32_t x, int32_t *env, int32_t *h)
-{
-    lim_step(x < 0 ? -x : x, env, h);
-    if (*env > LIM_T) {
-        int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)*env);
-        x = mul_hi(x, g, 15u);
+    if (!duel)
+        pk[0] = pk[1] = pk[0] > pk[1] ? pk[0] : pk[1];
+    for (c = 0; c < 2u; c++) {
+        int32_t g0 = mlim[c].g, g1, *d = mlim_d[c], *o = out + c;
+        lim_step(&mlim[c], pk[c]);
+        g1 = mlim[c].g;
+        for (i = 0; i < n; i++, o += 2) {
+            int32_t x = d[i];
+            d[i] = *o;
+            if ((g0 & g1) != 32768) {
+                int32_t t = (int32_t)i + 1, s = t * t * (3 * (int32_t)CTL - 2 * t);
+                x = (int32_t)(((int64_t)x * (g0 + ((g1 - g0) * s >> 15))) >> 15);
+            }
+            *o = x;
+        }
     }
-    return x;
 }
-static inline void master_out_split(int32_t *l, int32_t *r)
-{
-    *l = dc_block(*l, &dc_l, &dce_l);
-    *r = dc_block(*r, &dc_r, &dce_r);
-    *l = out_clip(lim_one(*l, &lim_env, &lim_h));
-    *r = out_clip(lim_one(*r, &lim_env_r, &lim_h_r));
-}
+_Static_assert(CTL == 32, "master_out's S curve: t^2 (3 CTL - 2 t) is Q15 at 32");
 
 static const uint8_t DIV_DEN[6] = {1, 2, 4, 8, 3, 6};
 static const uint8_t DIV48[7] = {32, 64, 4, 144, 72, 36, 18};
@@ -1792,7 +1795,7 @@ static __attribute__((noinline)) void dm_lines_clear(void)
     fx_b.sp_size = fx.sp_size;
     hl_b.sz = 0;
     sw_a = SW_ONE, sw_b = 0, sw_em = sw_es = 0, sw_g = 4096;
-    lim_env = lim_env_r = LIM_T, lim_h = lim_h_r = 0;
+    lim_clear();
     memset(&bm, 0, sizeof bm);
     memset(&cmp, 0, sizeof cmp);
     memset(&wdn, 0, sizeof wdn);
@@ -1977,12 +1980,10 @@ static __attribute__((noinline)) void split_master(int32_t *out, uint32_t n, int
 {
     uint32_t i;
     for (i = 0; i < n; i++) {
-        int32_t l = (mix_l[i] * OUT4(mg)) >> 10;
-        int32_t r = (mix_r[i] * OUT4(mg)) >> 10;
-        master_out_split(&l, &r);
-        out[2u * i] = l;
-        out[2u * i + 1u] = r;
+        out[2u * i] = (mix_l[i] * OUT4(mg)) >> 10;
+        out[2u * i + 1u] = (mix_r[i] * OUT4(mg)) >> 10;
     }
+    master_out(out, n, 1);
 }
 
 static void duck_run(track_t *t, int32_t *b, int32_t *d, uint32_t n);
@@ -3397,12 +3398,10 @@ static __attribute__((noinline)) void mix_master(int32_t *out, uint32_t n, int p
         return;
     }
     for (i = 0; i < n; i++) {
-        int32_t l = ((mix_l[i] + wet[i]) * OUT4(mg)) >> 10;
-        int32_t r = ((mix_r[i] + wet[i]) * OUT4(mg)) >> 10;
-        master_out(&l, &r);
-        out[2u * i] = l;
-        out[2u * i + 1u] = r;
+        out[2u * i] = ((mix_l[i] + wet[i]) * OUT4(mg)) >> 10;
+        out[2u * i + 1u] = ((mix_r[i] + wet[i]) * OUT4(mg)) >> 10;
     }
+    master_out(out, n, 0);
 }
 
 static __attribute__((noinline)) void mix_globals(int32_t *out, uint32_t n, int perf, int32_t mg)

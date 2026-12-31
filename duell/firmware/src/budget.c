@@ -49,7 +49,7 @@ static const uint8_t BD_INS[] = {0, 72, 65, 65, 70, 52, 69, 62, 65, 75, 88};
 #define BD_MX_SLOT 11u
 #define BD_LFO 5u
 #define BD_ARP 18u
-static const uint16_t BD_IDLE[2] = {443, 445};
+static const uint16_t BD_IDLE[2] = {440, 423};
 static const uint16_t BD_BUS[2] = {235, 535};
 static const uint16_t BD_CHO[2] = {314, 602};
 #if DUELL_LOADREAD

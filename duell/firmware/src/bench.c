@@ -1282,7 +1282,7 @@ static BENCH_FN void bench_reset_phases(void)
     dlyev_clear();
     for (p = 0; p < NLIVE; p++)
         memset(eqs[p].s, 0, sizeof eqs[p].s);
-    lim_env = lim_env_r = LIM_T, lim_h = lim_h_r = 0;
+    lim_clear();
     sw_a = SW_ONE, sw_b = 0, sw_em = sw_es = 0, sw_g = 4096;
     memset(&bm, 0, sizeof bm);
     memset(&cmp, 0, sizeof cmp);

@@ -6,6 +6,15 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.7.2
+
+A new output limiter, and the source code prepared for the Firmware Hub's VST converter.
+
+- **Changed:** the output limiter looks 0.7 ms ahead and turns the level down in a smooth curve before a loud peak arrives. Its design comes from Clipper and SLOOP by isod89 (see CREDITS.md).
+- **Changed:** the new limiter needs less processing, so some patches and multis play one more voice.
+- **Changed:** the source code builds on an FM-1 hardware layer that has no input lock, as in the Firmware Hub's VST converter.
+- **Compatibility:** screens, patches, multis and settings are the same as in 1.7.1. The sound comes out 0.7 ms later.
+
 ## DUELL 1.7.1
 
 The source code is prepared for the Firmware Hub's VST converter.

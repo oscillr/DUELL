@@ -585,6 +585,7 @@ static void fm1_input_scan(void)
     }
 }
 
+#define FM1_IN_LOCK 1
 static inline uint32_t fm1__lock(void)
 {
     __asm__ volatile("cli" ::: "memory");

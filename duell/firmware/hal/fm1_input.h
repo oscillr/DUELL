@@ -747,6 +747,7 @@ static void fm1_input_tick(void)
         fm1_in_stat.cost_max = g;
 }
 
+#define FM1_IN_LOCK 1
 static inline uint32_t fm1__lock(void)
 {
     __asm__ volatile("cli" ::: "memory");
