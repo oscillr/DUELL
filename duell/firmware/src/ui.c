@@ -1495,6 +1495,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     if (!ds_kept && !(mods_keep & MODK_SEQ))
         ds_seq_back(t);
     fm6_track_loaded(t);
+    (void)mod_legacy_move_p(t->p);
+    mod_vel_row_p(t->p);
     load_end(t);
 }
 

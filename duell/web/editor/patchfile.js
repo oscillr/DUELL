@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { L, NX, xDefaults } from "./layout.js";
+import { L, NX, xDefaults, velRow } from "./layout.js";
 import { currentSound } from "./engconv.js";
 import { bkCrc } from "../fm1backup.js";
 import { parseRecord, describeRecord, CATEGORIES, engineIndex, engineNow } from "./patchrecord.js";
@@ -24,7 +24,7 @@ export function itemFromRecord(record, { number = null, source = "unit", warning
 }
 export function itemApprox({ number = null, name, engine, cat = 0, values, xv = null, source = "unit" }) {
   const e = L.ENG[engine];
-  return { number, name, engine, engineName: e?.name ?? "?", cat, catName: CATEGORIES[cat] || "-", kind: "approx", record: null, crc: 0, values: values.slice(), xv: xv ? Array.from(xv) : null, source,
+  return { number, name, engine, engineName: e?.name ?? "?", cat, catName: CATEGORIES[cat] || "-", kind: "approx", record: null, crc: 0, values: velRow(values, xv).slice(), xv: xv ? Array.from(xv) : null, source,
     params: {}, warnings: ["A default sound: a copy of its values (its arp block and pattern are not copied)."], error: e ? null : "unknown engine" };
 }
 

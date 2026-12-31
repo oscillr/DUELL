@@ -42,7 +42,7 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-The version comes from the `VERSION` file at the DUELL root (shown as "DUELL 1.7.2").
+The version comes from the `VERSION` file at the DUELL root (shown as "DUELL 1.7.3").
 Every build writes `build/duell-<VERSION>.fwsc` (identity `FM-1_901`), `build/duell-latest.fwsc` and
 `build/duell-version.json`. `./build.sh --release` also makes `build/release-<VERSION>/`, which holds what a
 release ships: the package, the app (`duell-<VERSION>-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md` and

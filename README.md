@@ -5,7 +5,7 @@
 
 <p align="left"><a href="https://oscillr.github.io/DUELL/"><img src="docs/duell-deck.png" alt="DUELL" width="720"></a></p>
 
-**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.7.2**.
+**Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.7.3**.
 
 **[Website](https://oscillr.github.io/DUELL/)** · **[Play it in your browser](https://oscillr.github.io/DUELL/emu/)** · **[Install](https://oscillr.github.io/DUELL/install/)** · **[Firmware Hub](https://thefirmwarehub.com/?q=DUELL#fw-duell)** · **[Manual](https://oscillr.github.io/DUELL/manual/)** · **[Editor](https://oscillr.github.io/DUELL/editor/)** · **[Patreon](https://www.patreon.com/oscillr)**
 

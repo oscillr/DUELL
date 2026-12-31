@@ -37,7 +37,6 @@ def check_package(pkg):
     return raw, product
 
 def share(out, site, deck):
-    """Every page gets the tags a shared link shows (its own title and description, the deck as picture), and the site a map."""
     from html import escape
     from PIL import Image
     im = Image.open(deck).convert("RGB")

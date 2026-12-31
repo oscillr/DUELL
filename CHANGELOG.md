@@ -6,6 +6,14 @@ by OSCILL/R
 
 Each release: a one-line summary, then New, Fixed, Compatibility, Install, Files.
 
+## DUELL 1.7.3
+
+A VELOCITY row deleted from the MATRIX stays off.
+
+- **Fixed:** the MATRIX row VELOCITY > FILTER ENV MULTI CUTOFF, when deleted, stays off after a restart and in saved patches and multis. The row is still offered, at 0.
+- **Changed:** the web editor puts this row, at 20 %, into the patches it makes itself: DX7 imports and copies of default patches.
+- **Compatibility:** saved patches, multis and settings stay. A DX7 import or a copied default patch that the web editor put on the unit with 1.7, 1.7.1 or 1.7.2, and that was not saved again on the unit, has the row at 0.
+
 ## DUELL 1.7.2
 
 A new output limiter, and the source code prepared for the Firmware Hub's VST converter.

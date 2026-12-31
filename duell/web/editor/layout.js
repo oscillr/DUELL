@@ -14,6 +14,13 @@ export const X = { ...(L.XID ?? {}), X_AMPSAT: 15, X_E2BLND: 16, X_E2DRV: 17, X_
 export const NMSLOT = 12;
 export const mxRef = (k) => (k < 8 ? ID.P_M1SRC + 3 * k : XW_BASE + X.X_M9SRC + 3 * (k - 8));
 export const partVal = (part, w) => (w >= XW_BASE ? part.x?.[w - XW_BASE] ?? 0 : part.p[w]);
+export function velRow(p, x = null) {
+  const s = L.TP[ID.P_M1SRC].names.indexOf("VEL"), d = L.TP[ID.P_M1SRC + 1].names.indexOf("E2FLT"), part = { p, x }, at = Array.from({ length: NMSLOT }, (_, k) => mxRef(k));
+  const free = at.slice(0, 8).find((b) => p[b + 2] === 0);
+  if (s < 0 || d < 0 || free === undefined || at.some((b) => partVal(part, b) === s && partVal(part, b + 1) === d)) return p;
+  const q = Array.from(p); q[free] = s; q[free + 1] = d; q[free + 2] = 13;
+  return q;
+}
 export const xDefaults = () => (L.XTP ?? []).map((d) => d.def);
 const STK_NOT = ["PHYS", "FM6", "WHEEL"], UNI_ALL = L.XTP[30], UNI_3 = UNI_ALL && { ...UNI_ALL, max: 2, names: UNI_ALL.names.slice(0, 3), order: [0, 1, 2] }, UNI_M = UNI_ALL && { ...UNI_ALL, order: [0, 4, 3] },
   UNI_P = UNI_ALL && { ...UNI_ALL, names: ["OFF", "OFF", "OFF", "3x", "3x"], order: [0, 3] };

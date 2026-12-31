@@ -402,9 +402,9 @@ static const struct { uint8_t src, dst; int8_t amt; } MP_PRE[9] = {
     {MS_VEL, MD_AATK},
     {MS_MODW, MD_VIB},
 };
-static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
+static __attribute__((noinline)) void mod_vel_row_p(int16_t *p)
 {
-    uint32_t k, n = 0, j, hv = 0, fz = NMSLOT;
+    uint32_t k, hv = 0, fz = NMSLOT;
     (void)mod_compact_p(p);
     for (k = 0; k < NMSLOT; k++) {
         hv |= p[MSLOT_ID(k)] == MS_VEL && p[MSLOT_ID(k) + 1u] == MD_E2FLT;
@@ -416,6 +416,11 @@ static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
         p[MSLOT_ID(fz) + 1u] = MP_PRE[0].dst;
         p[MSLOT_ID(fz) + 2u] = MP_PRE[0].amt;
     }
+}
+static __attribute__((noinline)) void mod_preselect_p(int16_t *p)
+{
+    uint32_t k, n = 0, j;
+    (void)mod_compact_p(p);
     for (k = 0; k < NMSLOT; k++) {
         int dup;
         if (p[MSLOT_ID(k)] | p[MSLOT_ID(k) + 1u] | p[MSLOT_ID(k) + 2u])

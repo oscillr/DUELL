@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { L, P_E0, ID } from "./layout.js";
+import { L, P_E0, ID, velRow } from "./layout.js";
 import { FM6 } from "./fm6voice.js";
 import { buildRecord, engineIndex, CATEGORIES } from "./patchrecord.js";
 
@@ -36,7 +36,7 @@ export function neutralValues(mono = false) {
   v[ID.P_FREEA ?? 45] = NEUTRAL.UF_CUT; v[46] = NEUTRAL.UF_RES; v[47] = NEUTRAL.UF_MODE; v[48] = NEUTRAL.UF_SLOPE;
   v[36] = revSend();
   v[ID.P_VOICE] = mono ? NEUTRAL.MONO : NEUTRAL.POLY;
-  return v;
+  return velRow(v);
 }
 
 export function voiceToPatch(voice, index = 0) {

@@ -262,6 +262,8 @@ static int cv_dense(uint8_t *eng, int16_t *p, int16_t *x, uint8_t *bv, uint8_t *
         *bvn = (uint8_t)n;
     }
     cv_shut(o, v, v, 0);
+    (void)mod_legacy_move_p(v);
+    mod_vel_row_p(v);
     memcpy(p, v, P_COUNT * sizeof *p);
     memcpy(x, v + XW_BASE, NX * sizeof *x);
     return 1;

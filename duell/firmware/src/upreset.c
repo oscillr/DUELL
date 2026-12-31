@@ -771,6 +771,7 @@ static uint32_t pt_conv(const uint8_t *p, uint8_t *o)
         return 0;
     if (!o)
         return rl;
+    mod_vel_row_p(v);
     if (f & PTF_PAT) {
         memcpy(pat, p + at, 32);
         q.pat = pat;
@@ -1391,6 +1392,8 @@ static void sl_values(uint32_t k, int16_t *v)
         ds_put(ds_get(e, fk), v, 1);
         ds_put(ds_get(e, fk), v, 2);
     }
+    (void)mod_legacy_move_p(v);
+    mod_vel_row_p(v);
 }
 
 static void sl_reload_parts(uint32_t mask)
