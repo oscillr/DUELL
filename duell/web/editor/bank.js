@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { parseInfo, readArchive, captureBackup, listUnit, planRestore, runRestore, verifyRestore } from "./duellbackup.js";
+import { parseInfo, readArchive, captureBackup, listUnit, planRestore, runRestore, verifyRestore, isPatchKey } from "./duellbackup.js";
+import { isOldRecord } from "./patchrecord.js";
+import { detectUnit } from "../installer_state.js";
 
 export const BANK_GROUPS = ["patches", "multis", "patterns"];
 export function readBankList(list) {
@@ -15,10 +17,18 @@ export async function fetchBank(base, bank) {
   if (!r.ok) throw new Error(`The ${bank.name} file could not be read.`);
   return readArchive(await r.text());
 }
+const NEW_FORM = [1, 7];
+export function tooOld(archive, version) {
+  const u = detectUnit(version); if (u.kind !== "duell") return false;
+  const [a, b] = u.version.split(".").map((x) => parseInt(x, 10));
+  if (a > NEW_FORM[0] || (a === NEW_FORM[0] && b >= NEW_FORM[1])) return false;
+  return [...archive.objects].some(([id, o]) => isPatchKey(id) && o.size && !isOldRecord(o.bytes));
+}
 export async function loadBank(request, archive, name, { safety = true, onStatus = () => {}, onProgress = () => {} } = {}) {
   let before = null;
   try {
     const info = parseInfo(await request([1, []], { timeout: 2000 }));
+    if (tooOld(archive, info.version)) return { ok: false, safety: null, text: `${name} needs DUELL ${NEW_FORM.join(".")} or newer. Update DUELL with the installer first. Nothing was changed on the unit.` };
     const plan = planRestore(archive, await listUnit(request, info.caps), info.caps, new Set(BANK_GROUPS));
     if (plan.excluded.length) return { ok: false, safety: null, text: `${name} was not loaded: ${plan.excluded[0].reason}.` };
     if (safety) { onStatus("Saving a safety backup of the unit first .."); before = await captureBackup(request, info); }

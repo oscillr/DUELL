@@ -39,7 +39,7 @@ A tribute to famous synth sounds and to the artists who made them: 128 patches a
 - **Installing DUELL:** choose DUELLGANGER under Patches on the [installer page](https://oscillr.github.io/DUELL/install/).
 - **DUELL is already on your unit:** open the [Backup page](https://oscillr.github.io/DUELL/editor/backup.html) and press Load DUELLGANGER.
 
-DUELLGANGER replaces the patches, multis and patterns on the unit. The Backup page makes a safety backup first; save it to keep your own sounds.
+DUELLGANGER needs DUELL 1.7 or newer. It replaces the patches, multis and patterns on the unit. The Backup page makes a safety backup first; save it to keep your own sounds.
 
 ## Read more
 
