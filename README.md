@@ -7,12 +7,12 @@
 
 **Two synths in one small box.** DUELL is firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 (Pro, Elite and MKE-P37): two complete parts, three ways to play them together, and a morph that glides between two versions of every sound. This is **DUELL 1.7.2**.
 
-**[Website](https://oscillr.github.io/DUELL/)** · **[Play it in your browser](https://oscillr.github.io/DUELL/emu/)** · **[Install](https://thefirmwarehub.com/?q=DUELL#fw-duell)** · **[Manual](https://oscillr.github.io/DUELL/manual/)** · **[Editor](https://oscillr.github.io/DUELL/editor/)** · **[Patreon](https://www.patreon.com/oscillr)**
+**[Website](https://oscillr.github.io/DUELL/)** · **[Play it in your browser](https://oscillr.github.io/DUELL/emu/)** · **[Install](https://oscillr.github.io/DUELL/install/)** · **[Firmware Hub](https://thefirmwarehub.com/?q=DUELL#fw-duell)** · **[Manual](https://oscillr.github.io/DUELL/manual/)** · **[Editor](https://oscillr.github.io/DUELL/editor/)** · **[Patreon](https://www.patreon.com/oscillr)**
 
 ## Start in three steps
 
 1. **Try it.** Play DUELL [in your browser](https://oscillr.github.io/DUELL/emu/), no FM-1 needed.
-2. **Install it.** Open the [Firmware Hub](https://thefirmwarehub.com/?q=DUELL#fw-duell) in Chrome or Edge on a computer, with a USB data cable. Press Install DUELL and wait until it is done. The same page takes you back to the official firmware. For the SMK-37, updates and backups: [our own installer](https://oscillr.github.io/DUELL/install/).
+2. **Install it.** Open the [installer](https://oscillr.github.io/DUELL/install/) in Chrome or Edge on a computer, with a USB data cable. Save a backup, press Install and wait for Done. The same page takes you back to the official firmware. You can also install it from the [Firmware Hub](https://thefirmwarehub.com/?q=DUELL#fw-duell).
 3. **Play it.** Turn PRESETS to hear the patches. Press HOME for MORPH, roll a new B and glide.
 
 > **Install at your own risk.** Back up first. If something goes wrong: [here is how to recover](https://oscillr.github.io/DUELL/manual/#recovery). DUELL is not affiliated with M-VAVE.
