@@ -31,7 +31,7 @@ Plain version: **DUELL has run on two FM-1 units (the author's) and more than 10
 The installer page and the editor's Backup page (<https://oscillr.github.io/DUELL/editor/backup.html>) save a file with your patches, multis, patterns, user wavetables and settings. Keep a backup before every flash.
 
 ## Your saved data
-A flash (also going back to the official firmware and installing DUELL again) keeps your saved data, so the unit comes back as it was left. To start from scratch use SETTINGS > SYSTEM > ERASE DATA on the unit, or the installer's optional "Erase my saved data after installing" box ([INSTALL.md](INSTALL.md), "Keep or erase your data"). Back up first; it cannot be undone.
+A flash (also going back to the official firmware and installing DUELL again) keeps your saved data, so the unit comes back as it was left. To start from scratch use SETTINGS > SYSTEM > ERASE DATA on the unit, or choose "DUELL" under "Choose your sounds" in the installer ([INSTALL.md](INSTALL.md), "Keep or erase your data"). Back up first; it cannot be undone.
 
 ## Before you flash
 Follow the checklist in [INSTALL.md](INSTALL.md): data cable, no hub, back up, never interrupt, replug afterwards. **You install at your own risk.**

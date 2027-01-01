@@ -5,7 +5,7 @@ import { detectUnit } from "../installer_state.js";
 import { sysexGranted, findUnit, notDuell, watchUnit, HINT } from "./autoconnect.js";
 import { GROUPS, CAPS_MULTI_PATTERN, CAPS_PATCH_RECORDS, isPatchKey, objectLabel, parseInfo, readArchive, captureBackup, listUnit, planRestore, runRestore, verifyRestore, describe, fileName, rawLines } from "./duellbackup.js";
 
-import { bankList, fetchBank, loadBank } from "./bank.js";
+import { bankList, fetchBank, loadBank, pick, askedFor, paintButton, OWN } from "./bank.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -27,7 +27,8 @@ function refresh() {
   const canRestore = !!archive && !!link && isDuell() && [...sel].length > 0 && !busy;
   $("restore").disabled = !canRestore;
   $("file").disabled = busy;
-  document.querySelectorAll("#bank-rows button").forEach((b) => { b.disabled = busy || !link || !isDuell(); });
+  $("bankgo").disabled = busy || !link || !isDuell();
+  document.querySelectorAll("#bank-rows input").forEach((i) => { i.disabled = busy; });
   $("bankhint").hidden = busy || !!link && isDuell();
   $("settingsnote").hidden = !archive || !sel.has("settings");
   document.querySelectorAll("#group-rows input").forEach((c) => { c.disabled = busy || c.dataset.off === "1"; });
@@ -229,14 +230,21 @@ async function useBank(b) {
   } catch (e) { say("status-bank", "Nothing was written.", "warn"); say("result-bank", e.message); }
   finally { bar("bar-bank", null); busy = false; refresh(); }
 }
+let sounds = [OWN];
+const chosen = () => sounds.find((b) => b.name === document.querySelector("#bank-rows input:checked")?.value) || sounds[0];
+function showChosen() {
+  const b = chosen();
+  $("bankgo").textContent = `Load ${b.name}`; paintButton($("bankgo"), b.color);
+  $("bankneeds").hidden = $("bankfile").hidden = !b.file;
+  if (b.file) { $("bankname").textContent = b.name; $("bankinstall").href = "../install/#" + b.name.toLowerCase(); $("bankfile").href = BANKS + b.file; $("bankfile").download = b.file; }
+}
+$("bank-rows").addEventListener("change", showChosen);
+$("bankgo").addEventListener("click", () => useBank(chosen()));
 bankList(BANKS).then((list) => {
-  for (const b of list) {
-    const p = document.createElement("p"), go = document.createElement("button"), dl = document.createElement("a");
-    go.textContent = `Load ${b.name}`; go.addEventListener("click", () => useBank(b));
-    dl.textContent = "Download the file"; dl.href = BANKS + b.file; dl.download = b.file; dl.style.marginLeft = "14px";
-    p.append(go, dl); $("bank-rows").append(p);
-  }
-  $("banks").hidden = !list.length; refresh();
+  sounds = [OWN, ...list];
+  const first = askedFor(list) || OWN;
+  $("bank-rows").replaceChildren(...sounds.map((b) => pick("bank", { ...b, value: b.name }, b === first)));
+  showChosen(); refresh();
 });
 
 renderGroups(); refresh();

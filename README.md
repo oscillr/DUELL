@@ -36,10 +36,10 @@ Every page with its real screens, and the MIDI CC map, are in the **[manual](htt
 
 A tribute to famous synth sounds and to the artists who made them: 128 patches and 16 multis, each multi with its own riff. The sounds are inspired by the originals. They are not meant to be exact copies.
 
-- **Installing DUELL:** choose DUELLGANGER under Patches on the [installer page](https://oscillr.github.io/DUELL/install/).
-- **DUELL is already on your unit:** open the [Backup page](https://oscillr.github.io/DUELL/editor/backup.html) and press Load DUELLGANGER.
+- **Installing DUELL:** choose DUELLGANGER under "Choose your sounds" on the [installer page](https://oscillr.github.io/DUELL/install/).
+- **DUELL is already on your unit:** open the [Backup page](https://oscillr.github.io/DUELL/editor/backup.html), choose DUELLGANGER and press Load DUELLGANGER. Load DUELL there brings DUELL's own sounds back.
 
-DUELLGANGER needs DUELL 1.7 or newer. It replaces the patches, multis and patterns on the unit. The Backup page makes a safety backup first; save it to keep your own sounds.
+DUELLGANGER needs DUELL 1.7 or newer. It brings 128 patches, 16 multis and 32 patterns, and replaces those on the unit. The Backup page makes a safety backup first; save it to keep your own sounds.
 
 ## Read more
 

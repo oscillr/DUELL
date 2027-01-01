@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DUELL Backup for the FM-1 and SMK-37</title>
-<meta name="description" content="Back up and restore DUELL's patches, multis and patterns, or load DUELLGANGER.">
+<meta name="description" content="Back up and restore DUELL's patches, multis and patterns, or choose its sounds: DUELL or DUELLGANGER.">
 <style>
   :root { --bg: #fff; --fg: #000; --dim: #666; --line: #ccc; --warn: #b00020; --ok: #0a6b2d; }
   @media (prefers-color-scheme: dark) { :root { --bg: #000; --fg: #fff; --dim: #999; --line: #444; --warn: #ff6b81; --ok: #62d98a; } }
@@ -35,8 +35,7 @@
   ul.names { columns: 2; padding-left: 20px; margin: 6px 0; font-size: 14px; }
   a { color: inherit; }
   code { font-size: 14px; }
-  h2.bank { margin: 2px 0 14px; } h2.bank img { width: 132px; height: auto; display: block; }
-  #bank-rows button { background: #ff1c8b; color: #120b26; } #bank-rows button:not(:disabled):hover { background: #ff4aa3; }
+  #bankgo { margin-right: 14px; } #bankfile { white-space: nowrap; }
   h2.own { margin: 44px 0 6px; }
 </style>
 <link rel="stylesheet" href="../brand.css">
@@ -64,12 +63,13 @@
     <p id="unitnote" class="small"></p>
   </section>
 
-  <section id="banks" hidden>
-    <h2 class="bank"><img src="./img/duellganger-logo.webp" alt="DUELLGANGER" width="720" height="307"></h2>
-    <p>128 patches and 16 multis, inspired by famous synth sounds. Press the button and this page puts them on your unit.</p>
-    <div id="bank-rows"></div>
+  <section id="banks">
+    <h2 id="banks-title">Choose your sounds</h2>
+    <div class="picks" id="bank-rows" role="radiogroup" aria-labelledby="banks-title"></div>
+    <p class="small">Replaces the patches, multis and patterns on the unit. Your settings stay. A safety backup is made first, and you can save it afterwards.</p>
+    <p class="small" id="bankneeds" hidden><span id="bankname"></span> needs <a id="bankinstall" href="../install/">DUELL 1.7 or newer</a>.</p>
+    <p><button id="bankgo" disabled>Load</button> <a id="bankfile" href="#" hidden>Download the file</a></p>
     <p class="small" id="bankhint">Connect the FM-1 first, then the button works.</p>
-    <p class="small">DUELLGANGER needs DUELL 1.7 or newer. It replaces the patches, multis and pattern slots on the unit; your settings stay. This page makes a safety backup first, and you can save it here afterwards.</p>
     <progress id="bar-bank" max="100" value="0" hidden></progress>
     <p class="status" id="status-bank"></p>
     <p class="result" id="result-bank"></p>

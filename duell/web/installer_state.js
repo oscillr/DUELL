@@ -9,10 +9,6 @@ export const BANNERS = {
 const NAMES = { backup: "the backup", install: "the DUELL install", return: "the return to the official firmware" };
 
 export const ERASE = {
-  label: "Erase my saved data after installing (start from scratch)",
-  help: "Erases your settings (theme, scale, MIDI channels, favourites), the autosave, your patches, your multis and your patterns. " +
-        "The default sounds, multis and patterns come back. This cannot be undone: back up first. " +
-        "Left off, your saved data stays and the unit comes back as you left it.",
   status: "Erasing your data ...",
   done: "Done. Your saved data was erased. The unit starts as new.",
   lockNote: "Locked: the install is running.",
@@ -27,11 +23,6 @@ export function eraseOutcome(rc, err = null) {
 }
 
 export const SMART = {
-  duell:   "Updating DUELL: your patches and settings are kept.",
-  clean:   "Clean install recommended: the unit does not run DUELL, so old data from another firmware is cleared.",
-  hint:    "Connect the FM-1 to check.",
-  keepOwn: "You chose to keep the data: anything an older firmware left on the unit stays.",
-  eraseOwn: "You chose to erase: your patches and settings will be erased after the install.",
   detected: { duell: (v) => `Detected: DUELL ${v} running`,
     other: (u) => `${u} found. It runs another firmware and is ready for DUELL.`,
     update: (u) => `${u} found in update mode. Press Install to finish the update.`,
@@ -48,16 +39,18 @@ export function detectUnit(info, model = null) {
   const unit = /^(ota-)?(SMK-37|MKE-P37)/i.test(model || "") ? "SMK-37" : "FM-1";
   return { kind: /^ota-/i.test(model || "") ? "update" : "other", unit };
 }
-export function eraseDecision({ detected = null, touched = false, current = false } = {}) {
-  const isDuell = !!detected && detected.kind === "duell";
-  const checked = touched ? !!current : !isDuell;
-  const line = !detected ? SMART.detected.none : isDuell ? SMART.detected.duell(detected.version)
-    : detected.kind === "missing" ? SMART.detected.missing : SMART.detected[detected.kind](detected.unit);
-  let help = isDuell ? SMART.duell : SMART.clean;
-  if (touched && checked && isDuell) help = SMART.eraseOwn;
-  else if (touched && !checked && !isDuell) help = SMART.keepOwn;
-  else if ((!detected || detected.kind === "missing") && !touched) help += " " + SMART.hint;
-  return { checked, line, help };
+// "Choose your sounds": "duell" (DUELL's own), "keep" (the user's own) or a library's name. Until the user picks, a unit that runs
+// DUELL keeps its sounds; ranDuell: it ran DUELL before its update stopped half way.
+export const KEEP = { value: "keep", name: "Keep my own sounds", text: "Updates DUELL. Your patches, multis, patterns and settings stay." };
+export function soundsDecision({ detected = null, touched = false, current = "duell", ranDuell = false } = {}) {
+  const kind = detected ? detected.kind : null, isDuell = kind === "duell" || (kind === "update" && ranDuell);
+  const choice = touched ? current : isDuell ? "keep" : "duell";
+  const erase = choice !== "keep" && (choice === "duell" || !isDuell);
+  const line = !detected ? SMART.detected.none : kind === "duell" ? SMART.detected.duell(detected.version)
+    : kind === "missing" ? SMART.detected.missing : SMART.detected[kind](detected.unit);
+  const note = choice === "keep" ? "Nothing you saved is erased."
+    : erase ? "Erases your patches, multis, patterns and settings." : "Replaces your patches, multis and patterns. Your settings stay.";
+  return { choice, erase, line, note };
 }
 
 export function uiState(s) {
@@ -79,7 +72,7 @@ export function uiState(s) {
     buttons,
     bars: { backup: busy === "backup", install: busy === "install", return: busy === "return" },
     inputsLocked: !!busy,
-    eraseBox: { disabled: !!busy, note: busy ? ERASE.lockNote : "" },
+    sounds: { disabled: !!busy, note: busy ? ERASE.lockNote : "" },
     confirmUnload: !!busy,
   };
 }

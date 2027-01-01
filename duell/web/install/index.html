@@ -44,6 +44,7 @@
   .card .result { min-height: 1.2em; margin: 4px 0 8px; }
   .card .lock { color: var(--dim); font-size: 13px; min-height: 1.2em; margin: 0 0 8px; }
   .retwarn { border: 2px solid #e08a00; padding: 8px 12px; margin: 8px 0 12px; font-weight: 700; }
+  #pkginfo { overflow-wrap: anywhere; } #detected { margin-right: 8px; }
   .pagetitle { font-size: 26px; margin: 8px 0 12px; }
 </style>
 <link rel="stylesheet" href="../brand.css">
@@ -91,17 +92,13 @@
     <p class="small" id="smkinfo"></p>
     <div class="card install" id="card-install">
       <p>Connect the unit by USB. Allow MIDI when the browser asks.</p>
-      <p class="small"><b id="erase-detect"></b> <button id="detect" type="button" disabled>Check the unit</button></p>
-      <label><input type="checkbox" id="erase-after"> <b id="erase-label">Erase my saved data (start from scratch)</b></label>
-      <p class="small" id="erase-smart"></p>
-      <p class="small" id="erase-help">Erases your patches, multis, patterns and settings. Back up first.</p>
-      <p class="small" id="erase-lock"></p>
-      <div id="bankbox" hidden>
-        <p><label>Patches <select id="bank"><option value="">DUELL, or your own if you keep them</option></select></label></p>
-        <p class="small" id="bank-help" hidden>Replaces the patches, multis and patterns on the unit. Back up first.</p>
-      </div>
+      <p class="small"><b id="detected"></b> <button id="detect" type="button" disabled>Check the unit</button></p>
+      <h3 class="choose" id="sounds-title">Choose your sounds</h3>
+      <div class="picks" id="sounds" role="radiogroup" aria-labelledby="sounds-title"></div>
+      <p class="small"><span id="sounds-note"></span><span id="sounds-backup"> <a href="#backup-details">Back up</a> first.</span></p>
+      <p class="small" id="sounds-lock"></p>
       <p><b>Do not unplug while it installs.</b></p>
-      <p><button id="go" disabled>Install <span class="ver">DUELL</span></button></p>
+      <p><button id="go" disabled>Install DUELL</button></p>
       <p class="lock" id="lock-install"></p>
       <progress class="bar" id="bar-install" max="100" value="0" hidden></progress>
       <p class="status" id="status-install"></p>
@@ -137,8 +134,8 @@ import { productOf, logicalImage, sha256hex, validateStockPackage } from "../fm1
 import { Updater } from "../fm1ota.js";
 import { BackupConnection, eraseAllData } from "../fm1backup.js";
 import { captureBackup, parseInfo, fileName } from "../editor/duellbackup.js";
-import { bankList, fetchBank, loadBank } from "../editor/bank.js";
-import { uiState, TEXT, SWITCH_OFF_ON, ERASE, eraseOutcome, SMART, detectUnit, eraseDecision } from "../installer_state.js";
+import { bankList, fetchBank, loadBank, pick, askedFor, paintButton, OWN } from "../editor/bank.js";
+import { uiState, TEXT, SWITCH_OFF_ON, ERASE, eraseOutcome, SMART, KEEP, detectUnit, soundsDecision } from "../installer_state.js";
 import { findUnit, watchUnit } from "../editor/autoconnect.js";
 
 const $ = (id) => document.getElementById(id);
@@ -164,14 +161,23 @@ const say = (card, t) => { $("status-" + card).textContent = t; };
 const result = (card, t, bad = false) => { const e = $("result-" + card); e.textContent = t; e.classList.toggle("warn", bad); };
 
 let image = null, product = null, stock = null, busy = null, ready = false;
-let detected = null, touched = false, probing = false, midiAccess = null;
+let detected = null, ranDuell = false, touched = false, banks = [], probing = false, midiAccess = null;
 const BTN = { backup: "backup", install: "go", return: "stock-go" };
 
-function showErase() {
-  const d = eraseDecision({ detected, touched, current: $("erase-after").checked });
-  if (!busy) $("erase-after").checked = d.checked;
-  $("erase-detect").textContent = d.line;
-  $("erase-smart").textContent = d.help;
+const picked = () => document.querySelector("#sounds input:checked")?.value || "duell";
+const decide = () => soundsDecision({ detected, ranDuell, touched, current: picked() });
+function renderSounds() {
+  const now = picked();
+  $("sounds").replaceChildren(...[{ ...OWN, value: "duell" }, ...banks.map((b) => ({ ...b, value: b.name })), KEEP].map((c) => pick("sounds", c, c.value === now)));
+}
+function showSounds() {
+  const d = decide(), bank = banks.find((b) => b.name === d.choice);
+  document.querySelectorAll("#sounds input").forEach((i) => { i.checked = i.value === d.choice; });
+  $("detected").textContent = d.line;
+  $("sounds-note").textContent = d.note; $("sounds-backup").hidden = d.choice === "keep";
+  $("go").textContent = d.choice === "keep" ? "Install and keep my sounds" : `Install ${VERSION}${bank ? " with " + bank.name : ""}`;
+  paintButton($("go"), bank?.color);
+  return d;
 }
 function refresh() {
   const u = uiState({ busy, ready, hasImage: !!image, hasStock: !!stock });
@@ -185,12 +191,11 @@ function refresh() {
   b.hidden = !u.banner;
   if (u.banner) { b.dataset.kind = u.banner.kind; b.textContent = u.banner.text; }
   for (const id of ["stock-file", "stock-recovery"]) $(id).disabled = u.inputsLocked;
-  $("erase-after").disabled = u.eraseBox.disabled;
-  $("bank").disabled = u.eraseBox.disabled;
-  $("erase-lock").textContent = u.eraseBox.note || (probing ? SMART.checking : "");
+  document.querySelectorAll("#sounds input").forEach((i) => { i.disabled = u.sounds.disabled; });
+  $("sounds-lock").textContent = u.sounds.note || (probing ? SMART.checking : "");
   if (probing) for (const a of Object.keys(BTN)) $(BTN[a]).disabled = true;
   $("detect").disabled = !ready || !!busy || probing;
-  showErase();
+  showSounds();
 }
 function begin(card) {
   for (const c of Object.keys(BTN)) { say(c, ""); result(c, ""); }
@@ -281,7 +286,7 @@ async function checkUnit(midi) {
   probing = true; refresh();
   try {
     const { unit } = await findUnit(midi);
-    detected = unit;
+    detected = unit; if (unit.kind === "duell") ranDuell = true;
   } catch { detected = detectUnit(null); }
   finally { probing = false; refresh(); }
 }
@@ -291,7 +296,8 @@ function watch(midi) {
   const go = () => probing ? setTimeout(go, 500) : checkUnit(midi);
   watchUnit(midi, { wanted: () => !busy, go, delay: 1500 });
 }
-$("erase-after").addEventListener("change", () => { touched = true; showErase(); });
+$("sounds").addEventListener("change", () => { touched = true; showSounds(); });
+$("sounds-backup").addEventListener("click", () => { $("backup-details").open = true; });
 $("detect").addEventListener("click", async () => {
   if (busy || probing) return;
   try { if (!midiAccess) watch(await navigator.requestMIDIAccess({ sysex: true })); } catch { result("install", ERR.denied, true); return; }
@@ -322,13 +328,12 @@ async function eraseAfterInstall(midi, model = "FM-1") {
   } catch (e) { log(String(e && e.stack || e)); return eraseOutcome(null, e); }
 }
 const BANKS = "../banks/";
-let banks = [];
 bankList(BANKS).then((list) => {
-  banks = list;
-  list.forEach((b, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = b.name; $("bank").append(o); });
-  $("bankbox").hidden = !list.length;
+  banks = list; renderSounds();
+  const asked = askedFor(list);
+  if (asked && !touched && !busy) { touched = true; document.querySelectorAll("#sounds input").forEach((i) => { i.checked = i.value === asked.name; }); }
+  refresh();
 });
-$("bank").addEventListener("change", () => { $("bank-help").hidden = !$("bank").value; });
 async function bankAfterInstall(midi, model, bank, archive) {
   say("install", `Loading ${bank.name} ..`);
   const up = new Updater(midi, log);
@@ -342,13 +347,16 @@ async function bankAfterInstall(midi, model, bank, archive) {
 }
 $("go").addEventListener("click", async () => {
   if (busy || !image) return;
-  const wantErase = $("erase-after").checked;
-  const bank = $("bank").value ? banks[+$("bank").value] : null;
   begin("install");
   try {
-    const bankFile = bank ? await fetchBank(BANKS, bank) : null;
     let midi;
     try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { result("install", ERR.denied, true); return; }
+    if (!detected || detected.kind === "missing") {   // not checked yet: a unit that runs DUELL keeps its sounds unless the user picked others
+      say("install", SMART.checking);
+      detected = (await findUnit(midi)).unit; if (detected.kind === "duell") ranDuell = true;
+    }
+    const { choice, erase: wantErase } = showSounds(), bank = banks.find((b) => b.name === choice) || null;
+    const bankFile = bank ? await fetchBank(BANKS, bank) : null;
     const up = new Updater(midi, log), step = progress("install", 74 + 1167);
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     const dev = ota ? null : await up.find((id) => !/^ota-/i.test(id.model));
@@ -444,7 +452,7 @@ $("stock-go").addEventListener("click", async () => {
   }
   finally { end("return"); }
 });
-refresh();
+renderSounds(); refresh();
 </script>
 </body>
 </html>
