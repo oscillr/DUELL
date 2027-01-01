@@ -2,7 +2,7 @@
 import { engineShown } from "./labels.js";
 import { BackupConnection } from "../fm1backup.js";
 import { detectUnit } from "../installer_state.js";
-import { sysexGranted, watchUnit, HINT } from "./autoconnect.js";
+import { sysexGranted, findUnit, notDuell, watchUnit, HINT } from "./autoconnect.js";
 import { GROUPS, CAPS_MULTI_PATTERN, CAPS_PATCH_RECORDS, isPatchKey, objectLabel, parseInfo, readArchive, captureBackup, listUnit, planRestore, runRestore, verifyRestore, describe, fileName, rawLines } from "./duellbackup.js";
 
 import { bankList, fetchBank, loadBank } from "./bank.js";
@@ -55,13 +55,13 @@ async function connect() {
       request = (r, o) => unit.request(r, o);
     } else {
       try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { say("unit", "MIDI access with SysEx was refused. Allow it and press Connect again.", "warn"); return; }
-      const named = (p) => /felucca|duell|lrry/i.test(p.name || "") && p.state !== "disconnected";
-      const input = [...midi.inputs.values()].find(named), output = [...midi.outputs.values()].find(named);
       if (watched !== midi) {
         watched = midi;
         midi.onstatechange = (e) => { if (link && e.port.state === "disconnected" && ports.includes(e.port)) { if (!busy) drop("The FM-1 was disconnected."); else say("unit", "The FM-1 was disconnected.", "warn"); } };
         watchUnit(midi, { wanted: () => auto && !link && !busy, go: connect });
       }
+      const { input, output, unit } = await findUnit(midi), why = notDuell(unit);
+      if (why) { say("unit", why, "warn"); return; }
       if (!input || !output) { say("unit", "No FM-1 found. Connect it by USB, close other programs that use it (an editor, the installer) and press Connect again.", "warn"); return; }
       link = new BackupConnection(input, output);
       request = (r, o) => link.request(r, o);

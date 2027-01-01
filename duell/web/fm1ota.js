@@ -73,7 +73,6 @@ class Link {
   send(bytes) {
     try { this.output.send(bytes); return true; } catch (_) { return false; }
   }
-  drain() { this.q.length = 0; }
   async read(ms) {
     if (!this.q.length) {
       let tm;
@@ -86,19 +85,51 @@ class Link {
   close() { this.input.onmidimessage = null; }
 }
 
-async function handshake(link, tries = 3) {
-  link.drain();
-  for (let t = 0; t < tries; t++) {
-    if (!link.send(HS_QUERY)) return null;
-    const end = Date.now() + 1000;
-    while (Date.now() < end) {
-      const p = await link.read(end - Date.now());
-      if (!p) break;
-      const id = parseIdentity(p);
-      if (id) return id;
+// Who answers a question: each output is asked in turn while every input listens, so the two ports of a unit belong together
+// because the answer says so, never because of their names (a computer may keep an old name, or name input and output differently).
+// Outputs that share their name with an input go first. accept(value) false: that unit is not the one, the search goes on.
+export async function whoAnswers(access, query, parse, { tries = 2, ms = 1000, accept } = {}) {
+  const live = (p) => p.state !== "disconnected";
+  const ins = [], names = new Set(), opened = [];
+  const open = async (p) => {
+    const closed = p.connection === "closed";
+    try { await p.open?.(); if (closed) opened.push(p); return true; } catch { return false; }
+  };
+  for (const p of access.inputs.values()) if (live(p) && await open(p)) { ins.push(p); names.add(p.name); }
+  const outs = ins.length ? [...access.outputs.values()].filter(live).sort((a, b) => names.has(b.name) - names.has(a.name)) : [];
+  let heard = null, found = null;
+  for (const input of ins) input.onmidimessage = (ev) => {
+    if (!heard || ev.data[0] !== 0xF0) return;
+    const value = parse(Array.from(ev.data));
+    if (value) heard({ input, value });
+  };
+  const ask = (output) => new Promise((done) => {
+    const tm = setTimeout(() => end(null), ms), end = (r) => { clearTimeout(tm); heard = null; done(r); };
+    heard = end;
+    try { output.send(query); } catch { end(null); }
+  });
+  try {
+    for (let round = 0, late = true; late && !found && round < 2; round++) {
+      let silent = false;
+      late = false;
+      for (const output of outs) {
+        if (!await open(output)) continue;
+        let r = null;
+        for (let t = 0; t < tries && !r; t++) r = await ask(output);
+        if (!r) { silent = true; continue; }
+        if (silent) {
+          await sleep(150);
+          const again = await ask(output);
+          if (again?.input !== r.input) { late = true; continue; }
+        }
+        if (!accept || accept(r.value)) { found = { input: r.input, output, value: r.value }; break; }
+      }
     }
+    return found;
+  } finally {
+    for (const input of ins) input.onmidimessage = null;
+    for (const p of opened) if (p !== found?.input && p !== found?.output) try { await p.close?.(); } catch { }
   }
-  return null;
 }
 
 export class Updater {
@@ -107,19 +138,10 @@ export class Updater {
     this.log = log || (() => {});
   }
 
+  // the unit that answers the handshake, whatever its ports are called
   async find(filter) {
-    const outs = [...this.access.outputs.values()];
-    for (const input of this.access.inputs.values()) {
-      if (input.state === "disconnected") continue;
-      const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
-      if (!output) continue;
-      try { await input.open(); await output.open(); } catch (_) { continue; }
-      const link = new Link(input, output);
-      const id = await handshake(link, 2);
-      if (id && (!filter || filter(id))) return { link, id, name: input.name };
-      link.close();
-    }
-    return null;
+    const r = await whoAnswers(this.access, HS_QUERY, parseIdentity, { tries: 2, ms: 1000, accept: filter });
+    return r && { link: new Link(r.input, r.output), id: r.value, name: r.input.name };
   }
 
   async waitFor(filter, ms) {

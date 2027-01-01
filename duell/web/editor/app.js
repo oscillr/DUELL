@@ -13,7 +13,7 @@ import { dropZone, guardPage, hasFiles, hasSlot, slotOf, filesOf } from "./dropz
 import { PatternStore } from "./roll.js";
 import { createRollView } from "./rollview.js";
 import { createLocksView } from "./lockview.js";
-import { sysexGranted, watchUnit, HINT } from "./autoconnect.js";
+import { sysexGranted, findUnit, notDuell, watchUnit, HINT } from "./autoconnect.js";
 import { longDesc, tipOf, whyText, TAB, ENGINE_TITLES, ENGINE_CARD, CATEGORY_NAMES, MATRIX_GROUPS, GROUP_WORD, VALUE_NAMES, INSERT_LONG } from "./labels.js";
 import { voiceWhy, modulesWhy, strumWhy, unisonWhy, unisonOf, UNI } from "./layout.js";
 import { UndoStack } from "./undo.js";
@@ -949,13 +949,13 @@ async function connect() {
     } else {
       let midi;
       try { midi = await navigator.requestMIDIAccess({ sysex: true }); } catch { setStatus("MIDI access with SysEx was refused. Allow it and press Connect again.", "warn"); return; }
-      const named = (p) => /felucca|duell|lrry/i.test(p.name || "") && p.state !== "disconnected";
-      const input = [...midi.inputs.values()].find(named), output = [...midi.outputs.values()].find(named);
       if (app.midi !== midi) {
         app.midi = midi;
         midi.onstatechange = (e) => { if (e.port.state === "disconnected" && app.ports?.includes(e.port) && app.unit) lost("The unit was disconnected."); };
         watchUnit(midi, { wanted: () => auto && !app.unit && !connecting, go: connect });
       }
+      const { input, output, unit } = await findUnit(midi), why = notDuell(unit);
+      if (why) { setStatus(why, "warn"); return; }
       if (!input || !output) { setStatus("No FM-1 or SMK-37 found. Connect it by USB, close other programs that use it (the installer, another editor) and press Connect again.", "warn"); return; }
       setCheat(await unitModel(input, output));
       link = new Link(input, output);

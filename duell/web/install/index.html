@@ -139,6 +139,7 @@ import { BackupConnection, eraseAllData } from "../fm1backup.js";
 import { captureBackup, parseInfo, fileName } from "../editor/duellbackup.js";
 import { bankList, fetchBank, loadBank } from "../editor/bank.js";
 import { uiState, TEXT, SWITCH_OFF_ON, ERASE, eraseOutcome, SMART, detectUnit, eraseDecision } from "../installer_state.js";
+import { findUnit, watchUnit } from "../editor/autoconnect.js";
 
 const $ = (id) => document.getElementById(id);
 const PKG_URLS = ["./duell-latest.fwsc", "./duell-0.1-beta.fwsc", "./felucca-0.1-beta.fwsc"];
@@ -275,44 +276,25 @@ const progress = (card, total) => (k, a) => {
   if (k === "done") $("bar-" + card).value = 100;
 };
 
-const infoString = (a) => { const z = a.indexOf(0); return z < 0 ? "" : String.fromCharCode(...a.slice(0, z)); };
-async function probeUnit(midi) {
-  const outs = [...midi.outputs.values()];
-  let talked = false;
-  for (const input of midi.inputs.values()) {
-    if (input.state === "disconnected") continue;
-    const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
-    if (!output) continue;
-    try { await input.open(); await output.open(); } catch { continue; }
-    const link = new BackupConnection(input, output);
-    try { const v = infoString(await link.request([1, []], { timeout: 1500 })); talked = true; if (detectUnit(v).kind === "duell") return v; }
-    catch {   }
-    finally { link.close(); }
-  }
-  return talked ? "" : null;
-}
 async function checkUnit(midi) {
   if (busy || probing) return;
   probing = true; refresh();
   try {
-    const v = await probeUnit(midi);
-    detected = detectUnit(v);
+    const { unit } = await findUnit(midi);
+    detected = unit;
   } catch { detected = detectUnit(null); }
   finally { probing = false; refresh(); }
 }
-function watchUnit(midi) {
+function watch(midi) {
   midiAccess = midi;
-  midi.onstatechange = (e) => {
-    const p = e.port;
-    if (busy || probing || !p) return;
-    if (p.state === "disconnected") { detected = null; refresh(); }
-    else if (p.state === "connected" && p.connection === "closed") setTimeout(() => checkUnit(midi), 1500);
-  };
+  midi.onstatechange = (e) => { if (!busy && !probing && e.port?.state === "disconnected") { detected = null; refresh(); } };
+  const go = () => probing ? setTimeout(go, 500) : checkUnit(midi);
+  watchUnit(midi, { wanted: () => !busy, go, delay: 1500 });
 }
 $("erase-after").addEventListener("change", () => { touched = true; showErase(); });
 $("detect").addEventListener("click", async () => {
   if (busy || probing) return;
-  try { if (!midiAccess) watchUnit(await navigator.requestMIDIAccess({ sysex: true })); } catch { result("install", ERR.denied, true); return; }
+  try { if (!midiAccess) watch(await navigator.requestMIDIAccess({ sysex: true })); } catch { result("install", ERR.denied, true); return; }
   await checkUnit(midiAccess);
 });
 (async () => {
@@ -320,7 +302,7 @@ $("detect").addEventListener("click", async () => {
     if (!ready || !navigator.permissions) return;
     const st = await navigator.permissions.query({ name: "midi", sysex: true });
     if (st.state !== "granted") return;
-    watchUnit(await navigator.requestMIDIAccess({ sysex: true }));
+    watch(await navigator.requestMIDIAccess({ sysex: true }));
     await checkUnit(midiAccess);
   } catch {   }
 })();

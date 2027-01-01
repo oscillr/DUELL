@@ -32,21 +32,31 @@ export const SMART = {
   hint:    "Connect the FM-1 to check.",
   keepOwn: "You chose to keep the data: anything an older firmware left on the unit stays.",
   eraseOwn: "You chose to erase: your patches and settings will be erased after the install.",
-  detected: { duell: (v) => `Detected: DUELL ${v} running`, other: "Detected: not DUELL (or no answer)", none: "Not checked yet. Connect the FM-1 and press \"Check the unit\"." },
+  detected: { duell: (v) => `Detected: DUELL ${v} running`,
+    other: (u) => `${u} found. It runs another firmware and is ready for DUELL.`,
+    update: (u) => `${u} found in update mode. Press Install to finish the update.`,
+    missing: "No FM-1 or SMK-37 found. Check the cable, close other programs that use MIDI, and check again.",
+    notDuell: (u) => `${u} found, but it does not run DUELL. Install DUELL first.`,
+    unfinished: (u) => `${u} found in update mode. Finish the update on the install page.`,
+    none: "Not checked yet. Connect the FM-1 and press \"Check the unit\"." },
   checking: "Checking the unit ...",
 };
-export function detectUnit(info) {
+export function detectUnit(info, model = null) {
   const m = typeof info === "string" ? /^(?:FELUCCA )?DUELL (\d+\.\d+(?:\.\d+)?(?:-test\d+)?)(?!\S)/.exec(info.trim()) : null;
-  return m ? { kind: "duell", version: m[1] } : { kind: "other" };
+  if (m) return { kind: "duell", version: m[1] };
+  if (!info && !model) return { kind: "missing" };
+  const unit = /^(ota-)?(SMK-37|MKE-P37)/i.test(model || "") ? "SMK-37" : "FM-1";
+  return { kind: /^ota-/i.test(model || "") ? "update" : "other", unit };
 }
 export function eraseDecision({ detected = null, touched = false, current = false } = {}) {
   const isDuell = !!detected && detected.kind === "duell";
   const checked = touched ? !!current : !isDuell;
-  const line = !detected ? SMART.detected.none : isDuell ? SMART.detected.duell(detected.version) : SMART.detected.other;
+  const line = !detected ? SMART.detected.none : isDuell ? SMART.detected.duell(detected.version)
+    : detected.kind === "missing" ? SMART.detected.missing : SMART.detected[detected.kind](detected.unit);
   let help = isDuell ? SMART.duell : SMART.clean;
   if (touched && checked && isDuell) help = SMART.eraseOwn;
   else if (touched && !checked && !isDuell) help = SMART.keepOwn;
-  else if (!detected && !touched) help += " " + SMART.hint;
+  else if ((!detected || detected.kind === "missing") && !touched) help += " " + SMART.hint;
   return { checked, line, help };
 }
 
